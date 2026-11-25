@@ -38,7 +38,10 @@ HOLE_THR = 12.0         # green-level darkening vs 31 px local median (snowmen_r
 OLD_FRACTION = 0.45     # hole already present before if previous darkening >= this * new darkening
 MATCH_PX = 12.0         # camera px between an engine coordinate and a hole
 DOT_R = 3               # geometry-check dot radius (client px)
-RECOVERY_S = 1.0        # after the white image: camera frames still contain white -> no shot evidence
+RECOVERY_S = 1.0
+SWEEP_PX_S = 240.0      # display-latency sweep: bar speed (client px/s), 6 px wide, 3 s
+SWEEP_W = 6
+SWEEP_S = 3.0        # after the white image: camera frames still contain white -> no shot evidence
 MAX_RECORDS = 5000
 
 
@@ -103,6 +106,14 @@ class BoardAudit:
         if self.state != "white":
             return
         screen.fill(WHITE)
+        if self.pattern == "sweep":
+            import pygame
+            ox, oy = self.origin
+            w, h = self.viewport
+            x = ox + ((time.time() - self.t0) * SWEEP_PX_S) % w     # no flashing: one dark bar moving steadily
+            pygame.draw.rect(screen, (8, 8, 8), pygame.Rect(int(x) - SWEEP_W // 2, int(oy), SWEEP_W, int(h)))
+            self._collect_sweep()
+            return
         if self.pattern == "colors":
             import pygame
             for (x, y, w, h), rgb in self.color_patches():
@@ -142,6 +153,35 @@ class BoardAudit:
         sx, sy = (w - 12) / float(nx), (h - 12) / float(ny)
         return [(float(round(ox + 6 + (i + phase) * sx)), float(round(oy + 6 + (j + phase) * sy)))   # drawn pixels
                 for j in range(ny) for i in range(nx)]
+
+    def _collect_sweep(self) -> None:
+        now = time.time()
+        try:
+            from src.engine.camera.camera_manager import camera_manager
+            ring = camera_manager.get_ring_snapshot()
+        except Exception:
+            ring = []
+        have = {id(f) for f in self.frames}
+        for f in ring:
+            if f.timestamp >= self.t0 + 0.3 and id(f) not in have:
+                self.frames.append(f)
+                have.add(id(f))
+        if now - self.t0 > SWEEP_S:
+            frames, self.frames = self.frames, []
+            self.state = "processing"
+            self.t_end = now
+            threading.Thread(target=self._process_sweep, args=(frames,), daemon=True, name="sweep").start()
+
+    def _process_sweep(self, frames) -> None:
+        out = {"label": self.label, "frames": len(frames)}
+        try:
+            out = analyse_sweep(frames, self.label, self.t0, self.origin, self.viewport)
+        except Exception as exc:
+            out["error"] = f"{type(exc).__name__}: {exc}"
+        self.last_result = out
+        print("[LATENCY-SWEEP] " + json.dumps(dict(label=self.label, dir=out.get("dir"), error=out.get("error"),
+                                                   **(out.get("summary") or {}))), flush=True)
+        self.state, self.pattern = "idle", "white"
 
     def _collect(self) -> None:
         now = time.time()
@@ -536,6 +576,50 @@ def save_geometry(frames, label, grid, origin, viewport) -> dict:
     out = dict(label=label, dir=str(d), summary=summ, viewport=viewport, origin=list(origin), dot_radius=DOT_R,
                dots=dots, frame_ts=[round(f.timestamp, 4) for f in frames])
     (d / "geometry.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
+def analyse_sweep(frames, label, t0, origin, viewport) -> dict:
+    """Bar position in each camera frame -> render time -> latency = camera receipt - render time."""
+    import numpy as np
+    from src.engine.input.hit_regions import game_to_camera_point, camera_to_game_point
+    ox, oy = origin
+    w, h = viewport
+    rows = []
+    for f in frames:
+        g = f.frame_bgr[:, :, 1]
+        xs = []
+        for gy in (h * 0.3, h * 0.5, h * 0.7):                       # three camera rows across the board
+            a = game_to_camera_point(0.0, gy); b = game_to_camera_point(w - 1.0, gy)
+            if a is None or b is None:
+                continue
+            n = int(abs(b[0] - a[0]))
+            cx = np.linspace(a[0], b[0], n); cy = np.linspace(a[1], b[1], n)
+            prof = g[np.clip(cy.astype(int), 0, g.shape[0] - 1), np.clip(cx.astype(int), 0, g.shape[1] - 1)].astype(float)
+            prof = np.convolve(prof, np.ones(5) / 5, mode="same")
+            edge = max(12, n // 40)                      # the viewport's dark border is not the bar
+            prof[:edge] = prof[-edge:] = np.inf
+            k = int(np.argmin(prof))
+            if prof[k] < 0.6 * np.median(prof):
+                p = camera_to_game_point(float(cx[k]), float(cy[k]))
+                if p is not None:
+                    xs.append(float(p[0]))
+        if not xs:
+            continue
+        gx = float(np.median(xs))
+        phase = (f.timestamp - t0) * SWEEP_PX_S
+        lap = round((phase - gx) / w)            # which pass of the bar (bar wraps every w px)
+        t_render = t0 + (gx + lap * w) / SWEEP_PX_S
+        rows.append(dict(ts=round(f.timestamp, 4), bar_game_x=round(gx, 1), latency_s=round(f.timestamp - t_render, 4)))
+    lat = np.array([r["latency_s"] for r in rows]) if rows else np.array([])
+    summ = dict(frames=len(frames), measured=len(rows))
+    if len(lat):
+        summ.update(median_s=round(float(np.median(lat)), 4), p10_s=round(float(np.percentile(lat, 10)), 4),
+                    p90_s=round(float(np.percentile(lat, 90)), 4))
+    d = ROOT.parent / "latency_checks" / time.strftime("%Y%m%d") / f"{time.strftime('%H%M%S')}_{label}"
+    d.mkdir(parents=True, exist_ok=True)
+    out = dict(label=label, dir=str(d), summary=summ, rows=rows, speed_px_s=SWEEP_PX_S)
+    (d / "latency.json").write_text(json.dumps(out, indent=1))
     return out
 
 
