@@ -19,12 +19,13 @@ from typing import Sequence
 
 import numpy as np
 
-GRID_NX, GRID_NY = 11, 8
+import os as _os
+GRID_NX, GRID_NY = (int(v) for v in _os.environ.get("SKJUTBANA_CALIB_GRID", "16x12").lower().split("x"))
 GRID_MARGIN = 6.0       # client px inside the viewport edges
 DOT_R = 3               # client px
 IDENT_PX = 25.0         # camera px between predicted and observed dot
-POLY_DEGREE = 3
-MIN_DOTS = 70           # of 88
+POLY_DEGREE = int(_os.environ.get("SKJUTBANA_CALIB_POLY_DEGREE", "4"))
+MIN_DOTS = int(0.8 * GRID_NX * GRID_NY)   # 70 of 88 for the default grid
 MAX_CV_P90 = 2.0        # game/client px, parity cross-validation
 MAX_CV_MAX = 4.0
 

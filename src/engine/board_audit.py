@@ -117,9 +117,10 @@ class BoardAudit:
             return []
         ox, oy = self.origin
         w, h = self.viewport
-        sx, sy = (w - 12) / 10.0, (h - 12) / 7.0
-        return [(float(round(ox + 6 + (i + 0.5) * sx)), float(round(oy + 6 + (j + 0.5) * sy)))   # drawn pixels
-                for j in range(7) for i in range(10)]
+        nx, ny, phase = getattr(self, "check_grid", None) or (10, 7, 0.5)
+        sx, sy = (w - 12) / float(nx), (h - 12) / float(ny)
+        return [(float(round(ox + 6 + (i + phase) * sx)), float(round(oy + 6 + (j + phase) * sy)))   # drawn pixels
+                for j in range(ny) for i in range(nx)]
 
     def _collect(self) -> None:
         now = time.time()

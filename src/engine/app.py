@@ -255,7 +255,10 @@ class App:
             from src.engine.settings import load_viewport_rect
             try:
                 vx, vy, vw, vh = [float(v) for v in load_viewport_rect()]
-                label = str((command.args or {}).get("label", "geometry")) if isinstance(command.args, dict) else "geometry"
+                args = command.args if isinstance(command.args, dict) else {}
+                label = str(args.get("label", "geometry"))
+                # default 13x9 at phase 0.37: positions the 16x12 calibration grid never uses
+                board_audit.check_grid = (int(args.get("nx", 13)), int(args.get("ny", 9)), float(args.get("phase", 0.37)))
                 command.reply_success(board_audit.request(label, viewport=(vw, vh), pattern="dots", origin=(vx, vy)))
             except Exception as exc:
                 command.reply_error(str(exc))
