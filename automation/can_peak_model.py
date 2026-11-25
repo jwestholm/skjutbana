@@ -4,7 +4,8 @@ Positives: projected-hole peaks within 3 game px of the drawn hole.  Negatives: 
 Shot-level evaluation: take the best-scoring candidate of the shot; accept if p >= tau; outcome by exact
 shape: correct (inside truth object), wrong (inside another object), false (truth = miss, inside any object).
 Tau is chosen on DEV only (largest recall with 0 wrong/false on DEV, then a safety margin); VAL and REAL are
-reported, never used for fitting or tau.
+reported, never used for fitting or tau. Optional --real-train adds a separately
+registered REAL development split to fitting, never to synthetic val/test or tau labels.
 
     python3 -m automation.can_peak_model DIR      (expects DIR/dev.npz, val.npz, real.npz + *_meta.jsonl)
 """
@@ -20,10 +21,13 @@ import numpy as np
 AMBIG_P = 0.85   # chosen on DEV out-of-fold (0.5:300, 0.7:323, 0.85:335, 0.95:338 of 359; 0 wrong)
 
 
+def json_rows(path):
+    return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
+
+
 def load(d, name):
-    z = np.load(d / f"{name}.npz")
-    meta = [json.loads(l) for l in open(d / f"{name}_meta.jsonl")]
-    return z["X"].astype(np.float64), meta, list(z["features"])
+    with np.load(d / f"{name}.npz") as z:
+        return z["X"].astype(np.float64), json_rows(d / f"{name}_meta.jsonl"), list(z["features"])
 
 
 def fit_logreg(X, y, l2=1.0, iters=3000, lr=0.1):
@@ -127,7 +131,7 @@ def stumps_predict(trees, X):
 
 
 def labels(meta):
-    return np.array([1 if m["dist"] is not None and m["dist"] <= 3 else (0 if m["dist"] is None or m["dist"] > 6 else -1)
+    return np.array([-1 if not m.get("label_valid", True) else (1 if m["dist"] is not None and m["dist"] <= 3 else (0 if m["dist"] is None or m["dist"] > 6 else -1))
                      for m in meta])
 
 
@@ -151,33 +155,61 @@ def train(X, meta):
             dict(kind="logreg", w=w.tolist(), b=b, mu=mu.tolist(), sd=sd.tolist()))
 
 
-def main():
+def main(argv=None):
     global KIND
-    d = Path(sys.argv[1])
-    KIND = sys.argv[2] if len(sys.argv) > 2 else "logreg"
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('directory'); parser.add_argument('kind', nargs='?', default='logreg')
+    parser.add_argument('--real-train', help='dense_real output directory; development only, never test')
+    args = parser.parse_args(argv)
+    d = Path(args.directory)
+    KIND = args.kind
     Xd, md, feats = load(d, "dev")
     Xv, mv, _ = load(d, "val")
     Xr, mr, _ = load(d, "real")
-    man = {n: [json.loads(l) for l in open(d / f"{n}_shots.jsonl")] for n in ("dev", "val", "real")}
+    man = {n: json_rows(d / f"{n}_shots.jsonl") for n in ("dev", "val", "real")}
+    Xreal, mreal = None, []
+    if args.real_train:
+        Xreal, mreal, real_feats = load(Path(args.real_train), 'real_train')
+        if real_feats != feats: raise ValueError('real_train feature mismatch')
+        real_sessions = {m['session'] for m in [*mreal, *json_rows(Path(args.real_train) / 'real_train_shots.jsonl')]}
+        held_sessions = {m['session'] for m in md + mv + mr}
+        if (d / 'test.npz').exists():
+            _, test_meta, _ = load(d, 'test')
+            held_sessions.update(m['session'] for m in test_meta)
+        for split in ('dev','val','real','test'):
+            if (d / f'{split}_shots.jsonl').exists():
+                held_sessions.update(m['session'] for m in json_rows(d / f'{split}_shots.jsonl'))
+        if real_sessions & held_sessions: raise ValueError('real_train session overlaps existing split')
+    def fit_with_real(X, meta):
+        if Xreal is not None:
+            X = np.concatenate([X, Xreal]); meta = meta + mreal
+        return train(X, meta)
     # out-of-fold (leave-one-session-out) predictions on DEV for tau selection
     sessions = sorted({m["session"] for m in md})
     p_oof = np.zeros(len(md))
     for s in sessions:
         tr = np.array([m["session"] != s for m in md])
-        P, _ = train(Xd[tr], [m for m, t in zip(md, tr) if t])
+        P, _ = fit_with_real(Xd[tr], [m for m, t in zip(md, tr) if t])
         p_oof[~tr] = P(Xd[~tr])
     taus = np.linspace(0.5, 0.999, 200)
     safe = [t for t in taus if (lambda r: r["wrong"] == 0 and r["false"] == 0)(shot_eval(md, p_oof, t, man["dev"]))]
     tau0 = min(safe) if safe else 0.999
     tau = min(0.999, tau0 + 0.5 * (1 - tau0))          # margin towards 1 (no statistical guarantee)
-    P, params = train(Xd, md)
+    P, params = fit_with_real(Xd, md)
     extra = {}
     if (d / "test.npz").exists():                       # untouched final test (reported, never used)
         Xt, mt, _ = load(d, "test")
-        man["test"] = [json.loads(l) for l in open(d / "test_shots.jsonl")]
+        man["test"] = json_rows(d / "test_shots.jsonl")
         extra["test"] = P(Xt)
     np.savez(d / f"preds_{params['kind']}.npz", oof=p_oof, val=P(Xv), real=P(Xr), **extra)
-    out = dict(features=feats, **params, tau_dev_min=tau0, tau=tau, ambig_p=AMBIG_P,
+    real_train_metrics = None
+    if Xreal is not None:
+        real_manifest = [json.loads(line) for line in (Path(args.real_train)/'real_train_shots.jsonl').read_text().splitlines() if line.strip()]
+        real_train_metrics = shot_eval(mreal, P(Xreal), tau, [m for m in real_manifest if m.get('label_valid', True)])
+    from automation.bench.candidate_cache import file_hash
+    real_train_hash = file_hash(Path(args.real_train)/'real_train.npz') if args.real_train else None
+    out = dict(real_train_development=real_train_metrics, real_train_sha256=real_train_hash, status='SHADOW_ONLY', live_authority=False, real_train=args.real_train, features=feats, **params, tau_dev_min=tau0, tau=tau, ambig_p=AMBIG_P,
                dev_oof=shot_eval(md, p_oof, tau, man["dev"]), val=shot_eval(mv, P(Xv), tau, man["val"]),
                real_dev_only=shot_eval(mr, P(Xr), tau, man["real"]),
                test=shot_eval(mt, extra["test"], tau, man["test"]) if "test" in extra else None)

@@ -43,4 +43,7 @@ def validate(path, *, max_exports=100, max_input_gb=6):
     for r in m.get('regression', []):
         p = Path(r['baseline']) / 'results.json'
         if file_hash(p) != r['baseline_sha256']: raise ValueError(f'Regression baseline changed: {p}')
+    if m.get('dense_real'):
+        from .dense_real import validate as validate_dense
+        validate_dense(m['dense_real'])
     return m, dict(exports=len(seen), input_bytes=total, manifest_sha256=file_hash(path))

@@ -24,7 +24,8 @@ BRIGHT = os.environ.get("CAN_PEAK_BRIGHT") == "1"
 from src.engine.camera.object_physical_query import _dense_dx
 from src.engine.game_objects.geometry import shape_contains
 
-def shot_rows(shot, frames, to_game, next_peak=math.inf):
+def shot_rows(shot, frames, to_game, next_peak=math.inf, bright_candidates=None):
+    use_bright = BRIGHT if bright_candidates is None else bright_candidates
     age = env("SKJUTBANA_OBJECT_DENSE_POST_AGE_S", 0.35)
     need = int(env("SKJUTBANA_OBJECT_DENSE_POST_FRAMES", 3))
     pk = shot["peak_ts"]
@@ -44,11 +45,11 @@ def shot_rows(shot, frames, to_game, next_peak=math.inf):
         x0, y0, x1, y1 = tile_bounds(reg["camera_aabb"])
         pre_s = np.stack([p[y0:y1, x0:x1] for p in pre]).astype(np.float32)
         post_s = np.stack([p[y0:y1, x0:x1] for p in post]).astype(np.float32)
-        for bright in ((False, True) if BRIGHT else (False,)):
+        for bright in ((False, True) if use_bright else (False,)):
             for cx, cy, s, f in tile_peaks(pre_s, post_s, x0, y0, bright=bright):
                 gxy = to_game(cx, cy)
                 gxy = (gxy[0] + _dense_dx(gxy[0]), gxy[1])
-                rows.append(dict(f=f + ([1.0 if bright else 0.0] if BRIGHT else []), cx=cx, cy=cy,
+                rows.append(dict(f=f + ([1.0 if bright else 0.0] if use_bright else []), cx=cx, cy=cy,
                                  game_xy=[float(gxy[0]), float(gxy[1])], s=float(s), bright=bright))
     uniq = []
     for r in sorted(rows, key=lambda r: -r["s"]):

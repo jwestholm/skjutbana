@@ -56,6 +56,10 @@ def _publish(root, night, summary):
         if ph:
             pt = ph['top1']
             lines.append(f"- REAL shots ({ph['shots']}, board-verified): model {pt['model']['hits']}/{pt['model']['shots']}; live score {pt['live_score']['hits']}/{pt['live_score']['shots']}")
+    if 'dense_real' in summary:
+        lines.append(f"- OBJECT dense hard constraint: {summary['dense_real']['hard_constraint_pass']} (report only; no promotion)")
+    for r in summary.get('dense_real', {}).get('sessions', []):
+        lines.append(f"- OBJECT dense REAL {r['session']}: rule {r['rule']}; shadow {r['shadow']}")
     lines += ['', 'RUNNING is not success: if the supervisor is killed, this record remains visibly unfinished.']
     report = '\n'.join(lines) + '\n'
     _atomic(night / 'REPORT.md', report); _atomic(root / 'LATEST.md', report)
@@ -119,7 +123,7 @@ def main(argv=None):
         preconditions = dict(game_running=_game_running(), available_mem_gb=_mem_available_gb(), free_disk_gb=shutil.disk_usage(disk_path).free / 1e9)
         print(json.dumps(dict(mode='DRY_RUN_NO_WRITES', preconditions=preconditions, regression_errors=errors, inputs=info, budgets=cfg, regression=m.get('regression', []),
             train_exports=len(m['train']), holdout_exports=len(m['holdout']), new_training_synthetic_jobs=0,
-            automatic_session_exports=0, packed_camera_reading=False), indent=2)); return 2 if errors else 0
+            automatic_session_exports=0, dense_real_sessions=len(m.get('dense_real', {}).get('sessions', [])), packed_camera_reading=False), indent=2)); return 2 if errors else 0
     root.mkdir(parents=True, exist_ok=True)
     with (root / '.lock').open('a') as lock:
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -160,6 +164,14 @@ def main(argv=None):
                 s['regression'][r['name']] = result
                 _publish(root, night, s)
                 if result['verdict'] == 'WORSE': raise RuntimeError(f"Regression WORSE: {r['name']}")
+            if m.get('dense_real'):
+                s['stage'] = 'dense_real'; _publish(root, night, s)
+                code = _run([sys.executable, '-m', 'automation.bench.dense_real',
+                             '--manifest', str(night / 'dataset_manifest.json'), '--output', str(night / 'dense_real')],
+                            {'SKJUTBANA_AUDIO_COOLDOWN_S': '0.15'}, night / 'logs/dense_real.log', cfg['timeout_s'])
+                if code: raise RuntimeError(f'Dense REAL replay failed exit={code}')
+                s['dense_real'] = json.loads((night / 'dense_real/report.json').read_text())
+                _publish(root, night, s)
             s['stage'] = 'training'; _publish(root, night, s)
             cmd = [sys.executable, '-m', 'automation.bench.train', '--train', *[e['export'] for e in m['train']],
                    '--holdout', *[e['export'] for e in m['holdout']], '--output', str(night / 'model'),

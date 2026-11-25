@@ -1,5 +1,47 @@
 # Current project state
 
+## Nightly REAL OBJECT dense stage — 2026-11-25 (Task A)
+
+Nightly now has a separately registered `dense_real` stage: frozen game-log
+regions, session-saved calibration, exact recorded PRE frames, dense POST frames,
+and 0.15 s audio cooldown. Inputs/model and existing dense synthetic splits are
+hash pinned in `/data/skjutbana/nightly/dataset_manifest.json`; the previous
+manifest is preserved as `dataset_manifest_before_dense_task_a_20261125.json`.
+Generic training and its synthetic holdout remain unchanged. New REAL candidate
+features go to `real_train` (2029 candidates, 28 exact labelled shots), added only
+to dense peak-model fitting. Existing val/test sessions, including attempts with
+no candidates, cannot overlap this training split. No live promotion occurs.
+
+Measured **offline tile approximation**, not live-path-equivalent replay or new
+physical validation: `/data/skjutbana/evaluation_runs/dense_real_task_a_20261125_02`.
+Rule: right object on 24/28, wrong object 0, uncertain 4; strict right-object plus
+<=2 camera px is 22/28, with two correct-object coordinates 2.24/2.83 px from GT.
+V6aug shadow abstains on all 28. Two further logged shots lack exact board truth
+and remain unlabelled. There are no verified miss controls here: false=0 has no
+negative denominator. The strict hard constraint fails; no accuracy improvement
+is claimed, and the brief's earlier 26/28 within 2 px is not reproduced.
+V6aug remains SHADOW, SHA-256
+`76587bef89b991d94de688376eae8e6f7241699c23df95665555d4e4ebd2a91f`.
+
+The completed dense fitting run is in `dense_real_task_a_20261125_01/peak_model`
+under the same evaluation root. New model remains SHADOW, SHA-256
+`95ba05ad0229d2f71bec9b8b3b9cda91c0ebf4d2d035cb52102d05e9197ce67b`.
+Fixed synthetic test: 172/206 vs previous 173/206; val: 670/822 vs 669/822;
+wrong object/false both zero. On its REAL **training development data**, the new
+model has 23/28 strict correct, two >2 px coordinate errors, three uncertain
+(`_02/trained_development.json`); this is not independent validation.
+No improvement is established. Eight dense selftests and seven bench training
+selftests pass, as do compilation and `git diff --check`. Real replay and full
+dense fitting completed; full nightly regression/training was not rerun, but
+nightly dry-run validated the active manifest and frozen regression provenance.
+Task B is deferred; existing presentation-history ownership must be reused.
+
+Validation: dense REAL selftests 7/7; bench training/nightly selftests 7/7;
+nightly dry-run with registered inputs/regressions, Python compilation and
+`git diff --check`. No camera/projector use. Task B deferred; reuse existing
+`physical_render_history` for future presentation logging/masks.
+Details and reproduction: [docs/NIGHTLY_DENSE_REAL.md](docs/NIGHTLY_DENSE_REAL.md).
+
 ## F2 mixed-stamp projected run — findings 2026-11-25
 
 The frozen one-run baseline completed 130/130 iterations on 2026-11-24. Its
