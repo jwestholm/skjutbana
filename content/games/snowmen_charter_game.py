@@ -61,7 +61,7 @@ HUD_BG = (250, 246, 232)
 GOLD = (250, 210, 80)
 CANOPY_COLOURS = [((250, 150, 130), (255, 236, 214)), ((120, 200, 240), (236, 248, 255)),
                   ((130, 220, 160), (240, 255, 236)), ((245, 160, 210), (255, 238, 248)),
-                  ((250, 205, 90), (255, 248, 222))]
+                  ((200, 180, 250), (246, 240, 255))]   # lilac (was yellow 250,205,90: too close to GOLD); G>=160
 SIZES = {"L": (124, 10), "M": (94, 20), "S": (66, 30)}
 MISS_LINES = ["Snögubbarna fnissar i skuggan", "Pang i sanden! Krabban blev rädd", "Ett moln! Det svalnade",
               "Missen hördes ända till Malmö", "Snögubbarna beställer en till drink"]
