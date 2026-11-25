@@ -1,0 +1,67 @@
+# Hit-detection push — branch `claude/hitdetect-push-20261125` (2026-11-25 evening)
+
+Goal from Jimmy: push real detection (no cheating) as far as possible; research focus with the other AI agents first
+(docs/HIT_DETECTION_FOCUS_2026-11-25.md). Everything below is measured; "projected" = projected test dots on the
+real board/camera (geometry and pipeline, not paper-hole physics).
+
+## Commits (newest last)
+| Commit | What | Evidence |
+|---|---|---|
+| 4da68ad (dev) | Research round: Codex, agy, Grok, Claude agree on priorities | docs/HIT_DETECTION_FOCUS_2026-11-25.md |
+| 6286605 | Rejected calibration no longer crashes (event drain) | forced rejection 8/8 crash -> 0/3 |
+| 43eb172 | Codex E: real-shot loss taxonomy, paired MIN_CORE replay | loss_taxonomy_20261125_03 |
+| fd7d9b6 | Board audit (white board photo -> new holes vs engine decisions), F9, start_real_session.sh | live 10/10 holes, 8/8 awards confirmed |
+| 0dbd773 | 17 selftest regressions from the can dense opt-in fixed | query 43/43, readiness 43/43 |
+| 885bdd6 | Dense OBJECT MIN_CORE 0.15 -> 0.10 | offline +48 VAL, +4 TEST, +3 real, 0 wrong/false |
+| 9cbdb49 | Startup segfault ROOT CAUSE: pygame temporary Window wrapper (dangling pg_window pointer) | old crash path 0/3 (was 8/8) |
+| dbf553a | Calibration: robust ArUco + dense dot-grid refinement | mapping error max 9.58 -> 0.59-0.71 game px (held-out, live) |
+| 5c46360 | Codex F: audit holes -> shot ids by recorded onset | PANG 10/10; live recording 9/9 + 1 review |
+| 0528873 | Precision flash abstains instead of releasing unverified generic hits | flash selftests 21/21 |
+| 2c944f0 | Snögubbar logs layout + canopy colours | |
+| fbd67e7 | Display guard: window back to projector + recalibrate when the projector display returns | selftest; real input switch not yet tried |
+| 34ec900 / 0cafa14 | SHOT_DENSE viewport adapter default on, also for search-context regions + series-flash ZONE | see tables below |
+| de9c8d5 / 451680b | Render-change mask on the live calibration (Codex G) + live fixes | mechanically live; no measured gain -> default off |
+| 12ffe78 | False-award gates from audio-only controls (peak_only test mode) | 0/135 false awards |
+
+## Every game, projected test shots on the live rig (8 per game; "far" = award > 6 px from the dot = wrong award)
+| Game | generic path (before) | branch default now |
+|---|---|---|
+| ShootDontShoot | 1 ok / 7 far | 1-4 ok / 0 far |
+| Range target | 2 ok / 6 far | 5 ok / 0 far |
+| Kompetensprov | 4 ok / 4 far | 4 ok / 0 far |
+| Balloons | 0 ok / 8 far | 0 ok / 0 far (abstains: dark background, red balloons, motion) |
+| Physical capture | 4 ok / 4 far | 7 ok / 0 far |
+| GameObjectsTest | 4 ok / 4 far | 0 ok / 0 far (dark background) |
+| Light targets / Can / Snögubbar (OBJECT dense) | 0 far before | 0 far; error median ~0.6, max 1.1 px |
+Snögubbar volume test: 30/30 region shots correct (median 0.39-0.64 px, max 1.11), 0 wrong.
+
+## Audio peak WITHOUT a hole (clap / rattle control, 10 per game, `testShot {"mode":"peak_only"}`)
+| Path | false awards |
+|---|---|
+| generic path (SHOT_DENSE=0), 4 region-less games | **40 / 40** |
+| branch adapter, all 9 games | 2 / 90 (both balloons: animation, core 0.92-1.0) |
+| adapter + render mask | 1 / 40 (balloons) |
+| **with the two gates (12ffe78), all 9 games** | **0 / 135** (balloons 10/10 abstain; OBJECT games 0/45 awards) |
+Gates: viewport search rejects core > 0.75 (animation; real holes 0.098-0.482 on 26 board-verified shots); the
+OBJECT isolated arm needs core >= 0.06 (a light-targets award on a control had core 0.03). Real-shot replay with the
+gates: 42 correct / 0 wrong / 0 false, unchanged. Projected test shots unchanged (0 far).
+(The test tool also lists generic HitEvents in OBJECT games; those games ignore them - not awards.)
+
+## Biggest measured wins
+1. **Calibration mapping** (affects every game): an independent projected dot grid showed the saved calibration was
+   off by median 1.58 / p90 3.99 / max 9.58 game px (worst bottom right: bottom ArUco rows did not decode). Now on a
+   held-out grid, live after restart: median 0.23 / p90 0.38-0.44 / max 0.59-0.71.
+2. **Stability**: the random segfaults (also during the film tonight) were a pygame use-after-free; fixed at the root.
+3. **Self-labelling real sessions**: `./start_real_session.sh` records shot windows and audits the board before/after
+   (Snögubbar automatic, F9 anywhere); `automation/audit_truth.py` turns that into ground truth per shot.
+
+## Today's real round re-checked
+8 awards, all real holes (0 wrong/false). With exact shapes (not boxes): shots 26/30/47 were correct misses just above
+the canopy (rifle shot high); 1 confirmed missed hit (gold parasol, faint slit) + 1 possible.
+/data/skjutbana/evaluation_runs/snowmen_realshots_20261125/README.md
+
+## Needs Jimmy
+- Real shots with `./start_real_session.sh` (Snögubbar): validates MIN_CORE 0.10 + new calibration physically and
+  produces replayable, self-labelled data.
+- /data is 96 % full (19 GB): recording ~35 MB/shot.
+- Merge decision branch -> dev.

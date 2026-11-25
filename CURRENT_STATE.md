@@ -52,7 +52,12 @@ H15 6. Work remains uncommitted; original source sessions and labels unchanged.
   verified misses. Errors first appear at 0.06. Live-validate with start_real_session.sh + board audit.
 - **Board audit** (src/engine/board_audit.py, F9 / boardAudit, Snögubbar automatic with SKJUTBANA_BOARD_AUDIT=1) and
   start_real_session.sh (shot-window recording + audits) make real sessions self-labelling.
-- **Crash fix**: rejected auto-calibration no longer segfaults the app (event drain instead of pump()).
+- **Crash root cause** fixed: pygame temporary Window wrappers (dangling pg_window pointer) -> display_window().
+- **Calibration**: robust ArUco + dot-grid refinement; held-out geometryCheck median 0.23 / max 0.7 game px (was 1.58 / 9.58).
+- **SHOT_DENSE adapter default on** (also search-context regions, series-flash ZONE); generic one-POST path no longer awards
+  in region-less games. Projected: 0 far in all 9 games. Audio-only controls: generic path 40/40 false awards, branch 0/135.
+- **Precision flash** abstains instead of releasing unverified generic hits; display guard; Snögubbar layout log.
+- Physical validation of all of this is pending (start_real_session.sh). Full log: docs/HITDETECT_PUSH_2026-11-25.md.
 
 ## Real-shot loss taxonomy — 2026-11-25 (Task E)
 
