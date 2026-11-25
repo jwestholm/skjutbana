@@ -9,6 +9,8 @@ Nothing happens unless the automation API asks for it:
     send_command('testShot', {"mode": "region"})          # inside a random enabled hit region (exact shape)
     send_command('testShot', {"mode": "random"})          # anywhere inside the game viewport
     send_command('testShot', {"mode": "xy", "x": gx, "y": gy})   # game-local point
+    send_command('testShot', {"mode": "peak_only"})       # audio peak WITHOUT a hole (clap/rattle control):
+                                                          # any engine award is a false award
     send_command('testShotResults', {})                   # finished records (and clears them)
     send_command('clearTestHoles', {})                    # "patch the board": remove all projected test holes
 Projected dots are NOT physical holes: they test the game/engine chain end to end, not paper-hole physics.
@@ -56,6 +58,8 @@ class TestShots:
                 mode = "random"
         if gx is None:
             gx, gy = self.rng.uniform(0.08, 0.92) * vp[2], self.rng.uniform(0.12, 0.92) * vp[3]
+        if mode == "peak_only":
+            truth = "NO_HOLE"
         self._subscribe()
         self.n += 1
         self.pending = dict(n=self.n, mode=mode, truth_region=truth, game_xy=[round(gx, 2), round(gy, 2)],
@@ -86,7 +90,8 @@ class TestShots:
         now = time.time()
         if p is not None and "drawn" not in p:
             p["drawn"] = now                                     # dot appears with this flip
-            self.holes.append(tuple(p["screen_xy"]))
+            if p.get("mode") != "peak_only":                     # control: peak without any hole
+                self.holes.append(tuple(p["screen_xy"]))
         if p is not None and now - p["drawn"] >= ALIGN_S:
             from src.engine.audio.audio_peak_detector import audio_peak_detector
             if audio_peak_detector.inject_synthetic_event(now) is not None:   # cooldown -> retry next frame
@@ -144,9 +149,13 @@ class TestShots:
 
     def _close(self, rec: dict) -> None:
         hits = rec["hits"]
-        rec["verdict"] = ("no_output" if not hits and not rec["object_results"]
-                          else "hit_ok" if hits and min(h["error_px"] for h in hits) <= 6.0
-                          else "hit_far" if hits else "object_only")
+        if rec.get("mode") == "peak_only":
+            awarded = bool(hits) or any(o.get("status") == "PHYSICAL_HIT" for o in rec["object_results"])
+            rec["verdict"] = "false_award" if awarded else "correct_abstain"
+        else:
+            rec["verdict"] = ("no_output" if not hits and not rec["object_results"]
+                              else "hit_ok" if hits and min(h["error_px"] for h in hits) <= 6.0
+                              else "hit_far" if hits else "object_only")
         print("[TEST-SHOT-RESULT] " + json.dumps({k: rec[k] for k in ("n", "mode", "game", "truth_region", "game_xy",
                                                                         "drawn", "peak_ts", "verdict", "hits", "object_results")}), flush=True)
         self.done.append(rec)

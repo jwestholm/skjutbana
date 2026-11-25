@@ -76,6 +76,24 @@ class Tests(unittest.TestCase):
         result=q.result
         self.assertIs(q.observe(S(timestamp=2.5,frame_bgr=post),delivered_ts=2.5),result)
 
+    def test_saturated_core_is_not_a_pellet_hole(self):
+        # animation (content leaving a spot) darkens the core fully; real holes 0.10-0.48 (2026-11-25)
+        snap,pre,_=fixture()
+        post=pre[0].frame_bgr.copy();cv2.circle(post,(160,120),3,0,-1)
+        q=ObjectPhysicalQuery(snap,pre,camera_to_game=lambda x,y:(x,y))
+        for ts in (2.10,2.34,2.35,2.39,2.43):
+            q.observe(S(timestamp=ts,frame_bgr=post),delivered_ts=ts)
+        top=(getattr(q,'dense_peaks',None) or [{}])[0]
+        if top.get('core',0) > 0.75:
+            self.assertEqual(q.result['status'],'UNCERTAIN')
+            os.environ['SKJUTBANA_SHOT_DENSE_MAX_CORE']='1.5'          # gate off -> the same image is accepted
+            q2=ObjectPhysicalQuery(snap,pre,camera_to_game=lambda x,y:(x,y))
+            for ts in (2.10,2.34,2.35,2.39,2.43):
+                q2.observe(S(timestamp=ts,frame_bgr=post),delivered_ts=ts)
+            self.assertEqual(q2.result['status'],'PHYSICAL_HIT')
+        else:
+            self.fail(f"fixture core {top.get('core')} not saturated")
+
     def test_transient_and_blank_abstain(self):
         snap,pre,post=fixture()
         for posts in ((post,post,pre[0].frame_bgr),(pre[0].frame_bgr,)*3):

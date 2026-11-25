@@ -17,8 +17,12 @@ from src.engine.winner_selection_flags import h11_kernel
 def pick(rows, threshold):
     dark = sorted([r for r in rows if not r.get('bright')], key=lambda r:-r['s'])
     holey = [r for r in dark if r['core'] >= threshold and (r['core'] >= .4 or r['bipolar'] <= 1.8)]
+    import os
+    iso_core = float(os.environ.get('SKJUTBANA_OBJECT_DENSE_ISOLATED_MIN_CORE', '0.06'))   # parity with live
     for candidates, minimum, ratio in ((holey,11,1.15),(dark,18,1.5)):
         if candidates and candidates[0]['s'] >= minimum and (len(candidates)==1 or candidates[0]['s'] >= ratio*candidates[1]['s']):
+            if candidates is dark and candidates[0]['core'] < iso_core:
+                continue
             return candidates[0]
     return None
 

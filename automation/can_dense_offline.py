@@ -144,7 +144,8 @@ def decide(shot, frames, to_game):
     if top is None and peaks:
         s2 = peaks[1]["s"] if len(peaks) > 1 else 0.0
         if peaks[0]["s"] >= env("SKJUTBANA_OBJECT_DENSE_ISOLATED_S", 18) and (
-                s2 <= 0 or peaks[0]["s"] / s2 >= env("SKJUTBANA_OBJECT_DENSE_ISOLATED_RATIO", 1.5)):
+                s2 <= 0 or peaks[0]["s"] / s2 >= env("SKJUTBANA_OBJECT_DENSE_ISOLATED_RATIO", 1.5)) and \
+                peaks[0]["core"] >= env("SKJUTBANA_OBJECT_DENSE_ISOLATED_MIN_CORE", 0.06):   # parity with live
             top = peaks[0]
     mc = os.environ.get("SKJUTBANA_OBJECT_DENSE_MIN_CONSIST")
     if top is not None and mc is not None and top["consist"] < float(mc):

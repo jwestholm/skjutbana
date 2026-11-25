@@ -29,8 +29,8 @@ def rule_pick(rows):
             return holey[0]
     if dark:
         s2 = dark[1]["s"] if len(dark) > 1 else 0.0
-        if dark[0]["s"] >= 18 and (s2 <= 0 or dark[0]["s"] / s2 >= 1.5):
-            return dark[0]
+        if dark[0]["s"] >= 18 and (s2 <= 0 or dark[0]["s"] / s2 >= 1.5) and dark[0]["core"] >= 0.06:
+            return dark[0]          # isolated arm with the live core floor (2026-11-25)
     return None
 
 

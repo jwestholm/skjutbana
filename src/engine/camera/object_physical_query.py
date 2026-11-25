@@ -763,7 +763,11 @@ class ObjectPhysicalQuery:
             strong_r = _denv("SKJUTBANA_OBJECT_DENSE_ISOLATED_RATIO", 1.5)
             t0 = peaks[0]
             s2 = peaks[1]['s'] if len(peaks) > 1 else 0.0
-            if t0['s'] >= strong_s and (s2 <= 0 or t0['s'] / s2 >= strong_r):
+            # Floor (2026-11-25): an isolated peak with almost no core darkening is not a pellet hole.  A projected
+            # light-target scene gave an OBJECT award on an audio-only control (no hole) with core 0.03; the 26
+            # board-verified real holes have core >= 0.098, and offline errors start at MIN_CORE 0.06.
+            iso_core = _denv("SKJUTBANA_OBJECT_DENSE_ISOLATED_MIN_CORE", 0.06)
+            if t0['s'] >= strong_s and (s2 <= 0 or t0['s'] / s2 >= strong_r) and t0['core'] >= iso_core:
                 top, ok = t0, True
         if self.dense_shot:
             # Whole-viewport search has no object constraint. Never promote a
@@ -772,6 +776,13 @@ class ObjectPhysicalQuery:
             ok = bool(ok and peaks and top is peaks[0] and consensus(
                 peaks, self.tiles, min_core=min_core, strong_core=strong_core,
                 max_bip=max_bip, min_s=s_min, min_ratio=r_min))
+            # A pellet hole only partly darkens its core: 26 board-verified real holes 0.098-0.482, projected test
+            # dots 0.12-0.35, whereas animation (a balloon moving off a spot, no hole) gave 0.92-1.0 and was the only
+            # false award on audio-only controls (2026-11-25).  Viewport search only; OBJECT queries unchanged.
+            max_core = _denv("SKJUTBANA_SHOT_DENSE_MAX_CORE", 0.75)
+            if ok and top['core'] > max_core:
+                ok = False
+                self.dense_reject = f"core {top['core']:.2f} > {max_core:.2f} (not a pellet hole)"
         self.per_object = []
         if not ok:
             self.hypotheses = []
