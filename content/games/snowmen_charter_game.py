@@ -17,6 +17,7 @@ dark areas) so holes stay visible to the camera.  Keys: SPACE/ENTER start, 1/2 p
 """
 from __future__ import annotations
 
+import json
 import math
 import random
 import time
@@ -314,6 +315,22 @@ class SnowmenCharterGame:
                                   tags={"gull"})
         gull.metadata.update(snow_owner=self.owner, snow_round=self.round_token, gull=True)
         self.manager.add(gull)
+        self._log_layout()
+
+    def _log_layout(self):
+        """One line per layout: object id, game rect, canopy colour (analysis of misses by colour later)."""
+        try:
+            rows = []
+            for s in self.snowmen:
+                if s.state in ("shade", "arriving"):
+                    x, y, w, h = s.canopy_rect()
+                    rows.append(dict(id=f"parasol_{s.sid}", rect=[round(x, 1), round(y, 1), round(w, 1), round(h, 1)],
+                                     colour=list(GOLD if s.golden else s.colours[0]), golden=bool(s.golden), size=s.size))
+            if self.gull[0] >= 0:
+                rows.append(dict(id="gull_mats", rect=[round(self.gull[0] - 34, 1), round(self.gull[1] - 58, 1), 68, 58]))
+            print("[SNOWMEN-LAYOUT] " + json.dumps(dict(round=self.round_token, objects=rows)), flush=True)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ engine hooks
     def get_hit_regions(self):
