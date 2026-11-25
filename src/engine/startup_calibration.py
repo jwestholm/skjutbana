@@ -24,6 +24,32 @@ FRAMES = 6
 MOVE_DEBOUNCE_S = 1.0
 
 
+_QUIT_SEEN = False
+
+
+def _drain_events(pygame) -> None:
+    """Service the window while the markers are shown WITHOUT leaving events queued.
+
+    2026-11-25: pygame.event.pump() here let SDL/pygame window events (WINDOWLEAVE when the window moves under
+    the mouse) pile up for the ~3 s calibration; the next main-loop event.get() then corrupted pygame's small-object
+    memory.  Every run whose calibration was rejected (main loop resumes at once) segfaulted ~1 s later at a
+    random site (audio thread, json, pygame.event.get): 8/8 crashes; draining with get() instead: 0/4; a passing
+    calibration (main thread busy longer) 0/5; dropping only WINDOWLEAVE from the queue: 0/2.  Calibration ignores
+    input; a QUIT is re-posted afterwards.
+    """
+    global _QUIT_SEEN
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            _QUIT_SEEN = True
+
+
+def _repost_quit(pygame) -> None:
+    global _QUIT_SEEN
+    if _QUIT_SEEN:
+        _QUIT_SEEN = False
+        pygame.event.post(pygame.event.Event(pygame.QUIT))
+
+
 class AutoCalibration:
     def __init__(self) -> None:
         self.pending_reason: str | None = None
@@ -69,7 +95,7 @@ class AutoCalibration:
                 if pos:
                     Window.from_display_module().position = (int(pos[0]), int(pos[1]))
                     for _ in range(10):
-                        pygame.event.pump(); time.sleep(0.03)
+                        _drain_events(pygame); time.sleep(0.03)
             except Exception:
                 pass
         calibrator = ArucoCalibrator()
@@ -77,15 +103,16 @@ class AutoCalibration:
             return dict(reason=reason, saved=False, error="aruco or screen unavailable")
         end = time.monotonic() + SETTLE_S
         while time.monotonic() < end:
-            pygame.event.pump(); calibrator.render_markers(screen); pygame.display.flip()
+            _drain_events(pygame); calibrator.render_markers(screen); pygame.display.flip()
             camera_manager.update(); time.sleep(0.03)
         fits = []
         for _ in range(FRAMES):
-            pygame.event.pump(); calibrator.render_markers(screen); pygame.display.flip()
+            _drain_events(pygame); calibrator.render_markers(screen); pygame.display.flip()
             time.sleep(0.12); camera_manager.update()
             frame = camera_manager.get_latest_frame()
             if frame is not None:
                 fits.append(calibrator.detect_and_calibrate(frame))
+        _repost_quit(pygame)
         good = [f for f in fits if getattr(f, "success", False)]
         if not good:
             return dict(reason=reason, saved=False, frames=len(fits), error="no marker fit - check that the projector "
