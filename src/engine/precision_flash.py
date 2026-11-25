@@ -32,8 +32,9 @@ Behaviour when enabled:
   shutter transition), averaged, and divided by the reference flash; new dark
   blobs are the new holes.  That flash becomes the next reference.
 * While a reference exists, ordinary camera hits are held: the flash result is
-  the XY authority.  If a flash measurement is invalid (no clean plateau) the
-  held ordinary hits are released unchanged, so the game never loses a shot.
+  the XY authority.  If a flash measurement is invalid (no clean plateau) or finds fewer holes than shots, the
+  engine abstains (unverified ordinary hits are dropped, 0-wrong rule); SKJUTBANA_FLASH_RELEASE_ORDINARY=1 restores
+  the old "never lose a shot" release.
 
 Everything is a no-op unless the policy enables it; games without
 ``hit_precision`` behave exactly as before.
@@ -88,6 +89,11 @@ class FlashConfig:
     edge_margin_px: int = 15        # ... and this far inside the lit edge (edge sway artefacts)
     hold_release_grace_s: float = 1.5  # ordinary hits for an already measured burst are dropped this long
     match_radius_px: float = 30.0   # held ordinary hit within this of a flash hole = same shot
+    # A failed/partial flash measurement used to release the held ORDINARY (generic one-POST) hits so the game never
+    # lost a shot; that path is measured 30-700 px off on projected test shots, i.e. wrong awards.  Hard constraint
+    # 0 wrong / 0 false: abstain instead (2026-11-25).  SKJUTBANA_FLASH_RELEASE_ORDINARY=1 restores the old rule.
+    release_unverified: bool = field(default_factory=lambda: __import__("os").environ.get(
+        "SKJUTBANA_FLASH_RELEASE_ORDINARY", "0") == "1")
     exclude_tail_s: float = 0.25    # frames received until flash end + this are hidden from ordinary detection
     receive_latency_s: float = 0.06 # frame receive time - exposure end (measured ~0.066 s); conservative
     # "muzzle" flash shape (game opt-in, precision_flash_shape="muzzle"): radial gradient from a centre, full colour
@@ -645,11 +651,15 @@ class PrecisionFlash:
                 self.next_burst = merged
                 self.log(f"[PRECISION-FLASH] flash cut by a new shot ({result.get('reason')}); "
                          f"merged into next flash (peaks={len(merged.peaks)})")
-            else:
+            elif self.cfg.release_unverified:
                 self.log(f"[PRECISION-FLASH] invalid flash ({result.get('reason')}); releasing ordinary hits")
                 for x, y, _ in burst.held:
                     if self.emit is not None:
                         self.emit(x, y)
+            else:
+                self.log(f"[PRECISION-FLASH] invalid flash ({result.get('reason')}); abstaining: "
+                         f"{len(burst.held)} unverified ordinary hit(s) dropped")
+                result["abstained_ordinary"] = [list(h[:2]) for h in burst.held]
             result["peaks"] = list(burst.peaks)
         self.results.append(result)
         # peaks that arrived during this flash form the next burst with its own flash
@@ -695,7 +705,8 @@ class PrecisionFlash:
             if not near:
                 unmatched.append((x, y, ts))
         missing = max(0, int(result.get("expected", len(holes))) - len(holes))
-        release = sorted(unmatched, key=lambda h: h[2])[:missing]
+        release = sorted(unmatched, key=lambda h: h[2])[:missing] if self.cfg.release_unverified else []
+        result["abstained_ordinary"] = [list(h[:2]) for h in unmatched if h not in release]
         for x, y, _ in release:
             if self.emit is not None:
                 self.emit(x, y)

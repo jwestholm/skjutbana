@@ -163,8 +163,26 @@ class StateMachineTests(unittest.TestCase):
         self.assertEqual(fl.flash_count, 3)                   # max 3 attempts, then give up (no flicker)
         self.assertIsNone(fl.reference)
 
+    def test_invalid_flash_abstains_by_default(self):
+        fl, clock, cam, emitted = self._controller()
+        fl.sync_policy(_Scene("exact"))
+        self._run_flash(fl, clock, cam, [])
+        fl.on_peak(clock.t)
+        self.assertTrue(fl.hold_ordinary_hit(33, 44))
+        for _ in range(120):                                  # flash never seen by the camera
+            clock.t += 0.02
+            was = fl.state
+            fl.tick()
+            cam.frames.append(_Frame(_board(90), clock.t))
+            if fl._worker is not None:
+                fl._worker.join(2.0)
+            if was == fl.MEASURING and fl.state == fl.IDLE:
+                break
+        self.assertEqual(emitted, [])                         # unverified generic XY is never awarded
+
     def test_invalid_flash_releases_ordinary_hits(self):
         fl, clock, cam, emitted = self._controller()
+        fl.cfg.release_unverified = True                      # SKJUTBANA_FLASH_RELEASE_ORDINARY=1 (old rule)
         fl.sync_policy(_Scene("exact"))
         self._run_flash(fl, clock, cam, [])
         fl.on_peak(clock.t)
@@ -191,8 +209,20 @@ class StateMachineTests(unittest.TestCase):
         self.assertEqual(emitted, [(5.0, 6.0)])
         self.assertFalse(fl.hold_ordinary_hit(7, 8))
 
+    def test_partial_flash_result_abstains_on_unmatched_by_default(self):
+        fl, clock, cam, emitted = self._controller()
+        fl.sync_policy(_Scene("exact"))
+        self._run_flash(fl, clock, cam, [])
+        fl.on_peak(clock.t); clock.t += 0.2; fl.on_peak(clock.t)
+        fl.hold_ordinary_hit(61, 41)
+        fl.hold_ordinary_hit(150, 20)
+        self._run_flash(fl, clock, cam, [(60, 40)])
+        self.assertEqual(len(emitted), 1)                     # only the flash-measured hole
+        self.assertNotIn((150.0, 20.0), emitted)
+
     def test_partial_flash_result_releases_unmatched_ordinary_hit(self):
         fl, clock, cam, emitted = self._controller()
+        fl.cfg.release_unverified = True
         fl.sync_policy(_Scene("exact"))
         self._run_flash(fl, clock, cam, [])
         fl.on_peak(clock.t); clock.t += 0.2; fl.on_peak(clock.t)
