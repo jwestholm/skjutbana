@@ -144,13 +144,20 @@ class TestShots:
         gxy = hyp.get("game_xy")
         err = None if not gxy else round(math.hypot(gxy[0] - rec["game_xy"][0], gxy[1] - rec["game_xy"][1]), 2)
         rec["object_results"].append(dict(status=d.get("status"), reason=d.get("reason"), object=hyp.get("object_id"),
+                                          decision=(d.get("object_decision") or {}).get("state"),
+                                          dense="dense_shot_emitted" in d, dense_emitted=bool(d.get("dense_shot_emitted")),
                                           camera_xy=hyp.get("camera_xy"), pre_frame_ts=d.get("pre_frame_ts"),
                                           game_xy=gxy, error_px=err, latency_s=round(time.time() - rec["peak_ts"], 3)))
 
     def _close(self, rec: dict) -> None:
         hits = rec["hits"]
         if rec.get("mode") == "peak_only":
-            awarded = bool(hits) or any(o.get("status") == "PHYSICAL_HIT" for o in rec["object_results"])
+            # Count only what a game receives: a delivered dense viewport HitEvent, an OBJECT decision OBJECT_HIT,
+            # or an ordinary HitEvent when no object query owned the shot (generic path).
+            objs = rec["object_results"]
+            dense = any(o.get("dense") for o in objs)
+            awarded = (any(o.get("dense_emitted") for o in objs) if dense else
+                       any(o.get("decision") == "OBJECT_HIT" for o in objs) if objs else bool(hits))
             rec["verdict"] = "false_award" if awarded else "correct_abstain"
         else:
             rec["verdict"] = ("no_output" if not hits and not rec["object_results"]

@@ -133,7 +133,10 @@ class ObjectPhysicalQuery:
         self.per_object = []
         self.candidate_ledger = []
         started = time.perf_counter()
-        if not self.regions or not snapshot.transform_available:
+        from src.engine.board_audit import blocks_shot
+        if blocks_shot(self.peak_ts):     # camera evidence may contain the board-audit inspection image
+            self.finish('UNCERTAIN', 'board_audit_active')
+        elif not self.regions or not snapshot.transform_available:
             self.finish('UNCERTAIN', 'missing_frozen_camera_regions_or_transform')
         elif len(self.regions) > MAX_REGIONS:
             self.finish('UNCERTAIN', 'region_budget_exceeded')

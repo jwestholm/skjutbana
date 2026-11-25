@@ -38,6 +38,8 @@ HOLE_THR = 12.0         # green-level darkening vs 31 px local median (snowmen_r
 OLD_FRACTION = 0.45     # hole already present before if previous darkening >= this * new darkening
 MATCH_PX = 12.0         # camera px between an engine coordinate and a hole
 DOT_R = 3               # geometry-check dot radius (client px)
+RECOVERY_S = 1.0        # after the white image: camera frames still contain white -> no shot evidence
+MAX_RECORDS = 5000
 
 
 def enabled() -> bool:
@@ -58,6 +60,7 @@ class BoardAudit:
         self.prev_path: Path | None = None
         self.pattern = "white"
         self.origin = None
+        self.t_end = 0.0
         self.viewport = None
         self.on_done = None
 
@@ -66,11 +69,13 @@ class BoardAudit:
                 origin=None) -> dict:
         """pattern 'white' = board audit; 'dots' = geometry check (dark dot grid over the game viewport, measurement
         of the camera->screen mapping against known projected positions; `origin` = viewport top-left in client px)."""
-        self._subscribe()
+        if pattern == "white":
+            self._subscribe()        # a geometry check is not an audit: never starts record retention
         if self.state != "idle":
             return {"started": False, "reason": "busy:" + self.state}
-        if time.time() - self._last_shot_ts < BUSY_S:
-            return {"started": False, "reason": "recent_shot"}
+        busy = _unresolved_shot()
+        if busy or time.time() - max(self._last_shot_ts, _last_peak_ts()) < BUSY_S:
+            return {"started": False, "reason": busy or "recent_shot"}
         self.state, self.label, self.t0, self.frames = "white", str(label)[:40], time.time(), []
         self.viewport, self.on_done = viewport, on_done
         self.pattern, self.origin = pattern, origin
@@ -80,6 +85,14 @@ class BoardAudit:
     @property
     def active(self) -> bool:
         return self.state == "white"
+
+    def blocks(self, peak_ts: float) -> bool:
+        """True when a shot's PRE/POST camera evidence could contain the inspection image (white or dots)."""
+        if self.state == "white":
+            return peak_ts >= self.t0 - 0.5
+        if self.t_end <= 0.0:
+            return False                      # no inspection has run in this process
+        return self.t0 - 0.5 <= peak_ts <= self.t_end + RECOVERY_S
 
     def subscribe(self) -> None:
         """Start collecting engine records now (so a later audit can match the shots since this moment)."""
@@ -123,6 +136,7 @@ class BoardAudit:
         if len(self.frames) >= FRAMES or now - self.t0 > TIMEOUT_S:
             frames, self.frames = self.frames, []
             self.state = "processing"
+            self.t_end = now
             with self._lock:
                 records, self.records = self.records, []
             threading.Thread(target=self._process, args=(frames, records, self.label, self.viewport),
@@ -153,7 +167,8 @@ class BoardAudit:
         sid = d.get("shot_id")
         rec = dict(kind="object", shot_id=sid, t=time.time(), status=None, reason=None, object_id=None,
                    camera_xy=None, game_xy=None, gameplay_owner=d.get("gameplay_owner", True),
-                   paired_follower_of=d.get("paired_follower_of"), regions=[])
+                   paired_follower_of=d.get("paired_follower_of"), regions=[],
+                   dense_viewport="dense_shot_emitted" in d, dense_emitted=bool(d.get("dense_shot_emitted")))
         try:
             from src.engine.input.object_hit_v2223 import object_hit_registry_v2223 as reg
             snap = reg.snapshot_for_shot(int(sid))
@@ -170,7 +185,13 @@ class BoardAudit:
         except Exception as exc:
             rec["error"] = type(exc).__name__
         self._last_shot_ts = time.time()
+        self._append(rec)
+
+    def _append(self, rec) -> None:
         with self._lock:
+            if len(self.records) >= MAX_RECORDS:
+                self.records = self.records[-(MAX_RECORDS // 2):]
+                self.records_truncated = True
             self.records.append(rec)
 
     def _on_hit(self, hit) -> None:
@@ -179,8 +200,7 @@ class BoardAudit:
                    camera_xy=[float(getattr(hit, "camera_x", 0) or 0), float(getattr(hit, "camera_y", 0) or 0)],
                    game_xy=[float(getattr(hit, "game_x", 0) or 0), float(getattr(hit, "game_y", 0) or 0)])
         self._last_shot_ts = time.time()
-        with self._lock:
-            self.records.append(rec)
+        self._append(rec)
 
     # ------------------------------------------------------------------ analysis (worker thread)
     def _process(self, frames, records, label, viewport) -> None:
@@ -214,6 +234,35 @@ class BoardAudit:
                 cb(out)
             except Exception:
                 pass
+
+
+def _last_peak_ts() -> float:
+    try:
+        from src.engine.audio.audio_peak_detector import audio_peak_detector
+        return float(getattr(audio_peak_detector, "last_peak_ts", 0.0) or 0.0)
+    except Exception:
+        return 0.0
+
+
+def _unresolved_shot() -> str | None:
+    """Name a reason when any engine shot decision is still open (its POST frames must not see the white image)."""
+    try:
+        from src.engine.input.object_hit_v2223 import object_hit_registry_v2223 as reg
+        with reg._lock:
+            snaps = list(reg._snapshots.values())
+        if any(getattr(s, "object_query", None) is not None and not getattr(s.object_query, "final", True)
+               for s in snaps):
+            return "unresolved_object_query"
+    except Exception:
+        pass
+    return None
+
+
+def blocks_shot(peak_ts: float) -> bool:
+    try:
+        return board_audit.blocks(float(peak_ts))
+    except Exception:
+        return False
 
 
 def _camera_to_game(x, y):
@@ -273,14 +322,18 @@ def match(holes, records, viewport=None):
     OBJECT games award only through physical.object_result; when a batch has object records, ordinary HitEvents
     (the generic camera path still emits them) are diagnostics, listed as legacy_hits and never counted as awards.
     """
-    has_object = any(r.get("kind") == "object" for r in records)
+    objects = [r for r in records if r.get("kind") == "object"]
     shots, legacy = [], []
     for r in records:
         if r.get("kind") == "object" and r.get("gameplay_owner") is False:
             continue                      # paired follower of the same physical shot
         if r.get("kind") == "hit" and r.get("simulated"):
             continue
-        (legacy if has_object and r.get("kind") == "hit" else shots).append(dict(r))
+        # Per shot: a HitEvent within 2 s of an object result belongs to that shot (dense delivery or the generic
+        # path's diagnostic in an OBJECT game); only a HitEvent with no object result is an ordinary award.
+        covered = r.get("kind") == "hit" and any(abs(float(o.get("t", 0)) - float(r.get("t", 0))) < 2.0
+                                                  for o in objects)
+        (legacy if covered else shots).append(dict(r))
     for h in holes:
         h["verdict"] = None
         h["matched_shots"] = []
@@ -293,7 +346,13 @@ def match(holes, records, viewport=None):
         d = math.hypot(best["camera_xy"][0] - cxy[0], best["camera_xy"][1] - cxy[1])
         return (best, round(d, 2)) if d <= MATCH_PX else (None, None)
 
-    awarded = lambda s: (s.get("kind") == "hit") or (s.get("status") == "OBJECT_HIT")
+    def awarded(s):
+        if s.get("kind") == "hit":
+            return True
+        if s.get("dense_viewport"):
+            return bool(s.get("dense_emitted"))      # the game received a HitEvent only if delivery succeeded
+        return s.get("status") == "OBJECT_HIT"
+    owner = {}
     for i, s in enumerate(shots):
         cxy = s.get("camera_xy")
         s["hole"] = None
@@ -302,9 +361,15 @@ def match(holes, records, viewport=None):
             if best is not None:
                 s["hole"] = dict(camera_xy=best["camera_xy"], dist_px=d)
                 best["matched_shots"].append(s.get("shot_id", f"hit{i}"))
-        s["verdict"] = ("award_confirmed" if awarded(s) and s["hole"] else
-                        "award_without_new_hole" if awarded(s) else
-                        "coordinate_on_new_hole_no_award" if s["hole"] else "no_award")
+        key = None if s["hole"] is None else tuple(s["hole"]["camera_xy"])
+        if awarded(s) and key is not None and key in owner:
+            s["verdict"] = "award_duplicate_hole"   # one hole cannot confirm two awards
+        else:
+            s["verdict"] = ("award_confirmed" if awarded(s) and s["hole"] else
+                            "award_without_new_hole" if awarded(s) else
+                            "coordinate_on_new_hole_no_award" if s["hole"] else "no_award")
+            if s["verdict"] == "award_confirmed":
+                owner[key] = s.get("shot_id")
     for s in legacy:
         best, d = nearest(s["camera_xy"]) if s.get("camera_xy") else (None, None)
         s["hole"] = None if best is None else dict(camera_xy=best["camera_xy"], dist_px=d)
@@ -334,6 +399,7 @@ def match(holes, records, viewport=None):
                 awards=sum(1 for s in shots if awarded(s)),
                 award_confirmed=sum(1 for s in shots if s["verdict"] == "award_confirmed"),
                 award_without_new_hole=sum(1 for s in shots if s["verdict"] == "award_without_new_hole"),
+                award_duplicate_hole=sum(1 for s in shots if s["verdict"] == "award_duplicate_hole"),
                 possible_missed_hit=sum(1 for h in holes if h["verdict"] == "possible_missed_hit"),
                 outside_targets=sum(1 for h in holes if h["verdict"] == "outside_targets"))
     if legacy:

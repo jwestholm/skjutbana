@@ -128,6 +128,8 @@ def run(session, audit_dir, out, log=None):
             raise ValueError('Previous audit metadata missing; cannot bound the round')
         start=max(json.loads(previous.read_text()).get('frame_ts') or [-float('inf')])
     end=min(audit.get('frame_ts') or [float('inf')])
+    if audit.get('white_start_ts'):     # frames received after the white request may already show the inspection
+        end=min(end, float(audit['white_start_ts'])+0.1)
     shots=[s for s in shots if start < s['peak_ts'] < end]
     from src.engine.source_recording import SourceSessionReader
     reader=SourceSessionReader(session)

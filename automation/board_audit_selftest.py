@@ -60,7 +60,7 @@ def test_match_verdicts():
     assert hv == ["matched", "possible_missed_hit", "outside_targets"], hv
     assert holes[1]["inside_targets"][0]["shot_id"] == 3
     assert s == dict(new_holes=3, shots=3, awards=2, award_confirmed=1, award_without_new_hole=1,
-                     possible_missed_hit=1, outside_targets=1), s
+                     award_duplicate_hole=0, possible_missed_hit=1, outside_targets=1), s
 
 
 def test_legacy_hits_are_diagnostic_in_object_games():
@@ -87,6 +87,26 @@ def test_awarded_shot_cannot_explain_a_second_hole():
     assert s["possible_missed_hit"] == 0 and s["award_confirmed"] == 1
 
 
+def test_dense_delivery_duplicates_and_blocking():
+    holes = [dict(camera_xy=[100.0, 100.0])]
+    recs = [dict(kind="object", shot_id=1, t=10.0, status="OBJECT_HIT", camera_xy=[100.0, 100.0],
+                 dense_viewport=True, dense_emitted=False),                # supported but NOT delivered
+            dict(kind="object", shot_id=2, t=20.0, status="OBJECT_HIT", camera_xy=[101.0, 100.0],
+                 dense_viewport=True, dense_emitted=True),
+            dict(kind="hit", t=20.1, camera_xy=[101.0, 100.0]),           # that delivery's HitEvent: same shot
+            dict(kind="object", shot_id=3, t=30.0, status="OBJECT_HIT", camera_xy=[100.5, 100.0]),
+            dict(kind="hit", t=50.0, camera_xy=[400.0, 400.0])]           # ordinary game, no object result
+    shots, holes, s, legacy = ba.match(holes, recs)
+    v = {x.get("shot_id", "hit"): x["verdict"] for x in shots}
+    assert v[1] == "coordinate_on_new_hole_no_award" and v[2] == "award_confirmed", v
+    assert v[3] == "award_duplicate_hole", v                              # one hole cannot confirm two awards
+    assert v["hit"] == "award_without_new_hole" and len(legacy) == 1, (v, legacy)
+    b = ba.BoardAudit()
+    assert not b.blocks(0.5)                                              # never audited: never blocks
+    b.t0, b.t_end = 100.0, 101.5
+    assert b.blocks(100.2) and b.blocks(102.4) and not b.blocks(103.0) and not b.blocks(99.0)
+
+
 def test_exact_shape_excludes_aabb_corner():
     shape = {"kind": "polygon", "points": [[30, 29], [31, 30], [30, 31], [29, 30]]}
     target = dict(object_id="t1", camera_aabb=[280, 280, 40, 40], shape=shape)
@@ -101,7 +121,7 @@ def test_exact_shape_excludes_aabb_corner():
 
 
 def main():
-    tests = [test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts, test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole, test_exact_shape_excludes_aabb_corner]
+    tests = [test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts, test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole, test_dense_delivery_duplicates_and_blocking, test_exact_shape_excludes_aabb_corner]
     for t in tests:
         t()
         print("ok", t.__name__)
