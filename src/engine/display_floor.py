@@ -41,12 +41,22 @@ def _config():
 
 
 def apply(surface, scene=None) -> None:
-    """Raise every pixel to at least the configured floor (BLEND_RGB_MAX). No-op when unset."""
-    cfg = _config()
-    if cfg is None or surface is None:
+    """Last step before every display flip: opt-in colour-safe transform (per game), then the optional env floor.
+
+    Colour-safe (src/engine/colorsafe.py, docs/COLORSAFE.md) is chosen by the game (`colorsafe = "mild"|"medium"|
+    "strong"`, default off) or SKJUTBANA_COLORSAFE; the env black floor below is the older global experiment.
+    Calibration scenes and display_floor_exempt scenes are never changed (ArUco markers must stay exact)."""
+    if surface is None:
         return
     if scene is not None and (getattr(scene, "display_floor_exempt", False)
                               or getattr(scene, "_auto_cal_phase", None) is not None):
+        return
+    from src.engine import colorsafe
+    preset = colorsafe.preset_for(scene)
+    if preset != "off":
+        colorsafe.apply_surface(surface, preset)
+    cfg = _config()
+    if cfg is None:
         return
     import pygame
     col, amp = cfg

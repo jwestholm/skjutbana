@@ -90,6 +90,11 @@ class FlashConfig:
     match_radius_px: float = 30.0   # held ordinary hit within this of a flash hole = same shot
     exclude_tail_s: float = 0.25    # frames received until flash end + this are hidden from ordinary detection
     receive_latency_s: float = 0.06 # frame receive time - exposure end (measured ~0.066 s); conservative
+    # "muzzle" flash shape (game opt-in, precision_flash_shape="muzzle"): radial gradient from a centre, full colour
+    # there, falling to muzzle_edge_level at the farthest window corner (gray ~130 equivalent: holes stay visible).
+    muzzle_edge_level: float = 0.60
+    muzzle_exponent: float = 1.5    # >1: bright core that widens like a muzzle flash
+    muzzle_lit_fraction: float = 0.40  # evidence floor vs reference p90 (flat: lit_fraction) - the edge is darker by design
 
     @classmethod
     def from_settings(cls) -> "FlashConfig":
@@ -103,6 +108,37 @@ class FlashConfig:
             if hasattr(cfg, key):
                 setattr(cfg, key, tuple(value) if key == "color" else type(getattr(cfg, key))(value))
         return cfg
+
+
+FLASH_SHAPES = ("flat", "muzzle")
+
+
+def resolve_flash_shape(scene: Any) -> tuple:
+    """(shape, centre) - centre as (fx, fy) fractions of the projected window, default (0.5, 0.5).
+
+    Reference and burst flashes always use the same shape; changing shape or centre retires the reference
+    (the next shot costs a new reference flash), so a game keeps the centre fixed per round/scene.
+    """
+    shape = str(getattr(scene, "precision_flash_shape", None) or "flat").lower()
+    if shape not in FLASH_SHAPES:
+        shape = "flat"
+    if shape == "flat":
+        return "flat", None
+    try:
+        fx, fy = getattr(scene, "precision_flash_center", None) or (0.5, 0.5)
+        centre = (min(1.0, max(0.0, float(fx))), min(1.0, max(0.0, float(fy))))
+    except Exception:
+        centre = (0.5, 0.5)
+    return shape, (round(centre[0], 3), round(centre[1], 3))
+
+
+def muzzle_levels(width: int, height: int, centre, cfg: "FlashConfig") -> np.ndarray:
+    """(H, W) float32 intensity 1.0 at centre -> muzzle_edge_level at the farthest corner."""
+    cx, cy = centre[0] * (width - 1), centre[1] * (height - 1)
+    ys, xs = np.mgrid[0:height, 0:width].astype(np.float32)
+    r = np.hypot(xs - cx, ys - cy)
+    t = np.clip(r / max(1.0, float(r.max())), 0.0, 1.0)
+    return (1.0 - (1.0 - cfg.muzzle_edge_level) * t ** cfg.muzzle_exponent).astype(np.float32)
 
 
 def resolve_aggregation(scene: Any) -> str:
@@ -285,7 +321,8 @@ class PrecisionFlash:
     def sync_policy(self, scene: Any) -> None:
         enabled, precision, preference = resolve_policy(scene)
         mode='object_glow' if preference=='object_glow' else 'flash'
-        changed=enabled!=self.enabled or mode!=self.mode or scene is not self.scene
+        shape=resolve_flash_shape(scene)
+        changed=enabled!=self.enabled or mode!=self.mode or scene is not self.scene or shape!=getattr(self,'shape',shape)
         if changed:
             self._generation+=1
             if self._glow is not None:self._glow.disable('policy_or_scene_changed')
@@ -304,6 +341,7 @@ class PrecisionFlash:
             self.reference_attempts=0;self.enabled_since=self.clock() if enabled else None
             self.log(f'[PRECISION-FLASH] mode={mode} enabled={enabled} precision={precision}')
         self.enabled,self.precision,self.mode,self.scene=enabled,precision,mode,scene
+        self.shape=shape
         self.aggregation=resolve_aggregation(scene)
         if enabled and mode=='object_glow':
             if self._glow is None:
@@ -462,7 +500,22 @@ class PrecisionFlash:
             if self._glow is not None:self._glow.render(screen)
             return
         if self.is_flashing():
-            screen.fill(self.cfg.color, area)
+            if getattr(self, "shape", ("flat", None))[0] == "muzzle" and area is None:
+                screen.blit(self._muzzle_surface(screen.get_size()), (0, 0))
+            else:
+                screen.fill(self.cfg.color, area)
+
+    def _muzzle_surface(self, size):
+        key = (tuple(size), self.shape, tuple(self.cfg.color), self.cfg.muzzle_edge_level, self.cfg.muzzle_exponent)
+        cached = getattr(self, "_muzzle_cache", None)
+        if cached is None or cached[0] != key:
+            import pygame
+            w, h = int(size[0]), int(size[1])
+            levels = muzzle_levels(w, h, self.shape[1], self.cfg)
+            rgb = np.clip(levels[..., None] * np.asarray(self.cfg.color, np.float32)[None, None, :], 0, 255).astype(np.uint8)
+            surf = pygame.surfarray.make_surface(rgb.swapaxes(0, 1))
+            cached = self._muzzle_cache = (key, surf)
+        return cached[1]
 
     # ----------------------------------------------------------------- measurement
     def _rect(self):
@@ -491,10 +544,11 @@ class PrecisionFlash:
         rect = self._rect()
         reference = self.reference
         generation=self._generation
+        muzzle = getattr(self, "shape", ("flat", None))[0] == "muzzle"
 
         def work():
             try:
-                result = self._measure(frames, on, rect, reference, is_reference, expected, cutoff)
+                result = self._measure(frames, on, rect, reference, is_reference, expected, cutoff, muzzle=muzzle)
             except Exception as exc:  # never break the game loop
                 result = dict(valid=False, reason=f"ERROR:{type(exc).__name__}:{exc}")
             result.update(flash_on_ts=on, flash_off_ts=off, reference_flash=is_reference)
@@ -504,7 +558,7 @@ class PrecisionFlash:
         self._worker = threading.Thread(target=work, name="precision-flash", daemon=True)
         self._worker.start()
 
-    def _measure(self, frames, on, rect, reference, is_reference, expected, cutoff=None) -> dict:
+    def _measure(self, frames, on, rect, reference, is_reference, expected, cutoff=None, muzzle=False) -> dict:
         if rect is None:
             return dict(valid=False, reason="NO_SCANPORT")
         before = [cf.frame_bgr for cf in frames if cf.timestamp < on]
@@ -530,7 +584,11 @@ class PrecisionFlash:
             out["holes"] = []
             return out
         n = int(expected)
-        holes, stats = find_new_holes(reference, image, self.cfg, max_holes=8)
+        cfg = self.cfg
+        if muzzle:   # same shape in reference and post; only the evidence floor follows the darker edge
+            import dataclasses
+            cfg = dataclasses.replace(cfg, lit_fraction=cfg.muzzle_lit_fraction)
+        holes, stats = find_new_holes(reference, image, cfg, max_holes=8)
         for hole in holes:
             hole["camera_x"] = hole["x"] + rect[0]
             hole["camera_y"] = hole["y"] + rect[1]

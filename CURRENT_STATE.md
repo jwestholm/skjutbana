@@ -1,5 +1,14 @@
 # Current project state
 
+## Colour-safe display + muzzle flash shape — 2026-11-25
+
+Engine opt-ins (default off/flat, no game changed yet): `colorsafe = off|mild|medium|strong` on a game lifts
+dark/low-green colours for the camera in the last step before flip (display_floor.apply; calibration exempt;
+env SKJUTBANA_COLORSAFE overrides). `precision_flash_shape = "muzzle"` (+ `precision_flash_center`) paints a radial
+flash; reference and burst share the shape. Projector stills (fair_eval, injected holes): pop_the_balloon false blobs
+3570 -> 1 (strong), shootdontshoot 1566 -> 0, recall 57-59/60; muzzle = flat (0 false, 59/60 centre and edge).
+Static stills only, no live shooting validation. Per-game settings pending Jimmy. See docs/COLORSAFE.md.
+
 ## Presented-frame render-change mask — 2026-11-25 (Task B)
 
 Default-off dense OBJECT nuisance masking now reuses the existing presentation

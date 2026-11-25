@@ -17,6 +17,11 @@ class GameScene(Scene):
         return self.shot_input_mode != "SHOT_ONLY"
 
     @property
+    def colorsafe(self):
+        # "off" | "mild" | "medium" | "strong" (src/engine/colorsafe.py, docs/COLORSAFE.md)
+        return getattr(self.game, "colorsafe", "off")
+
+    @property
     def hit_precision(self):
         # "exact" | "region" | "shot_only"; read live so a game may change it.
         return getattr(self.game, "hit_precision", None)

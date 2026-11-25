@@ -54,6 +54,10 @@ class OverlayScene(Scene):
     def precision_flash(self):
         return getattr(self.inner, "precision_flash", "auto")
 
+    @property
+    def colorsafe(self):
+        return getattr(self.inner, "colorsafe", "off")
+
     def render_after_precision_flash(self, screen):
         callback = getattr(self.inner, "render_after_precision_flash", None)
         if callable(callback):
