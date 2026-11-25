@@ -113,6 +113,21 @@ class LiveCalibrationTests(unittest.TestCase):
         self.h = r.RenderChangeHistory(dict(mapping='live_calibration',timing_guard_s=.1))
         self.a = np.full((480,640,3),128,np.uint8)
 
+    def test_transient_placement_failure_recovers_when_window_arrives(self):
+        # Startup: frames before the calibration moves the window fail; once placement matches, history restarts.
+        from types import SimpleNamespace as S
+        fake_win = S(position=[0, 0], size=[640, 480], display_index=1)
+        screen = S(get_size=lambda: (640, 480))
+        with patch('src.engine.display_window.display_window', lambda: fake_win), \
+             patch.object(r, 'renderer_status', lambda scene: dict(status='AVAILABLE', instances=())), \
+             patch.object(r, 'copy_render_pixels', lambda s: np.full((480, 640, 3), 128, np.uint8)):
+            self.h.call('presented', screen, S(), 1., 1.01, 100.)
+            self.assertIn('placement', self.h.failed)
+            fake_win.position = [20, 30]                      # the calibrated placement
+            self.h.call('presented', screen, S(), 1.02, 1.03, 100.05)
+            self.assertIsNone(self.h.failed)
+            self.assertEqual(len(self.h.ring), 1)              # restarted history, not the failed one
+
     def test_lens_poly_parity_cache_and_change(self):
         from src.engine import lens_model
         import time

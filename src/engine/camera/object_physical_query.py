@@ -854,7 +854,9 @@ class ObjectPhysicalQuery:
                 pk = [(round(d['s'], 1), round(d['core'], 2), round(d['bipolar'], 2)) for d in (getattr(self, 'dense_peaks', None) or [])[:4]]
                 print(f"[OBJECT-DENSE] shot={self.shot_id} status={status} reason={reason} frames={self.frames} "
                       f"decision_ms={self.result['timing']['audio_to_decision_ms']:.0f} "
-                      f"first_post_ms={self.result['timing']['audio_to_first_frame_ms']} peaks={pk}", flush=True)
+                      f"first_post_ms={self.result['timing']['audio_to_first_frame_ms']} peaks={pk}"
+                      + (f" mask={(self.render_mask_diagnostics or {}).get('reason')}" if reason == 'render_mask_unavailable' else ''),
+                      flush=True)
             except Exception as exc:
                 print('[OBJECT-DENSE] log failed', exc, flush=True)
         if self.capture_result:

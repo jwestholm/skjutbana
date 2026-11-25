@@ -114,8 +114,10 @@ class AutoCalibration:
                     display_window().position = (int(pos[0]), int(pos[1]))
                     for _ in range(10):
                         _drain_events(pygame); time.sleep(0.03)
-            except Exception:
-                pass
+                    print(f"[AUTO-CALIBRATION] window at {display_window().position} display "
+                          f"{display_window().display_index} (setup {list(pos)})", flush=True)
+            except Exception as exc:
+                print(f"[AUTO-CALIBRATION] startup window move failed: {exc!r}", flush=True)
         calibrator = ArucoCalibrator()
         if not calibrator.available or screen is None:
             return dict(reason=reason, saved=False, error="aruco or screen unavailable")

@@ -419,13 +419,18 @@ class RenderChangeHistory:
         if self.live:
             self._refresh_calibration()
         if placement != (self.placement if self.live else self.config['sdl_window']):
-            raise ValueError('live SDL placement/size differs from verified mapping')
+            raise ValueError(f'live SDL placement/size differs from verified mapping: live={placement} '
+                             f'expected={self.placement if self.live else self.config["sdl_window"]}')
         info = renderer_status(scene)
         if info['status'] != 'AVAILABLE':
             raise ValueError(info['reason'])
         pixels = copy_render_pixels(screen)
         self.append(pixels, (id(scene), tuple(info['instances'])),
                     wall - (flip_end-flip_start), wall)
+        # Recover after a transient failure (e.g. frames presented before the startup calibration moved the window
+        # to its calibrated place): the ring restarted empty at the failure, so any query window that overlaps the
+        # failure still fails closed as incomplete_presented_window.
+        self.failed = None
 
     def append(self, pixels, owner, start, end):
         if pixels.shape[0]*pixels.shape[1] > MAX_PIXELS:
@@ -435,6 +440,7 @@ class RenderChangeHistory:
         self.owner_key = owner
         dirty = np.ones(pixels.shape[:2], bool) if self.previous is None else np.any(pixels != self.previous, axis=2)
         self.previous = pixels
+        _clear_test_holes(dirty)
         dirty.setflags(write=False)
         self.ring.append((float(start), float(end), dirty))
         self.bytes += dirty.nbytes
@@ -504,6 +510,25 @@ class RenderChangeHistory:
         self.maps.clear()
         if _MASK_HISTORY is self:
             _MASK_HISTORY = None
+
+
+def _clear_test_holes(dirty) -> None:
+    """Projected automation test holes (src/engine/test_shots.py) emulate PHYSICAL holes: a real hole is never render
+    content, so their discs never count as presented change.  No-op unless test shots were drawn."""
+    try:
+        from src.engine.test_shots import test_shots, RADIUS
+    except Exception:
+        return
+    holes = getattr(test_shots, "holes", None)
+    if not holes:
+        return
+    h, w = dirty.shape
+    r = int(RADIUS) + 2
+    for x, y in holes:
+        cx, cy = int(round(x)), int(round(y))
+        x0, x1, y0, y1 = max(0, cx - r), min(w, cx + r + 1), max(0, cy - r), min(h, cy + r + 1)
+        if x0 < x1 and y0 < y1:
+            dirty[y0:y1, x0:x1] = False
 
 
 def start_mask_history():
