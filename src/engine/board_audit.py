@@ -195,7 +195,7 @@ class BoardAudit:
             self.records.append(rec)
 
     def _on_hit(self, hit) -> None:
-        rec = dict(kind="hit", t=time.time(), source=getattr(hit, "source", None),
+        rec = dict(kind="hit", t=time.time(), source=getattr(hit, "source", None), shot_id=getattr(hit, "shot_id", None),
                    simulated=bool(getattr(hit, "is_simulated", False)),
                    camera_xy=[float(getattr(hit, "camera_x", 0) or 0), float(getattr(hit, "camera_y", 0) or 0)],
                    game_xy=[float(getattr(hit, "game_x", 0) or 0), float(getattr(hit, "game_y", 0) or 0)])
@@ -253,6 +253,12 @@ def _unresolved_shot() -> str | None:
         if any(getattr(s, "object_query", None) is not None and not getattr(s.object_query, "final", True)
                for s in snaps):
             return "unresolved_object_query"
+    except Exception:
+        pass
+    try:
+        from src.engine.camera.hit_scanner import hit_scanner
+        if any(str(getattr(e, "state", "")) in ("pending", "dense_pending") for e in hit_scanner.audio_events):
+            return "unresolved_scanner_event"
     except Exception:
         pass
     return None
@@ -331,8 +337,11 @@ def match(holes, records, viewport=None):
             continue
         # Per shot: a HitEvent within 2 s of an object result belongs to that shot (dense delivery or the generic
         # path's diagnostic in an OBJECT game); only a HitEvent with no object result is an ordinary award.
-        covered = r.get("kind") == "hit" and any(abs(float(o.get("t", 0)) - float(r.get("t", 0))) < 2.0
-                                                  for o in objects)
+        if r.get("kind") == "hit" and r.get("shot_id") is not None:
+            covered = any(o.get("shot_id") == r.get("shot_id") for o in objects)   # exact ownership
+        else:
+            covered = r.get("kind") == "hit" and any(abs(float(o.get("t", 0)) - float(r.get("t", 0))) < 2.0
+                                                      for o in objects)            # legacy events without an id
         (legacy if covered else shots).append(dict(r))
     for h in holes:
         h["verdict"] = None

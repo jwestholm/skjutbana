@@ -409,6 +409,7 @@ class RenderChangeHistory:
             self.failed = repr(exc)
             self.ring.clear()
             self.previous = None
+            self.bytes = 0          # accounting must restart with the ring (recovery would otherwise starve it)
 
     def presented(self, screen, scene, flip_start, flip_end, wall):
         from pygame._sdl2.video import Window
@@ -506,7 +507,7 @@ class RenderChangeHistory:
 
     def close(self):
         global _MASK_HISTORY
-        self.ring.clear(); self.previous = None
+        self.ring.clear(); self.previous = None; self.bytes = 0
         self.maps.clear()
         if _MASK_HISTORY is self:
             _MASK_HISTORY = None

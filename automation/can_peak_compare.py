@@ -19,17 +19,22 @@ import numpy as np
 from src.engine.camera.dense_peak_model import FEATURES, PeakModel
 
 
-def rule_pick(rows):
+def rule_pick(rows, min_core=None):
+    """The live dense OBJECT acceptance (object_physical_query), same env overrides and defaults."""
+    import os
+    env = lambda k, d: float(os.environ.get(k, d))
+    min_core = env("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.10) if min_core is None else float(min_core)
+    iso_core = env("SKJUTBANA_OBJECT_DENSE_ISOLATED_MIN_CORE", 0.06)
     dark = [m for f, m in rows if not m.get("bright")]
     dark.sort(key=lambda m: -m["s"])
-    holey = [m for m in dark if m["core"] >= 0.15 and (m["core"] >= 0.4 or m["bipolar"] <= 1.8)]
+    holey = [m for m in dark if m["core"] >= min_core and (m["core"] >= 0.4 or m["bipolar"] <= 1.8)]
     if holey:
         s2 = holey[1]["s"] if len(holey) > 1 else 0.0
         if holey[0]["s"] >= 11 and (s2 <= 0 or holey[0]["s"] / s2 >= 1.15):
             return holey[0]
     if dark:
         s2 = dark[1]["s"] if len(dark) > 1 else 0.0
-        if dark[0]["s"] >= 18 and (s2 <= 0 or dark[0]["s"] / s2 >= 1.5) and dark[0]["core"] >= 0.06:
+        if dark[0]["s"] >= 18 and (s2 <= 0 or dark[0]["s"] / s2 >= 1.5) and dark[0]["core"] >= iso_core:
             return dark[0]          # isolated arm with the live core floor (2026-11-25)
     return None
 

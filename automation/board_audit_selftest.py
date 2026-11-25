@@ -107,6 +107,16 @@ def test_dense_delivery_duplicates_and_blocking():
     assert b.blocks(100.2) and b.blocks(102.4) and not b.blocks(103.0) and not b.blocks(99.0)
 
 
+def test_hit_attribution_by_shot_id():
+    # an ordinary hit 1 s after an OBJECT shot but with ANOTHER shot id stays an award
+    recs = [dict(kind="object", shot_id=5, t=10.0, status="UNKNOWN", camera_xy=None),
+            dict(kind="hit", shot_id=6, t=11.0, camera_xy=[50.0, 50.0]),
+            dict(kind="hit", shot_id=5, t=10.5, camera_xy=[60.0, 60.0])]
+    shots, _, s, legacy = ba.match([], recs)
+    assert [x.get("shot_id") for x in shots] == [5, 6] and len(legacy) == 1, (shots, legacy)
+    assert s["award_without_new_hole"] == 1
+
+
 def test_exact_shape_excludes_aabb_corner():
     shape = {"kind": "polygon", "points": [[30, 29], [31, 30], [30, 31], [29, 30]]}
     target = dict(object_id="t1", camera_aabb=[280, 280, 40, 40], shape=shape)
@@ -121,7 +131,7 @@ def test_exact_shape_excludes_aabb_corner():
 
 
 def main():
-    tests = [test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts, test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole, test_dense_delivery_duplicates_and_blocking, test_exact_shape_excludes_aabb_corner]
+    tests = [test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts, test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole, test_dense_delivery_duplicates_and_blocking, test_hit_attribution_by_shot_id, test_exact_shape_excludes_aabb_corner]
     for t in tests:
         t()
         print("ok", t.__name__)

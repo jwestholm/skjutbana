@@ -428,6 +428,18 @@ class HitInput:
     def push_camera_hit(self, camera_x, camera_y):
         camera_x = float(camera_x)
         camera_y = float(camera_y)
+        try:   # ordinary camera hits never use evidence that may contain a board-audit inspection image
+            from src.engine.board_audit import blocks_shot
+            import time as _t
+            from src.engine.shot_context_v250 import _tls
+            ctx = getattr(_tls, "shot_context_v250", None)
+            peak = getattr(ctx, "peak_ts", None)
+            if blocks_shot(float(peak) if peak is not None else _t.time()):
+                print(f"[BOARD-AUDIT] ordinary camera hit dropped during inspection ({camera_x:.0f},{camera_y:.0f})",
+                      flush=True)
+                return None
+        except Exception:
+            pass
         event = self._build_event_from_camera(
             source="camera",
             camera_x=camera_x,
