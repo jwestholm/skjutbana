@@ -22,10 +22,12 @@ import random
 import time
 
 RADIUS = 2.4          # game px (≈ projected size of an air-rifle hole; same as the 2026-11-21 can harness)
-# A real hole exists before the shot sound is detected; a projected dot only becomes visible to the camera
-# ~120-180 ms after it is drawn (live [V2.22.3 VISIBLE] marker_frame).  The synthetic peak is therefore injected
-# this long after the draw, so the legacy path (1 POST frame right after the peak) sees the dot like a real hole.
-ALIGN_S = float(__import__("os").environ.get("SKJUTBANA_TEST_SHOT_ALIGN_S", "0.20"))
+# Measured 2026-11-25 (recorded camera): a drawn dot appears in frames RECEIVED ~140 ms after the draw.  A real
+# hole appears at impact (~audio peak) and, with ~66 ms exposure->receive latency, in frames received ~+55 ms
+# after the peak.  Injecting the peak 0.085 s after the draw reproduces that: every PRE frame (legacy -350 ms,
+# object path last three frames before the peak) is clean, and the dot shows up like a real hole.
+# (0.20 s contaminated the object path's last PRE frame; 0.035 s showed the dot only after the legacy POST frame.)
+ALIGN_S = float(__import__("os").environ.get("SKJUTBANA_TEST_SHOT_ALIGN_S", "0.085"))
 RESULT_WINDOW_S = 4.0
 
 
@@ -89,7 +91,7 @@ class TestShots:
             from src.engine.audio.audio_peak_detector import audio_peak_detector
             if audio_peak_detector.inject_synthetic_event(now) is not None:   # cooldown -> retry next frame
                 self.pending = None
-                p.update(peak_ts=now, hits=[], object_results=[])
+                p.update(peak_ts=now, align_s=round(now - p["drawn"], 3), hits=[], object_results=[])
                 self.open.append(p)
                 print("[TEST-SHOT] " + json.dumps({k: p[k] for k in ("n", "mode", "game", "truth_region", "game_xy")}),
                       flush=True)
@@ -116,7 +118,8 @@ class TestShots:
         if rec is None:
             return
         sx, sy = float(hit.screen_x), float(hit.screen_y)
-        rec["hits"].append(dict(source=getattr(hit, "source", None), game_xy=[round(float(hit.game_x), 2), round(float(hit.game_y), 2)],
+        rec["hits"].append(dict(source=getattr(hit, "source", None),
+                                camera_xy=[round(float(getattr(hit, "camera_x", 0) or 0), 1), round(float(getattr(hit, "camera_y", 0) or 0), 1)], game_xy=[round(float(hit.game_x), 2), round(float(hit.game_y), 2)],
                                 error_px=round(math.hypot(sx - rec["screen_xy"][0], sy - rec["screen_xy"][1]), 2),
                                 latency_s=round(time.time() - rec["peak_ts"], 3)))
 
@@ -136,6 +139,7 @@ class TestShots:
         gxy = hyp.get("game_xy")
         err = None if not gxy else round(math.hypot(gxy[0] - rec["game_xy"][0], gxy[1] - rec["game_xy"][1]), 2)
         rec["object_results"].append(dict(status=d.get("status"), reason=d.get("reason"), object=hyp.get("object_id"),
+                                          camera_xy=hyp.get("camera_xy"), pre_frame_ts=d.get("pre_frame_ts"),
                                           game_xy=gxy, error_px=err, latency_s=round(time.time() - rec["peak_ts"], 3)))
 
     def _close(self, rec: dict) -> None:
@@ -144,7 +148,7 @@ class TestShots:
                           else "hit_ok" if hits and min(h["error_px"] for h in hits) <= 6.0
                           else "hit_far" if hits else "object_only")
         print("[TEST-SHOT-RESULT] " + json.dumps({k: rec[k] for k in ("n", "mode", "game", "truth_region", "game_xy",
-                                                                        "verdict", "hits", "object_results")}), flush=True)
+                                                                        "drawn", "peak_ts", "verdict", "hits", "object_results")}), flush=True)
         self.done.append(rec)
 
     # ------------------------------------------------------------------ picking
