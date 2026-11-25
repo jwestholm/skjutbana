@@ -28,6 +28,22 @@ job executes on `MainThread`, conditions that check for a `shot-cv-v2224`
 worker take the legacy branch. The optional `bench replay --wall-clock-profile`
 sidecar records the thread name observed inside each executed job.
 
+## Opt-in dense OBJECT render-change mask — 2026-11-25
+
+Task B extends `automation.physical_render_history` at the existing main-thread
+flip hook. Its separate bounded dirty-pixel ring records every CPU presentation
+transition; persistent immutable-frame logging retains its existing recorder.
+Only `SKJUTBANA_OBJECT_RENDER_MASK=1` creates the nuisance adapter. A hash-bound
+lab cubic samples camera pixels into explicitly verified projector/client space;
+live SDL geometry must match. The union from guarded earliest PRE through POST,
+dilated by 40 camera pixels for filter support, excludes dense peak locations
+before top-K. Incomplete provenance returns UNCERTAIN rather than silently
+falling back while enabled. This is the first opt-in live consumer of presented
+content; the older research-only boundaries below describe the original adapter.
+CPU presentation does not certify exposure or photon timing. No coordinate
+snapping, new hit owner, game rule or model promotion is added. See
+[configuration and validation limits](docs/RENDER_CHANGE_MASK.md).
+
 ## Opt-in engine presentation provenance — 2026-10-17
 
 `physical_render_history` is a research adapter, not a new renderer or hit owner.

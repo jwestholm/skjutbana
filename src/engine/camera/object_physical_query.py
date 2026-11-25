@@ -84,6 +84,8 @@ class ObjectPhysicalQuery:
 
     def __init__(self, snapshot, pre_frames, *, camera_to_game=None,
                  known_holes=(), top_k=3, margin_px=36., capture_crop=None, capture_result=None):
+        self.render_mask_enabled = os.environ.get('SKJUTBANA_OBJECT_RENDER_MASK') == '1'
+        self.render_mask_diagnostics = dict(enabled=self.render_mask_enabled)
         self.shot_id = snapshot.shot_id
         self.peak_ts = snapshot.peak_ts
         self.regions = deepcopy(tuple(snapshot.camera_regions))
@@ -701,7 +703,18 @@ class ObjectPhysicalQuery:
             if pre_m.shape[0] < 24 or pre_m.shape[1] < 24:
                 continue
             mask = tile['mask']
-            for x, y, sc in dense_top(pre_m, post_m, top_n=6):
+            if self.render_mask_enabled:
+                from automation.physical_render_history import dense_render_mask
+                geom = tile['geometry']
+                valid, diagnostics = dense_render_mask(min(self.pre_times), ts,
+                    (geom.crop_x0, geom.crop_y0, geom.crop_x1, geom.crop_y1), self.frame_shape)
+                self.render_mask_diagnostics = diagnostics
+                if valid is None:
+                    return self.finish('UNCERTAIN', 'render_mask_unavailable', now)
+                mask = np.where(valid, mask, 0).astype(np.uint8)
+            for x, y, sc in dense_top(pre_m, post_m, top_n=6,
+                    **({'valid_mask': mask > 0} if self.render_mask_enabled else {})):
+
                 xi, yi = int(round(x)), int(round(y))
                 if not (0 <= yi < mask.shape[0] and 0 <= xi < mask.shape[1]) or mask[yi, xi] == 0:
                     continue
@@ -795,6 +808,7 @@ class ObjectPhysicalQuery:
             candidate_count=self.candidate_count,post_frames=self.frames,pre_frame_ts=self.pre_times,
             examined_candidate_count=self.examined_candidate_count,
             pre_activity_context=self.pre_activity,
+            render_mask=deepcopy(self.render_mask_diagnostics),
             dense_peaks=getattr(self,'dense_peaks',None),
             dense_model=getattr(self,'dense_model',None),
             peak_ts=self.peak_ts,first_post_ts=self.first_post_ts,decision_ts=now,

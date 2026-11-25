@@ -163,7 +163,7 @@ def _median(frames: list[np.ndarray]) -> np.ndarray | None:
     return a[n // 2].astype(np.float32)
 
 
-def dense_top(pre: np.ndarray, post: np.ndarray, top_n: int = 6) -> list[tuple[float, float, float]]:
+def dense_top(pre: np.ndarray, post: np.ndarray, top_n: int = 6, valid_mask=None) -> list[tuple[float, float, float]]:
     """(x, y, dense_s) of the strongest local maxima, ROI coordinates.  Same math as
     automation/bench/hole_likeness.dense_peaks."""
     import cv2
@@ -186,6 +186,8 @@ def dense_top(pre: np.ndarray, post: np.ndarray, top_n: int = 6) -> list[tuple[f
     min_pre = _f("SKJUTBANA_H15_MIN_PRE_DN", 0.0)
     if min_pre > 0:
         s[cv2.blur(pre, (9, 9)) < min_pre] = 0
+    if valid_mask is not None:
+        s[~valid_mask.astype(bool)] = -np.inf
     dil = cv2.dilate(s, np.ones((9, 9), np.uint8))
     ys, xs = np.nonzero((s >= dil) & (s > 0))
     order = np.argsort(-s[ys, xs])[:top_n]

@@ -319,3 +319,122 @@ def main():
 
 
 if __name__=='__main__':main()
+
+
+# The live nuisance adapter reuses this module's copy/renderer ownership and the
+# existing flip hook. Persistent image logging remains RenderHistoryCapture's job.
+_MASK_HISTORY = None
+
+
+class RenderChangeHistory:
+    """Bounded CPU dirty-pixel history, never an exposure/impact oracle."""
+    def __init__(self, config):
+        self.config = config
+        raw = Path(config['polynomial_path']).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != config['polynomial_sha256']:
+            raise ValueError('render polynomial hash mismatch')
+        self.poly = np.load(config['polynomial_path'], allow_pickle=False)
+        if self.poly.shape != (10, 2) or not np.isfinite(self.poly).all():
+            raise ValueError('expected lab cubic 10x2 coefficients')
+        if config.get('placement_verified') is not True:
+            raise ValueError('explicit measured projector/client placement required')
+        self.ring = deque()
+        self.previous = None
+        self.owner_key = None
+        self.bytes = 0
+        self.failed = None
+
+    def call(self, method, *args):
+        try:
+            getattr(self, method)(*args)
+        except Exception as exc:
+            self.failed = repr(exc)
+            self.ring.clear()
+            self.previous = None
+
+    def presented(self, screen, scene, flip_start, flip_end, wall):
+        from pygame._sdl2.video import Window
+        window = Window.from_display_module()
+        placement = dict(size=list(screen.get_size()), position=list(window.position),
+                         window_size=list(window.size), display_index=int(window.display_index))
+        if placement != self.config['sdl_window']:
+            raise ValueError('live SDL placement/size differs from verified mapping')
+        info = renderer_status(scene)
+        if info['status'] != 'AVAILABLE':
+            raise ValueError(info['reason'])
+        pixels = copy_render_pixels(screen)
+        self.append(pixels, (id(scene), tuple(info['instances'])),
+                    wall - (flip_end-flip_start), wall)
+
+    def append(self, pixels, owner, start, end):
+        if pixels.shape[0]*pixels.shape[1] > MAX_PIXELS:
+            raise ValueError('render size bound exceeded')
+        if self.owner_key != owner or (self.previous is not None and self.previous.shape != pixels.shape):
+            self.ring.clear(); self.bytes = 0; self.previous = None
+        self.owner_key = owner
+        dirty = np.ones(pixels.shape[:2], bool) if self.previous is None else np.any(pixels != self.previous, axis=2)
+        self.previous = pixels
+        dirty.setflags(write=False)
+        self.ring.append((float(start), float(end), dirty))
+        self.bytes += dirty.nbytes
+        while len(self.ring) > MAX_FRAMES or self.bytes + pixels.nbytes > MAX_BYTES:
+            self.bytes -= self.ring.popleft()[2].nbytes
+
+    def mask(self, pre, post, bounds, camera_shape):
+        import cv2
+        c = self.config
+        diagnostics = dict(enabled=True, status='UNAVAILABLE', timing='CPU_NOT_EXPOSURE',
+            polynomial_sha256=c['polynomial_sha256'], projector_client_origin=c['projector_client_origin'],
+            timing_guard_s=c['timing_guard_s'], camera_dilation_px=40)
+        if self.failed:
+            return None, dict(diagnostics, reason=self.failed)
+        if list(camera_shape) != c['camera_shape']:
+            return None, dict(diagnostics, reason='camera_geometry_mismatch')
+        # Include the presentation active at PRE and every intermediate transition,
+        # even if content changes then returns to its original value.
+        lo = pre - c['timing_guard_s']
+        if not self.ring or self.ring[0][1] > lo or self.ring[-1][1] < post:
+            return None, dict(diagnostics, reason='incomplete_presented_window')
+        rows = [r for r in self.ring if r[1] >= lo and r[0] <= post]
+        dirty = np.zeros(self.previous.shape[:2], np.uint8)
+        for _, _, change in rows:
+            dirty |= change
+        x0,y0,x1,y1 = bounds
+        yy,xx = np.mgrid[max(0,y0-40):min(camera_shape[0],y1+40),
+                         max(0,x0-40):min(camera_shape[1],x1+40)].astype(np.float32)
+        # Lab's camera pixel normalization and polynomial basis, explicitly fixed.
+        x = (xx-2200)/700; y = (yy-1350)/400
+        terms = [x**i*y**j for i in range(4) for j in range(4-i)]
+        mx = sum(f*self.poly[k,0] for k,f in enumerate(terms)) - c['projector_client_origin'][0]
+        my = sum(f*self.poly[k,1] for k,f in enumerate(terms)) - c['projector_client_origin'][1]
+        changed = cv2.remap(dirty, mx.astype(np.float32), my.astype(np.float32),
+                            cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=1)
+        # Filters inspect neighbourhoods. Exclude their support before top-K,
+        # so a strong animated edge cannot crowd out stable candidates.
+        changed = cv2.dilate(changed, np.ones((81,81), np.uint8))
+        oy,ox = y0-max(0,y0-40), x0-max(0,x0-40)
+        valid = changed[oy:oy+y1-y0, ox:ox+x1-x0] == 0
+        return valid, dict(diagnostics, status='AVAILABLE', presentations=len(rows),
+                           excluded_pixels=int(np.count_nonzero(~valid)), pixels=int(valid.size))
+
+    def close(self):
+        global _MASK_HISTORY
+        self.ring.clear(); self.previous = None
+        if _MASK_HISTORY is self:
+            _MASK_HISTORY = None
+
+
+def start_mask_history():
+    global _MASK_HISTORY
+    config = json.loads(Path(os.environ['SKJUTBANA_RENDER_MASK_CONFIG']).read_text())
+    guard = config['timing_guard_s']
+    if not isinstance(guard, (float,int)) or not math.isfinite(guard) or not .0 <= guard <= 1.:
+        raise ValueError('timing guard must be finite, 0..1 seconds')
+    _MASK_HISTORY = RenderChangeHistory(config)
+    return _MASK_HISTORY
+
+
+def dense_render_mask(pre, post, bounds, camera_shape):
+    if _MASK_HISTORY is None:
+        return None, dict(enabled=True, status='UNAVAILABLE', reason='no_presented_history')
+    return _MASK_HISTORY.mask(pre, post, bounds, camera_shape)

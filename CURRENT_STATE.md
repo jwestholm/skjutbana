@@ -1,5 +1,23 @@
 # Current project state
 
+## Presented-frame render-change mask — 2026-11-25 (Task B)
+
+Default-off dense OBJECT nuisance masking now reuses the existing presentation
+history module and flip ownership. Presented transitions are bounded in memory;
+persistent frame logging remains the existing opt-in recorder. Explicit verified
+projector/client placement, hash-pinned lab cubic and matching live SDL geometry
+are required. Missing history/mapping yields UNCERTAIN when enabled. CPU timing
+is not photon/exposure timing. Ordinary paths and model SHADOW status are unchanged.
+
+Reproducible synthetic CPU fixture (not live replay or physical validation):
+`/data/skjutbana/evaluation_runs/render_mask_task_b_20261125_02` removes all three
+projected-change centers from top-6 while retaining the one stable camera change,
+now top-1. Total top-6 stays six; weak sidelobes remain. Mask excludes 24.1% of
+fixture pixels; one cold call takes 35.1 ms. No physical accuracy claim. No camera
+or projector used; live placement verification and physical testing remain pending.
+New mask selftests 9/9, render-history 27/27, object query 43/43, H15 6/6, dense REAL
+8/8 and dense pair selftest pass. See [setup and limits](docs/RENDER_CHANGE_MASK.md).
+
 ## Nightly REAL OBJECT dense stage — 2026-11-25 (Task A)
 
 Nightly now has a separately registered `dense_real` stage: frozen game-log

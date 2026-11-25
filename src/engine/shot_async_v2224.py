@@ -1067,6 +1067,7 @@ def install_v2224_runtime(AppClass: Any) -> None:
         # ordinary live path; the adapter waits for BOTH authorities to finish.
         gt_review = None
         render_history = None
+        render_mask = None
         guard = getattr(self, "_exit_guard", None)
 
         try:
@@ -1081,6 +1082,9 @@ def install_v2224_runtime(AppClass: Any) -> None:
                     raise ValueError('Render-history capture requires a separate ordinary gameplay process')
                 from automation.physical_render_history import from_environment
                 render_history = from_environment()
+            if os.environ.get('SKJUTBANA_OBJECT_RENDER_MASK') == '1':
+                from automation.physical_render_history import start_mask_history
+                render_mask = start_mask_history()
             from src.engine import loop_stall_probe as _stall   # measurement only; no-op unless SKJUTBANA_STALL_PROBE
             while self.running and (guard is None or not guard.requested):
                 if getattr(self, '_optical_lab', None) is not None:
@@ -1150,15 +1154,21 @@ def install_v2224_runtime(AppClass: Any) -> None:
                 from src.engine import display_floor
                 display_floor.apply(self.screen, self.scene)
                 precision_flash.render_hook(self.screen,self.scene)
-                if render_history is not None:
+                if render_history is not None or render_mask is not None:
                     render_flip_start=time.monotonic()
                 _stall.mark('overlays')
                 pygame.display.flip()
+                if render_history is not None or render_mask is not None:
+                    render_flip_end = time.monotonic()
+                    render_flip_wall = time.time()
                 precision_flash.presented_hook(time.time())
                 _stall.mark('flip')
                 if render_history is not None:
                     render_history.call('presented',self.screen,self.scene,
-                        render_flip_start,time.monotonic(),time.time())
+                        render_flip_start,render_flip_end,render_flip_wall)
+                if render_mask is not None:
+                    render_mask.call('presented', self.screen, self.scene,
+                        render_flip_start, render_flip_end, render_flip_wall)
                 controller.mark_visible_after_flip(self.scene)
                 _loop_timing(_loop_t0, dt)
                 _stall.end()
@@ -1170,6 +1180,8 @@ def install_v2224_runtime(AppClass: Any) -> None:
         finally:
             if guard is not None:
                 guard.begin_cleanup()
+            if render_mask is not None:
+                render_mask.close()
             if render_history is not None:
                 try:render_history.close()
                 except Exception as exc:print(f'[RENDER-CAPTURE ERROR] finalization failed: {exc}',flush=True)
