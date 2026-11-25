@@ -52,6 +52,10 @@ def _publish(root, night, summary):
     if 'model' in summary:
         t = summary['model']['metrics']['holdout_top1']
         lines.append(f"- Holdout: model {t['model']['hits']}/{t['model']['shots']}; live score {t['live_score']['hits']}/{t['live_score']['shots']}")
+        ph = summary['model']['metrics'].get('physical')
+        if ph:
+            pt = ph['top1']
+            lines.append(f"- REAL shots ({ph['shots']}, board-verified): model {pt['model']['hits']}/{pt['model']['shots']}; live score {pt['live_score']['hits']}/{pt['live_score']['shots']}")
     lines += ['', 'RUNNING is not success: if the supervisor is killed, this record remains visibly unfinished.']
     report = '\n'.join(lines) + '\n'
     _atomic(night / 'REPORT.md', report); _atomic(root / 'LATEST.md', report)
@@ -159,6 +163,7 @@ def main(argv=None):
             s['stage'] = 'training'; _publish(root, night, s)
             cmd = [sys.executable, '-m', 'automation.bench.train', '--train', *[e['export'] for e in m['train']],
                    '--holdout', *[e['export'] for e in m['holdout']], '--output', str(night / 'model'),
+                   *(['--physical', *[e['export'] for e in m['physical']]] if m.get('physical') else []),
                    '--cache-root', str(cache_root),
                    '--sample-seed', str(int(cfg['sample_seed'])), '--max-matrix-gb', str(cfg['max_matrix_gb']),
                    '--address-limit-gb', str(cfg['train_address_gb'])]

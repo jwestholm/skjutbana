@@ -135,12 +135,15 @@ def _cached_top1(exports, scores, *, source_scoped=True):
 
 
 def train(train_dirs: list[str], holdout_dirs: list[str], output: Path, *, cache_root=None,
-          negative_cap=None, sample_seed=20261122, max_matrix_gb=2.0) -> dict[str, Any]:
+          negative_cap=None, sample_seed=20261122, max_matrix_gb=2.0, physical_dirs=None) -> dict[str, Any]:
     from .candidate_cache import Export, selection
     import resource
     started = time.monotonic()
     train_dirs = [str(Path(d).resolve()) for d in train_dirs]
     holdout_dirs = [str(Path(d).resolve()) for d in holdout_dirs]
+    physical_dirs = [str(Path(d).resolve()) for d in (physical_dirs or [])]
+    if set(physical_dirs) & (set(train_dirs) | set(holdout_dirs)):
+        raise ValueError('A physical evaluation directory is also in train/holdout')
     if set(train_dirs) & set(holdout_dirs):
         raise ValueError('A directory is in both train and holdout')
     if not train_dirs or not holdout_dirs: raise ValueError('Both splits are required')
@@ -209,6 +212,18 @@ def train(train_dirs: list[str], holdout_dirs: list[str], output: Path, *, cache
             m = _cached_top1([e], model_scores[off:end]); l = _cached_top1([e], live_scores[off:end])
             metrics['holdout_top1_by_source'][Path(e.source).name] = dict(model=f"{m['hits']}/{m['shots']}", live_score=f"{l['hits']}/{l['shots']}")
             off = end
+        if physical_dirs:
+            # Real shots with board-verified truth: reported separately, never used for fitting or selection.
+            pe = [Export(d, cache_root) for d in physical_dirs]
+            Xph = matrix(pe, [np.arange(len(e.meta)) for e in pe], Path(work) / 'physical_work.npy')
+            npx = sum(len(e.meta) for e in pe); ph_scores = np.empty(npx)
+            for lo in range(0, npx, 8192):
+                block = np.asarray(Xph[lo:lo+8192]); block = np.where(np.isfinite(block), block, medians)
+                ph_scores[lo:lo+len(block)] = (block - mu) / sd @ w + b
+            ph_live = np.concatenate([e.meta['live_score'] for e in pe])
+            metrics['physical'] = dict(dirs=len(pe), shots=sum(len(e.shots) for e in pe),
+                                       top1=dict(model=_cached_top1(pe, ph_scores), live_score=_cached_top1(pe, ph_live)),
+                                       note='real shots, board-verified camera XY; evaluation only')
         metrics['resources'] = dict(peak_rss_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,
             elapsed_s=time.monotonic()-started, working_matrix_bytes=matrix_bytes,
             selected_cache_bytes=sum(p.stat().st_size for e in te+he for p in e.path.iterdir() if p.is_file()),
@@ -249,13 +264,14 @@ def main(argv=None) -> int:
     p.add_argument("--sample-seed", type=int, default=20261122)
     p.add_argument("--max-matrix-gb", type=float, default=2.0)
     p.add_argument('--address-limit-gb', type=float, default=None)
+    p.add_argument('--physical', nargs='*', default=[], help='real-shot exports evaluated separately (never trained on)')
     a = p.parse_args(argv)
     if a.address_limit_gb is not None:
         import resource
         if not math.isfinite(a.address_limit_gb) or a.address_limit_gb <= 0: p.error('Invalid address limit')
         limit = int(a.address_limit_gb * 1e9)
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-    result = train(a.train, a.holdout, Path(a.output), cache_root=a.cache_root, negative_cap=a.negative_cap, sample_seed=a.sample_seed, max_matrix_gb=a.max_matrix_gb)
+    result = train(a.train, a.holdout, Path(a.output), cache_root=a.cache_root, negative_cap=a.negative_cap, sample_seed=a.sample_seed, max_matrix_gb=a.max_matrix_gb, physical_dirs=a.physical)
     print(json.dumps(result["metrics"], indent=2))
     return 0
 

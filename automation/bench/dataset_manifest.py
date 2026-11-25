@@ -32,9 +32,9 @@ def validate(path, *, max_exports=100, max_input_gb=6):
     path = Path(path).resolve(); m = json.loads(path.read_text())
     if m.get('version') != 1: raise ValueError('Unsupported dataset manifest')
     seen = set(); hashes = set(); total = 0
-    for split in ('train', 'holdout'):
-        if not m.get(split): raise ValueError(f'Empty {split}')
-        for e in m[split]:
+    for split in ('train', 'holdout', 'physical'):
+        if split != 'physical' and not m.get(split): raise ValueError(f'Empty {split}')
+        for e in m.get(split, []):
             p = Path(e['export']).resolve() / 'candidates.jsonl'
             if str(p) in seen or e['sha256'] in hashes: raise ValueError('Duplicate/overlapping dataset export')
             seen.add(str(p)); hashes.add(e['sha256']); total += p.stat().st_size
