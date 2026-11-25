@@ -1,5 +1,19 @@
 # Current project state
 
+## Scrollable menu lists — 2026-11-25 (Task D)
+
+All MenuScene folders now render a height-bounded scrolling window that keeps
+the selected row visible. UP/DOWN retain modulo wrap; PAGE_UP/PAGE_DOWN and
+LEFT/RIGHT move by the visible row count. Hidden entries have above/below
+indicators. Fonts, colours, preview and mouse handling are preserved. keyPress
+accepts page-key aliases through the existing Pygame event injection.
+
+Offline SDL dummy regression: 30 entries, actual selected-row blit bounds, wrap,
+page navigation, API events, restored selection, folder/back and empty lists.
+New menu selftests pass, as do light_targets and v242/v243/v244/v250/v251/v252/v253
+selftests. No app, camera or projector was started; physical menu validation
+remains with the operator.
+
 ## Dense SHOT/HIT viewport adapter — 2026-11-25 (Task C)
 
 `SKJUTBANA_SHOT_DENSE=1` opts legacy in-process games with no hit regions (or

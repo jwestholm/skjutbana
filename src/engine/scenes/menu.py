@@ -32,6 +32,7 @@ class MenuScene(Scene):
 
         self.folder_stack: list[MenuFolder] = []
         self.index_stack: list[int] = []
+        self._scroll_start = 0
 
         self._initial_menu_state = menu_state or {}
 
@@ -137,6 +138,23 @@ class MenuScene(Scene):
             self.index_stack[-1] = 0
             return
         self.index_stack[-1] = value % len(entries)
+
+    def _list_layout(self) -> tuple[pygame.Rect, int]:
+        rect = pygame.Rect(40, 120, int(SCREEN_WIDTH * 0.46), SCREEN_HEIGHT - 210)
+        # Keep the existing row spacing and margins; count only complete rows.
+        rows = max(1, 1 + (rect.height - 28 - self.font.get_height()) // 44)
+        return rect, rows
+
+    def _visible_range(self) -> tuple[int, int]:
+        _, rows = self._list_layout()
+        count = len(self._current_entries())
+        selected = self._current_index()
+        self._scroll_start = max(0, min(self._scroll_start, count - rows))
+        if selected < self._scroll_start:
+            self._scroll_start = selected
+        elif selected >= self._scroll_start + rows:
+            self._scroll_start = selected - rows + 1
+        return self._scroll_start, min(count, self._scroll_start + rows)
 
     def _selected_entry(self) -> _BackEntry | MenuNode | None:
         entries = self._current_entries()
@@ -247,6 +265,10 @@ class MenuScene(Scene):
                 self._move_selection(-1)
             elif event.key in (pygame.K_DOWN, pygame.K_s):
                 self._move_selection(+1)
+            elif event.key in (pygame.K_PAGEUP, pygame.K_LEFT):
+                self._move_selection(-self._list_layout()[1])
+            elif event.key in (pygame.K_PAGEDOWN, pygame.K_RIGHT):
+                self._move_selection(self._list_layout()[1])
             elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 return self._enter_selected()
         return None
@@ -266,9 +288,8 @@ class MenuScene(Scene):
         title = self.big.render(crumb, True, (240, 240, 240))
         screen.blit(title, (pad, top_y))
 
-        list_y = top_y + 90
-        list_h = SCREEN_HEIGHT - list_y - 90
-        list_rect = pygame.Rect(pad, list_y, left_w, list_h)
+        list_rect, _ = self._list_layout()
+        list_y = list_rect.y
 
         panel = pygame.Surface((list_rect.w, list_rect.h), pygame.SRCALPHA)
         panel.fill((0, 0, 0, 90))
@@ -279,15 +300,31 @@ class MenuScene(Scene):
 
         y = list_rect.y + 18
         line_h = 44
-        for i, entry in enumerate(entries):
+        start, stop = self._visible_range()
+        for i in range(start, stop):
+            entry = entries[i]
             is_sel = i == selected
             prefix = "> " if is_sel else "  "
             color = (255, 255, 255) if is_sel else (185, 185, 185)
             txt = self.font.render(prefix + self._entry_label(entry), True, color)
             screen.blit(txt, (list_rect.x + 18, y))
             y += line_h
-            if y > list_rect.bottom - 10:
-                break
+
+        # Indicators sit outside the panel so they never consume a selectable row.
+        for hidden, direction, indicator_y in (
+            (start > 0, -1, list_rect.top - 26),
+            (stop < len(entries), 1, list_rect.bottom + 4),
+        ):
+            if hidden:
+                color = (185, 185, 185)
+                x, y = list_rect.x + 24, indicator_y + 9
+                # Draw arrows explicitly: the existing font may lack triangle glyphs.
+                pygame.draw.polygon(screen, color, (
+                    (x - 5, y - direction * 4), (x + 5, y - direction * 4),
+                    (x, y + direction * 4),
+                ))
+                screen.blit(self.small.render("fler", True, color),
+                            (list_rect.x + 36, indicator_y))
 
         focus_title, focus_desc, focus_preview = self._focused_info()
         prev = self._load_preview(focus_preview)
@@ -306,7 +343,7 @@ class MenuScene(Scene):
             color=(200, 200, 200),
         )
 
-        hint = "UP/DOWN: välj ENTER: öppna/starta ESC: tillbaka/avsluta (SPACE paus i video)"
+        hint = "UP/DOWN: välj  PGUP/PGDN/LEFT/RIGHT: sida  ENTER: öppna  ESC: tillbaka"
         htxt = self.small.render(hint, True, (160, 160, 160))
         screen.blit(htxt, (pad, SCREEN_HEIGHT - 45))
 

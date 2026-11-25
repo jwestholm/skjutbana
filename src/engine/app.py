@@ -440,6 +440,12 @@ class App:
             "DOWN": pygame.K_DOWN,
             "LEFT": pygame.K_LEFT,
             "RIGHT": pygame.K_RIGHT,
+            "PAGE_UP": pygame.K_PAGEUP,
+            "PAGE_DOWN": pygame.K_PAGEDOWN,
+            "PAGEUP": pygame.K_PAGEUP,
+            "PAGEDOWN": pygame.K_PAGEDOWN,
+            "PGUP": pygame.K_PAGEUP,
+            "PGDN": pygame.K_PAGEDOWN,
         }
 
         if normalized in key_map:
