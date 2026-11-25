@@ -1,5 +1,34 @@
 # Current project state
 
+## Real-shot loss taxonomy — 2026-11-25 (Task E)
+
+Offline-only measurement tools `automation.loss_taxonomy` and
+`automation.loss_taxonomy_report` cover ten recorded REAL sessions: 110 logged
+events, 63 on-target labels, 32 verified misses and 15 unknown/excluded events.
+Results: `/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_03/README.md`.
+This is the existing OBJECT tile approximation, not live-path-equivalent replay
+or new physical validation. No detector defaults or model status changed.
+
+Full dense-rule MIN_CORE 0.15 versus 0.10, including isolation and exact shapes:
+39 versus 42 correct under the mixed available labels; both have zero wrong
+objects, zero awards on the 32 verified misses, and two camera-coordinate errors
+over 2 px. Only one additional award has exact truth (PANG #8, error 1 px);
+the other two have object-only Can truth. The strict coordinate constraint still
+fails. No labelled non-shot audio controls with frozen context were found.
+
+For all 28 exact truth holes, crops and every recorded frame from peak-0.4 s
+through recording end are retained; later-shot contamination is flagged.
+Median core change from +350–600 ms to +1.0–1.5 s is 0.00055. PANG losses #8/9
+are already rank-1 proposals, rejected by core/isolation; later cores remain
+below 0.15. Two other exact losses are coordinate/alignment boundaries.
+Twenty losses lack independent exact XY and remain unresolved; missing labels
+cannot establish invisibility or justify a slit filter. No slit term was added.
+
+The completed initial extraction `_01` is preserved; `_03` reuses its
+hash-verified measurements with EXCLUDED labels correctly counted UNKNOWN.
+An interrupted repeat extraction `_02` is preserved (exit 143). New audit
+selftests 9/9, dense REAL 8/8 and H15 6/6 pass.
+
 ## Scrollable menu lists — 2026-11-25 (Task D)
 
 All MenuScene folders now render a height-bounded scrolling window that keeps
