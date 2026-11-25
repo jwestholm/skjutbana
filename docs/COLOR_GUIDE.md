@@ -30,3 +30,16 @@ Bäst: (0,255,128) 13,8 · (0,255,64) 11,7 · (0,192,64) 10,9 · (0,255,0) 9,7 �
 Sämst: (255,0,64) · (0,0,0) · (0,0,64) · (64,0,0) · (0,0,255) · (192,0,64) · (255,64,0) – alla ≈ 0–0,4.
 
 Obs: absoluta S/N beror på kamerans exponering och projektorns ljus; använd rangordningen och regeln, inte decimalerna.
+
+## Kontroll av spel (automation/game_color_check.py), 2026-11-25
+Hela spelbilden efter 7 s spel (inklusive HUD, så siffrorna är strängare än för själva målområdena):
+| spel | ≥120 (bra) | 80–120 | <80 (svårt) | <50 (osynligt) |
+|---|---|---|---|---|
+| light_targets (PANG) | 59 % | 26 % | 15 % | 6 % |
+| shoot_stuff_range (burkspelet) | 16 % | 38 % | 45 % | 24 % |
+| range_target_game | 17 % | 6 % | 77 % | 37 % |
+| shootdontshoot | 10 % | 15 % | 75 % | 44 % |
+| kompetensprov_ak | 3 % | 16 % | 82 % | 73 % |
+| pop_the_balloon | 5 % | 10 % | 85 % | 74 % |
+Burkspelets målområden är mätta separat (≥ ~115). Övriga spel har mörka bakgrunder där skott landar – värmekarta:
+`python3 -m automation.game_color_check --menu-id <id> --out DIR`.
