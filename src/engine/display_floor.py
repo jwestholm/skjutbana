@@ -55,6 +55,55 @@ def apply(surface, scene=None) -> None:
         test_shots.render(surface)
 
 
+_BRIGHT = {"key": None, "lut": None, "t": 0.0}
+
+
+def brightness_gamma() -> float:
+    """Global display brightness for every game (Jimmy 2026-11-25): output = 255 * (in/255) ** gamma per channel.
+    gamma < 1 lifts dark tones (holes become visible) while keeping hue order; 1.0 = unchanged (default).
+    Source: env SKJUTBANA_DISPLAY_GAMMA, else content/settings.json "display": {"gamma": ...}."""
+    import os
+    env = os.environ.get("SKJUTBANA_DISPLAY_GAMMA")
+    if env:
+        try:
+            return max(0.3, min(1.0, float(env)))
+        except ValueError:
+            return 1.0
+    import time
+    now = time.monotonic()
+    if now - _BRIGHT["t"] > 2.0:          # settings re-read at most every 2 s
+        _BRIGHT["t"] = now
+        try:
+            from src.engine.settings import _load_settings_dict
+            _BRIGHT["gamma"] = float(((_load_settings_dict().get("display") or {}).get("gamma", 1.0)))
+        except Exception:
+            _BRIGHT["gamma"] = 1.0
+    return max(0.3, min(1.0, _BRIGHT.get("gamma", 1.0)))
+
+
+def _apply_brightness(surface) -> None:
+    g = brightness_gamma()
+    if g >= 0.999:
+        return
+    import numpy as np
+    import pygame
+    if _BRIGHT["key"] != g:
+        _BRIGHT["key"] = g
+        _BRIGHT["lut"] = np.clip(255.0 * (np.arange(256) / 255.0) ** g + 0.5, 0, 255).astype(np.uint8)
+    if surface.get_bitsize() == 32:       # in place on the raw buffer: ~0.7 ms for 800x600 (fancy indexing ~9 ms)
+        import cv2
+        buf = surface.get_buffer()
+        try:
+            raw = np.frombuffer(buf, np.uint8)
+            cv2.LUT(raw, _BRIGHT["lut"], dst=raw)   # the padding/alpha byte of a display surface is not shown
+        finally:
+            del buf
+        return
+    arr = pygame.surfarray.pixels3d(surface)
+    arr[...] = _BRIGHT["lut"][arr]
+    del arr
+
+
 def _apply(surface, scene=None) -> None:
     """Last step before every display flip: opt-in colour-safe transform (per game), then the optional env floor.
 
@@ -70,6 +119,7 @@ def _apply(surface, scene=None) -> None:
     preset = colorsafe.preset_for(scene)
     if preset != "off":
         colorsafe.apply_surface(surface, preset)
+    _apply_brightness(surface)
     cfg = _config()
     if cfg is None:
         return
