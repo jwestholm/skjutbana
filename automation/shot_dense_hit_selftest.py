@@ -33,6 +33,8 @@ class Tests(unittest.TestCase):
 
     def test_default_off_and_scoped_eligibility(self):
         scene=S(game=S())
+        self.assertIsNotNone(viewport_region(scene,[],{},(20,10,360,240)))      # default on (2026-11-25)
+        os.environ['SKJUTBANA_SHOT_DENSE']='0'
         self.assertIsNone(viewport_region(scene,[],{},(20,10,360,240)))
         os.environ['SKJUTBANA_SHOT_DENSE']='1'
         self.assertIsNotNone(viewport_region(scene,[],{},(20,10,360,240)))
@@ -128,6 +130,7 @@ class Tests(unittest.TestCase):
         with patch.object(reg,'_load_viewport_xywh',return_value=(20,10,360,240)), \
              patch.object(reg,'_camera_transformers',return_value=('fixture',lambda x,y:(x,y),lambda x,y:(x,y))), \
              patch('src.engine.input.hit_input.hit_input.frozen_camera_to_screen',return_value=lambda x,y:(x,y)):
+            os.environ['SKJUTBANA_SHOT_DENSE']='0'
             baseline=reg.snapshot(1,2.,scene)
             self.assertEqual(baseline.game_regions,())
             os.environ['SKJUTBANA_SHOT_DENSE']='1'

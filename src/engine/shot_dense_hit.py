@@ -1,4 +1,4 @@
-"""Default-off whole-viewport SHOT/HIT adapter; uses the existing query owner.
+"""Whole-viewport SHOT/HIT adapter (default on since 2026-11-25; SKJUTBANA_SHOT_DENSE=0 = off); existing query owner.
 
 No ordinary-selector fallback. Camera pixels remain canonical. Projected test
 holes and offline replay do not establish physical accuracy.
@@ -8,7 +8,10 @@ import math
 
 
 def viewport_region(scene, regions, legacy, viewport):
-    if os.environ.get('SKJUTBANA_SHOT_DENSE') != '1' or viewport is None or legacy:
+    # Default ON since 2026-11-25 on branch claude/hitdetect-push-20261125: projected test shots on the live rig,
+    # region-less games (ShootDontShoot/Range/Balloon/PhysicalCapture): generic path 7 ok / 25 far (wrong awards),
+    # this adapter 13 ok / 0 far / 19 abstain.  SKJUTBANA_SHOT_DENSE=0 restores the generic one-POST path.
+    if os.environ.get('SKJUTBANA_SHOT_DENSE', '1') != '1' or viewport is None or legacy:
         return None
     from src.engine.input.object_hit_v2223 import GameHitRegionV240
     inner = getattr(scene, 'inner', None) or scene
