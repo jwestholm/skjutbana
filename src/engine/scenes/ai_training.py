@@ -951,7 +951,7 @@ class AITrainingScene(Scene):
         if not self.auto_headless:
             print(f"[ROUND {round_id}] {state}")
 
-    def _build_round_record(self, ranked_candidates: list[dict[str, Any]]) -> None:
+    def _build_round_record(self, ranked_candidates: list[dict[str, Any]], raw_count: int | None = None) -> None:
         """Build and append a RoundRecord from current state. Single source of truth."""
         if not self.auto_training_enabled or self.auto_target_screen_xy is None:
             return
@@ -970,7 +970,10 @@ class AITrainingScene(Scene):
         # Candidate counts:
         # raw = from hit_scanner (after contour filtering but before AI noise rejection)
         # ranked = after noise rejection + AI ranking (what the user/auto-click sees)
-        raw_count = len(list(hit_scanner.last_candidates)) if hasattr(hit_scanner, "last_candidates") else 0
+        if raw_count is None:   # the round's own raw list (runtime.latest_candidates first), see _complete_round
+            raw_count = getattr(self, "_last_raw_candidate_count", None)
+        if raw_count is None:
+            raw_count = len(list(hit_scanner.last_candidates)) if hasattr(hit_scanner, "last_candidates") else 0
         ranked_count = len(ranked_candidates)
 
         # Detection results
@@ -1309,12 +1312,42 @@ class AITrainingScene(Scene):
             self.status_message = "Syntetisk runda förbereds..."
         return True
 
+    def _flash_reference_pending(self, now: float) -> bool:
+        """Black F2 rounds: hold the synthetic shot until the precision flash has a valid reference.
+
+        The engine only flashes a burst when a reference flash exists; the policy turns on (and resets the
+        reference) when a black round starts, so a shot fired right away got no flash and the post frames
+        fell back to camera_ring_after_projector_settle (F2 run 2026-11-24).  Bounded wait, then proceed.
+        """
+        if self.precision_flash != "on":
+            return False
+        try:
+            from src.engine.precision_flash import get_controller
+            controller = get_controller()
+        except Exception:
+            return False
+        if controller is None or not getattr(controller, "enabled", False) or getattr(controller, "reference", None) is not None:
+            self._flash_ref_wait_since = None
+            return False
+        since = getattr(self, "_flash_ref_wait_since", None)
+        if since is None:
+            self._flash_ref_wait_since = since = now
+        if now - since > float(self.runtime.settings.get("f2_flash_reference_wait_s", 6.0)):
+            print("[AI-TRAINING] F2 black round: no valid precision-flash reference after wait; shot proceeds", flush=True)
+            self._flash_ref_wait_since = None
+            return False
+        return True
+
     def _fire_pending_synthetic_shot(self) -> bool:
         if not self.synthetic_trigger_pending:
             return False
 
         batch_mode = self.synthetic_trigger_batch_mode
         event_ts = time.time()
+        if self._flash_reference_pending(event_ts):
+            self.synthetic_trigger_ready_ts = event_ts + 0.1   # retry; the reference flash needs a quiet range
+            return False
+        self._flash_ref_wait_since = None
 
         # Same path as a real shot: the event is queued in the audio detector and
         # dispatched by the live loop (shot-critical controller -> HitScanner ->
@@ -2041,7 +2074,9 @@ class AITrainingScene(Scene):
                 meta["gt_screen_y"] = float(gt_screen_xy[1])
 
             # Candidate counts (raw from hit_scanner, ranked = after funnel)
-            raw_count = len(list(hit_scanner.last_candidates)) if hasattr(hit_scanner, "last_candidates") else 0
+            raw_count = getattr(self, "_last_raw_candidate_count", None)
+            if raw_count is None:
+                raw_count = len(list(hit_scanner.last_candidates)) if hasattr(hit_scanner, "last_candidates") else 0
             meta["candidate_count_raw"] = raw_count
             meta["candidate_count_ranked"] = len(self.ranked_candidates)
 
@@ -2096,6 +2131,7 @@ class AITrainingScene(Scene):
         # Use runtime's snapshot of candidates (frozen at shot detection time)
         # instead of hit_scanner.last_candidates which may have been cleared.
         all_candidates = list(self.runtime.latest_candidates)
+        self._last_raw_candidate_count = None
         if not all_candidates:
             # Fallback: try hit_scanner directly (in case runtime missed it)
             all_candidates = list(hit_scanner.last_candidates)
@@ -2154,7 +2190,8 @@ class AITrainingScene(Scene):
         )
         self.awaiting_click = True
         self.clicked_camera_xy = None
-        self._build_round_record(self.ranked_candidates)
+        self._last_raw_candidate_count = len(all_candidates)
+        self._build_round_record(self.ranked_candidates, raw_count=len(all_candidates))
 
         # Log GT distance when ground truth is known (auto-training)
         if gt_xy is not None and self.ranked_candidates:
