@@ -78,6 +78,17 @@ def deliver(snapshot, scanner):
     if hit is not None:
         hit_input._notify(hit)
     result['dense_shot_emitted'] = hit is not None
+    if hit is None and not result.get('paired_follower_of'):
+        # No unique coordinate: give games/AI the candidate array (src/engine/candidate_consensus.py) to score.
+        zc = result.get('zone_candidates') or {}
+        if zc.get('candidates'):
+            try:
+                from src.engine.events import event_bus
+                event_bus.emit('physical.candidates', dict(shot_id=snapshot.shot_id, peak_ts=snapshot.peak_ts,
+                               candidates=zc['candidates'], semantics='POSSIBLE_HOLES_NOT_AN_AWARD'),
+                               source='DENSE_SHOT')
+            except Exception:
+                pass
 
 
 def consensus(peaks, tiles, *, min_core, strong_core, max_bip, min_s, min_ratio):

@@ -58,6 +58,10 @@ def _dense_dx(game_x):
     return sum(ci * u ** i for i, ci in enumerate(c))
 
 
+def iso_floor_core():
+    return _denv("SKJUTBANA_OBJECT_DENSE_ISOLATED_MIN_CORE", 0.06)
+
+
 def _denv(name, default):
     try:
         return float(os.environ.get(name, default))
@@ -681,6 +685,46 @@ class ObjectPhysicalQuery:
                           f"best_game_xy={b.get('game_xy')} ms={dm.get('ms')}\n")
         _sys.stdout.flush()
 
+    def _inside_objects(self, game_xy):
+        inside = []
+        if game_xy is None:
+            return inside
+        for region in self.regions:
+            original = next((r for r in self.game_regions if r.object_id == region.object_id), None)
+            if original is None:
+                continue
+            shape = original.metadata.get('v250_object_snapshot', {}).get('shape')
+            if shape:
+                ok = shape_contains(shape, *game_xy)
+            else:
+                gx, gy = game_xy
+                ok = original.x <= gx < original.x + original.width and original.y <= gy < original.y + original.height
+            if ok:
+                inside.append(region.object_id)
+        return inside
+
+    def _zone_candidates(self, peaks, *, min_core, s_min, k=3, frac=0.6):
+        """Top-k dark peaks with game XY and the objects they lie in, plus the zone-consensus object (if any)."""
+        out = dict(candidates=[], consensus_object=None, rank1_plausible=False)
+        try:
+            dark = [p for p in (peaks or []) if not p.get('bright')][:k]
+            if not dark:
+                return out
+            holey = lambda p: p['core'] >= min_core and (p['core'] >= .4 or p['bipolar'] <= 1.8)
+            for p in dark:
+                g = self._dense_game(p['cx'], p['cy'])
+                out['candidates'].append(dict(camera_xy=[p['cx'], p['cy']], game_xy=list(g) if g else None,
+                    s=round(float(p['s']), 2), core=round(float(p['core']), 3), bipolar=round(float(p['bipolar']), 3),
+                    hole_like=bool(holey(p)), inside=self._inside_objects(g)))
+            c0 = out['candidates'][0]
+            out['rank1_plausible'] = bool(c0['hole_like'] and c0['s'] >= s_min and len(c0['inside']) == 1)
+            plaus = [c for c in out['candidates'] if c['hole_like'] and c['s'] >= max(s_min, frac * c0['s'])]
+            if out['rank1_plausible'] and all(c['inside'] == c0['inside'] for c in plaus):
+                out['consensus_object'] = c0['inside'][0]
+        except Exception as exc:
+            out['error'] = type(exc).__name__
+        return out
+
     def _dense_game(self, cx, cy):
         """camera->game for the dense decision plus an optional measured constant x correction
         (SKJUTBANA_OBJECT_DENSE_GAME_DX, game px; fitted on projected dots for one calibration)."""
@@ -787,6 +831,18 @@ class ObjectPhysicalQuery:
                 ok = False
                 self.dense_reject = f"core {top['core']:.2f} > {max_core:.2f} (not a pellet hole)"
         self.per_object = []
+        # Candidate set as evidence (always recorded; awards unchanged unless the opt-in below accepts).
+        self.zone_candidates = self._zone_candidates(peaks, min_core=iso_floor_core(), s_min=s_min)
+        if not ok and not self.dense_shot and os.environ.get('SKJUTBANA_OBJECT_ZONE_CONSENSUS') == '1':
+            # Zone consensus (Jimmy 2026-11-25): the strongest peak is itself hole-like and inside exactly one
+            # object, and every other plausible hole-like candidate among the top-3 lies in that same object ->
+            # the game outcome does not depend on which candidate is the hole.  Offline on 10 real sessions
+            # (zone_consistent_20261125_01): +3 correct of 63 hits, 0 wrong, 0 awards on 32 verified misses.
+            zc = self.zone_candidates
+            if zc.get('consensus_object') is not None and zc.get('rank1_plausible'):
+                top, ok = peaks[0], True
+                self.dense_reject = None
+                self.zone_consensus_used = True
         if not ok:
             self.hypotheses = []
             return self.finish('UNCERTAIN', 'dense_no_accepted_dot', now)
@@ -832,6 +888,8 @@ class ObjectPhysicalQuery:
         hypotheses=[dict(c,rank=i+1) for i,c in enumerate(self.hypotheses)]
         return dict(mode='OBJECT',shot_id=self.shot_id,status=status,reason=reason,final=self.final,
             hypotheses=hypotheses,scope='frozen_object_regions_plus_technical_margin',
+            zone_candidates=deepcopy(getattr(self,'zone_candidates',None)),
+            zone_consensus_used=bool(getattr(self,'zone_consensus_used',False)),
             per_object=deepcopy(self.per_object),candidate_ledger=deepcopy(self.candidate_ledger),
             global_coordinate_authority=False,truth_or_learning_input=False,
             frozen_object_count=len(self.regions),top_k=self.top_k,margin_camera_px=self.margin,
@@ -947,4 +1005,5 @@ class ObjectPhysicalQuery:
                     if row['object_id']==r.object_id and row['candidates']),None))) for r in self.game_regions],
             timing=result.get('timing',{}),searched_pixels=self.search_pixels,
             global_rescue_used_for_object=False,exact_coordinate_result=dict(current or {'state':'pending'}),
-            gameplay=dict(gameplay or {}),physical_accuracy_claim=False)
+            gameplay=dict(gameplay or {}),physical_accuracy_claim=False,
+            zone_candidates=result.get('zone_candidates'),zone_consensus_used=result.get('zone_consensus_used'))
