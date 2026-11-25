@@ -125,3 +125,12 @@ both per session for these games (env today; a per-game switch is a small follow
 - Viewport search: light floor (PRE level >= 35) + local render-motion veto; 0 far, 50/50 audio-only abstain.
 - Cleanup: 2.8 GB scratch test data, 47 empty trace sessions, 1.7 GB rehearsal recording. Kept (needs Jimmy): F2
   projected-stamp trace session_20261125_095936 (16.5 GB, possibly training data), lab sessions for Task C (7.5 GB, /tmp).
+
+- Global brightness (display gamma, 3e72460): gamma 0.7 vs 1.0 on dark games (12 projected shots each):
+  ShootDontShoot 5->8, Range 4->9, Kompetensprov 8->9, balloons 0->1, Can 6/12; 0 far; 50/50 audio-only abstain.
+  Default stays 1.0 (look); set content/settings.json "display": {"gamma": 0.7} to use it.
+- Evidence inventory/fusion: radial profile is the strongest evidence (AUC 0.99); a fusion gains +13 pp on synthetic
+  VAL but collapses on real PANG/Ljusjakten (1/26) because evidences are extracted differently per pipeline ->
+  CODEX_TASK_2026-11-26_H.md (one shared feature function, then refine + re-weight).
+- Nightly: needs 21 GB free on /data (has ~18); will refuse tonight unless ~3 GB more is freed (F2 trace session
+  16.5 GB awaits Jimmy). The app must not run at 02:30.
