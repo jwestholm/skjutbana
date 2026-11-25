@@ -374,3 +374,10 @@ of this bridge is the final V2.24 gate before V2.25 reusable game objects.
 ## V2.25.3-r3 – full-file delivery
 
 Packaging-only correction after the V2.25.3 runtime work. Future delivery for this development line uses complete replacement files only: no prepare/apply scripts and no menu/settings mutation helpers. `content/menu.json` is shipped as a complete schema version 1 file with the diagnostic games already present. Central configuration files are not replaced unless the version actually requires a source change.
+
+## Idea: guard game with branching reactive video (Jimmy 2026-11-25)
+A man rushes with an axe; "Halt! Militär skyddsvakt!" (local Whisper), raising the weapon (Kinect skeleton) makes
+him hesitate; he rushes; a leg hit plays limp/fall/scream, a warning shot plays another branch. Today: pre-rendered
+branch clips (AI video offline or the existing Blender soldier rig/clips) switched instantly on events; hit zone from
+the engine's exact XY (like Kompetensprov's zone mask). Real-time generated video (cloud-GPU demos today) can later
+replace the clip library. Detection accuracy at body-part level is the prerequisite.
