@@ -82,3 +82,20 @@ the canopy (rifle shot high); 1 confirmed missed hit (gold parasol, faint slit) 
   produces replayable, self-labelled data.
 - /data is 96 % full (19 GB): recording ~35 MB/shot.
 - Merge decision branch -> dev.
+
+## Decision aid for Jimmy: how much of each game is too dark for holes to show
+Projected green channel over the game viewport (tonight's screenshots). Holes/dots under ~80 were seen 2/17,
+80-128 about half, >=128 about 3/4 (projected test shots tonight; hole lab 11-22 agrees).
+| Game | dark <80 | mid 80-128 | bright >=128 |
+|---|---|---|---|
+| GameObjectsTest | 88 % | 1 % | 12 % |
+| Balloons | 85 % | 3 % | 13 % |
+| ShootDontShoot | 51 % | 27 % | 22 % |
+| Can Shootout | 35 % | 54 % | 11 % |
+| Kompetensprov | 28 % | 41 % | 31 % |
+| Range target | 28 % | 34 % | 38 % |
+| Light targets | 12 % | 14 % | 74 % |
+| Snögubbar | 7 % | 1 % | 92 % |
+| Physical capture | 0 % | 0 % | 100 % |
+Colour changes need Jimmy's approval: brighter backgrounds or `colorsafe = "medium"/"strong"` (docs/COLORSAFE.md) for
+Balloons, ShootDontShoot and Can Shootout would raise what the camera can see the most.
