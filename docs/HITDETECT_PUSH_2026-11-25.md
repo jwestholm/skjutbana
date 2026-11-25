@@ -22,6 +22,23 @@ real board/camera (geometry and pipeline, not paper-hole physics).
 | 34ec900 / 0cafa14 | SHOT_DENSE viewport adapter default on, also for search-context regions + series-flash ZONE | see tables below |
 | de9c8d5 / 451680b | Render-change mask on the live calibration (Codex G) + live fixes | mechanically live; no measured gain -> default off |
 | 12ffe78 | False-award gates from audio-only controls (peak_only test mode) | 0/135 false awards |
+| 09a007b | Adapter keeps the game's own regions in the shot snapshot | v240 regression fixed; 33/33 suites |
+| 33b7262 | Snögubbar: ordinary yellow parasol -> lilac (gold stands out) | 15/15 region shots |
+| 630b167 | Codex review fixes (audit never overlaps a shot, delivered-award accounting, 1 hole = 1 award, ...) | board_audit 7/7; live audit 8/8; peak_only 40/40 abstain |
+| (latest) | start_real_session.sh idle heartbeat 10 s (2 s = ~4 GB/hour) | |
+
+## Independent review (Codex, read-only, whole branch diff)
+6 findings, all in the measurement tools (board audit, audit_truth, test-shot verdicts) - all fixed in 630b167.
+No serious issue found in calibration/refinement, camera<->screen mapping, lens residual inverse, display wrapper/guard,
+precision flash or render-history mapping (static review, not physical validation).
+
+## Known limits
+- Region-less games on dark backgrounds: projected dots under green ~80 are rarely seen (2/17); >=128: 74 %. Physics
+  for real holes too; brighter backgrounds (colour-safe) would need Jimmy's approval per game.
+- Misses on bright areas are mostly the adapter's same-XY-in-every-frame-pair consensus; not relaxed tonight
+  (would be tuning on projected dots).
+- Can Shootout: a shot fired during the player/table transition has no active targets and counts as nothing (game flow).
+- audit_truth on an animated game: projected content moving onto a hole spot can mimic an onset -> sent to review.
 
 ## Every game, projected test shots on the live rig (8 per game; "far" = award > 6 px from the dot = wrong award)
 | Game | generic path (before) | branch default now |
