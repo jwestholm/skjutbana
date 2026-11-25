@@ -2,6 +2,19 @@ import atexit
 import os
 import sys
 
+# Native crashes (SIGSEGV) bypass Python logging: always keep the Python stacks of all threads in
+# a crash log (bug test 2026-11-25: intermittent startup segfaults in the main loop, cause open).
+if __name__ == "__main__":
+    try:
+        import faulthandler
+        _crash_dir = "/data/skjutbana/logs"
+        os.makedirs(_crash_dir, exist_ok=True)
+        _crash_log = open(os.path.join(_crash_dir, "native_crashes.log"), "a", buffering=1)
+        _crash_log.write(f"\n=== start pid {os.getpid()} {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} ===\n")
+        faulthandler.enable(_crash_log, all_threads=True)
+    except Exception:
+        pass
+
 _bounded = __name__ == "__main__" and os.environ.get("SKJUTBANA_BOUNDED_SHUTDOWN") == "1"
 _supervisor = False
 if _bounded:

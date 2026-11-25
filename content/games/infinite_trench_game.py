@@ -42,10 +42,21 @@ class InfiniteTrenchGame:
         self.log_path = log_dir / "skyttegrav_3d_bridge.log"
         logfile = open(self.log_path, "w", encoding="utf-8")
 
+        # Open the 3D window where the Skjutbana window is (the projector), not where SDL puts
+        # a new window by default (the operator's primary monitor) - bug test 2026-11-25.
+        env = os.environ.copy()
+        try:
+            from pygame._sdl2.video import Window
+            x, y = Window.from_display_module().position
+            env["SDL_VIDEO_WINDOW_POS"] = f"{int(x)},{int(y)}"
+        except Exception:
+            pass
+
         try:
             self.process = subprocess.Popen(
                 [sys.executable, "-u", str(script)],
                 cwd=str(self.game_dir),
+                env=env,
                 stdin=subprocess.PIPE,
                 stdout=logfile,
                 stderr=subprocess.STDOUT,
