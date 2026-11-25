@@ -1,5 +1,33 @@
 # Current project state
 
+## Offline board-audit temporal truth — 2026-11-25 (Task F)
+
+`automation/audit_truth.py SESSION_DIR AUDIT_DIR [--out FILE]` assigns supplied
+NEW board-audit holes using recorded camera darkening onset, causal pre-peak
+references and persistence before the next peak. Scanner peak IDs/timestamps
+come from audit/session records or `--shot-log`; engine coordinates/awards never
+select truth. Raw-audio fallback provides explicitly local opportunity IDs.
+Default output is the new `ground_truth_audit.jsonl`; existing outputs and
+sidecars are refused. Review JSON retains ambiguous candidates, missing/weak
+signals, holes without shots, causal evidence and input hashes. Per-shot JSONL
+includes assigned/review/no_new_hole; no_new_hole is never a verified miss.
+
+The simulated audit on PANG `20261122T161620Z_4b470454` supplied only existing
+board-verified hole XYs, withholding expected IDs/times: **10/10 IDs reproduced**,
+10 assigned, 0 review cases, 1316 camera frames. This is a **window recording**
+(1.5 s PRE, 2.5 s POST, 2 s heartbeat). Final evidence, hash-checked inputs,
+comparison and reproduction command:
+`/data/skjutbana/evaluation_runs/audit_truth_20261125_03/README.md`.
+Earlier `_01`/`_02` runs are preserved. This small existing-session offline
+assignment check does not validate new-hole discovery, live-path equivalence,
+physical workflow acceptance or detector accuracy. Fixed geometry, camera receipt
+uncertainty, projected changes and faint damage remain limitations; confidence
+is qualitative. No detector/model change or live camera/projector action was
+made by Task F. Workflow: `docs/BOARD_AUDIT.md`.
+
+Selftests pass: audit_truth 11, board_audit 5, loss_taxonomy 9, dense_real 8,
+H15 6. Work remains uncommitted; original source sessions and labels unchanged.
+
 ## Branch claude/hitdetect-push-20261125 — 2026-11-25 evening
 
 - **Dense OBJECT MIN_CORE default 0.15 -> 0.10** (env SKJUTBANA_OBJECT_DENSE_MIN_CORE still overrides).

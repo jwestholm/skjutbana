@@ -198,7 +198,7 @@ class BoardAudit:
             self.state, self.pattern = "idle", "white"
             return
         try:
-            out = analyse(frames, records, label, self.prev_path, viewport)
+            out = analyse(frames, records, label, self.prev_path, viewport, white_start_ts=self.t0)
             if out.get("board_path"):
                 self.prev_path = Path(out["board_path"])
         except Exception as exc:
@@ -342,7 +342,7 @@ def match(holes, records, viewport=None):
     return shots, holes, summ, legacy
 
 
-def analyse(frames, records, label, prev_path=None, viewport=None) -> dict:
+def analyse(frames, records, label, prev_path=None, viewport=None, white_start_ts=None) -> dict:
     import cv2
     import numpy as np
     if len(frames) < 3:
@@ -366,6 +366,7 @@ def analyse(frames, records, label, prev_path=None, viewport=None) -> dict:
     out = dict(label=label, dir=str(d), board_path=str(d / "board_g.png"),
                previous=str(prev_path) if prev is not None else None,
                frame_ts=[round(f.timestamp, 4) for f in frames], viewport=viewport,
+               white_start_ts=white_start_ts,   # projector white requested (frames from here on are not gameplay)
                params=dict(HOLE_THR=HOLE_THR, OLD_FRACTION=OLD_FRACTION, MATCH_PX=MATCH_PX),
                summary=summ, holes=holes, shots=shots, legacy_hits=legacy,
                note="measurement only; possible_missed_hit needs operator confirmation; unknown is never a miss")
