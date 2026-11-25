@@ -292,6 +292,8 @@ class App:
             return
 
         print(f"[Automation] setWindowPos({x}, {y})")
+        from src.engine.startup_calibration import auto_calibration, MOVE_DEBOUNCE_S
+        auto_calibration.request('setWindowPos', delay_s=MOVE_DEBOUNCE_S)   # projection moved -> recalibrate
         command.reply_success({"x": x, "y": y})
 
     def _handle_start_ai_training(self, command: AutomationCommand) -> None:

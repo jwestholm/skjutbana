@@ -1111,6 +1111,11 @@ def install_v2224_runtime(AppClass: Any) -> None:
                 # object queries -> HitScanner -> controller bookkeeping) is one
                 # shared step so offline replay runs exactly this code/order.
                 from src.engine.shot_async_v2224 import shot_path_step
+                from src.engine.startup_calibration import auto_calibration
+                if not getattr(self, '_auto_cal_started', False):
+                    self._auto_cal_started = True
+                    auto_calibration.request('startup', delay_s=1.0)   # let the window/camera settle first
+                auto_calibration.step(self)
                 precision_flash.pre_step(self)
                 lens_model.apply_pending()   # background lens fit -> saved on the main thread
                 _stall.mark('pre_step')
@@ -1129,6 +1134,9 @@ def install_v2224_runtime(AppClass: Any) -> None:
                     if event.type == pygame.QUIT:
                         self.quit()
                         break
+                    if event.type == getattr(pygame, 'WINDOWMOVED', -1):
+                        from src.engine.startup_calibration import auto_calibration, MOVE_DEBOUNCE_S
+                        auto_calibration.request('window_moved', delay_s=MOVE_DEBOUNCE_S)
                     if event.type == AUTOMATION_EVENT:
                         self._handle_automation_event(event)
                         continue

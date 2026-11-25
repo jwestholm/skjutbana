@@ -440,6 +440,7 @@ class AutomationAITrainingScene(AITrainingScene):
                 "post_gray": post,
                 "post_frames": post_frames,
                 "post_frame_source": post_source,
+                "reveal_ts": float(getattr(self, "synthetic_reveal_ts", 0.0) or 0.0),
                 "gt_camera_xy": (float(projected.camera_x), float(projected.camera_y)),
                 "gt_screen_xy": (sx, sy),
                 "match_radius_px": float(self.runtime.settings.get("click_match_radius_px", 42.0)),
@@ -492,6 +493,7 @@ class AutomationAITrainingScene(AITrainingScene):
 
     def _on_shot_detected(self) -> None:
         """Wrap the unmodified detector/training path with read-only capture."""
+        self._flush_deferred_v216(force=True)   # never lose a deferred black-round pack to the next shot
         snapshot = self._snapshot_v216_shot()
         # If there are no raw candidates the base method can immediately finish
         # the final round and build the report. Capture first so the last miss is
@@ -504,10 +506,30 @@ class AutomationAITrainingScene(AITrainingScene):
         super()._on_shot_detected()
 
         if snapshot is not None:
-            self._save_v216_shot(snapshot, list(self.ranked_candidates), int(self.current_round_id))
+            if self.precision_flash == "on" and snapshot.get("post_frame_source") != "precision_flash_window":
+                # Black F2 round: the burst flash comes 0.35-0.9 s AFTER this detection; keep the snapshot and
+                # take the post frames from the flash window once it has been captured (see _flush_deferred_v216).
+                self._v216_deferred = dict(snapshot=snapshot, ranked=list(self.ranked_candidates),
+                                           round_id=int(self.current_round_id), since=time.time())
+            else:
+                self._save_v216_shot(snapshot, list(self.ranked_candidates), int(self.current_round_id))
+
+    def _flush_deferred_v216(self, force: bool = False) -> None:
+        item = getattr(self, "_v216_deferred", None)
+        if not item:
+            return
+        snap = item["snapshot"]; waited = time.time() - item["since"]
+        frames, source = self._camera_post_frames_after_reveal(snap.get("reveal_ts", 0.0), max_frames=3)
+        if source == "precision_flash_window" or waited >= 3.0 or force:
+            if frames:
+                snap["post_frames"], snap["post_gray"] = frames, frames[-1][0]
+            snap["post_frame_source"] = source if source == "precision_flash_window" else "camera_ring_flash_wait_timeout"
+            self._v216_deferred = None
+            self._save_v216_shot(snap, item["ranked"], item["round_id"])
 
     def update(self, dt: float):
         previous_calibration_phase = self._auto_cal_phase
+        self._flush_deferred_v216()
         result = super().update(dt)
         if (
             previous_calibration_phase is not None
