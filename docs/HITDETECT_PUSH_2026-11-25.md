@@ -141,3 +141,12 @@ both per session for these games (env today; a per-game switch is a small follow
   ShootDontShoot 4/10, Range 4/10, Snögubbar 4/10 (random shots off targets abstain correctly), balloons and
   GameObjectsTest abstain (dark); audio-only controls: no game award (Light-targets rows with no object query are
   generic HitEvents the game ignores). 36/36 selftest suites pass.
+
+## Nightly (22:40)
+- Space freed: F2 autocal trace session (16.5 GB) moved to /home/jw/skjutbana_offload (symlink at the old path);
+  /data 34 GB free. Precheck of the 'defaults' regression on this branch: 18/39 = baseline, NO_SIGNIFICANT_DIFFERENCE.
+- Is it needed? It has produced the same numbers every night (defaults 18/39, pilot 35/39) and trains a SHADOW model
+  that is never installed; it only guards the old generic path, which the branch has replaced in region-less games.
+  Proposal (needs Jimmy): keep the slot but change what it measures - (1) all selftest suites, (2) replay of every
+  board-verified REAL session (dense_real + loss_taxonomy) on current code, (3) audit_truth for new real sessions with
+  board audits, (4) synthetic training paused until evidence extraction is unified (task H).
