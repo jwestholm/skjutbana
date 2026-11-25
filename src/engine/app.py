@@ -248,6 +248,19 @@ class App:
             self._handle_key_press(command)
             return
 
+        if command.command in ("testShot", "testShotResults", "clearTestHoles"):
+            from src.engine.test_shots import test_shots   # projected play-test shots (automation only)
+            try:
+                if command.command == "testShot":
+                    command.reply_success(test_shots.request(self.scene, command.args if isinstance(command.args, dict) else {}))
+                elif command.command == "testShotResults":
+                    command.reply_success({"results": test_shots.results()})
+                else:
+                    test_shots.clear_holes(); command.reply_success({"cleared": True})
+            except Exception as exc:
+                command.reply_error(f"{command.command} failed: {exc}")
+            return
+
         command.reply_error(f"Unknown command: {command.command}")
 
     def _handle_start_game(self, command):

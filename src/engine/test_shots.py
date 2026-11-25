@@ -1,0 +1,188 @@
+"""Projected test shots for play-testing any game without a gun (automation only, default off).
+
+A test shot draws a persistent dark projected dot (a "hole") at a game point and injects one synthetic audio
+peak through the normal microphone queue (AudioPeakDetector.inject_synthetic_event).  Everything after that is
+the ordinary live path: camera PRE/POST, hit pipeline, game rules.  The tool records what the engine delivered
+(HitEvent via hit_input, and physical.object_result for OBJECT games) and compares it with the drawn point.
+
+Nothing happens unless the automation API asks for it:
+    send_command('testShot', {"mode": "region"})          # inside a random enabled hit region (exact shape)
+    send_command('testShot', {"mode": "random"})          # anywhere inside the game viewport
+    send_command('testShot', {"mode": "xy", "x": gx, "y": gy})   # game-local point
+    send_command('testShotResults', {})                   # finished records (and clears them)
+    send_command('clearTestHoles', {})                    # "patch the board": remove all projected test holes
+Projected dots are NOT physical holes: they test the game/engine chain end to end, not paper-hole physics.
+Drawn after the colour-safe/floor step (last thing before flip); never drawn in calibration scenes.
+"""
+from __future__ import annotations
+
+import json
+import math
+import random
+import time
+
+RADIUS = 2.4          # game px (≈ projected size of an air-rifle hole; same as the 2026-11-21 can harness)
+# A real hole exists before the shot sound is detected; a projected dot only becomes visible to the camera
+# ~120-180 ms after it is drawn (live [V2.22.3 VISIBLE] marker_frame).  The synthetic peak is therefore injected
+# this long after the draw, so the legacy path (1 POST frame right after the peak) sees the dot like a real hole.
+ALIGN_S = float(__import__("os").environ.get("SKJUTBANA_TEST_SHOT_ALIGN_S", "0.20"))
+RESULT_WINDOW_S = 4.0
+
+
+class TestShots:
+    def __init__(self) -> None:
+        self.holes: list[tuple[float, float]] = []      # screen xy, persistent like paper holes
+        self.pending: dict | None = None                # requested, not yet drawn
+        self.open: list[dict] = []                      # drawn, waiting for engine output
+        self.done: list[dict] = []
+        self.rng = random.Random(20261125)
+        self.n = 0
+        self._subscribed = False
+
+    # ------------------------------------------------------------------ API
+    def request(self, scene, spec: dict) -> dict:
+        vp = _viewport(scene)
+        if vp is None:
+            raise ValueError("no game viewport in the current scene")
+        mode = str(spec.get("mode", "region"))
+        truth, gx, gy = None, None, None
+        if mode == "xy":
+            gx, gy = float(spec["x"]), float(spec["y"])
+        elif mode == "region":
+            truth, gx, gy = self._pick_region(scene)
+            if gx is None:
+                mode = "random"
+        if gx is None:
+            gx, gy = self.rng.uniform(0.08, 0.92) * vp[2], self.rng.uniform(0.12, 0.92) * vp[3]
+        self._subscribe()
+        self.n += 1
+        self.pending = dict(n=self.n, mode=mode, truth_region=truth, game_xy=[round(gx, 2), round(gy, 2)],
+                            screen_xy=[vp[0] + gx, vp[1] + gy], scene=type(_inner(scene)).__name__,
+                            game=type(getattr(_inner(scene), "game", None)).__name__, requested=time.time())
+        return dict(self.pending)
+
+    def results(self, clear: bool = True) -> list[dict]:
+        now = time.time()
+        for rec in list(self.open):
+            if now - rec["peak_ts"] > RESULT_WINDOW_S:
+                self.open.remove(rec)
+                self._close(rec)
+        out = list(self.done)
+        if clear:
+            self.done.clear()
+        return out
+
+    def clear_holes(self) -> None:
+        self.holes.clear()
+
+    # ------------------------------------------------------------------ render (last step before flip)
+    def render(self, screen) -> None:
+        if not self.holes and self.pending is None:
+            return
+        import pygame
+        p = self.pending
+        now = time.time()
+        if p is not None and "drawn" not in p:
+            p["drawn"] = now                                     # dot appears with this flip
+            self.holes.append(tuple(p["screen_xy"]))
+        if p is not None and now - p["drawn"] >= ALIGN_S:
+            from src.engine.audio.audio_peak_detector import audio_peak_detector
+            if audio_peak_detector.inject_synthetic_event(now) is not None:   # cooldown -> retry next frame
+                self.pending = None
+                p.update(peak_ts=now, hits=[], object_results=[])
+                self.open.append(p)
+                print("[TEST-SHOT] " + json.dumps({k: p[k] for k in ("n", "mode", "game", "truth_region", "game_xy")}),
+                      flush=True)
+        for x, y in self.holes:
+            pygame.draw.circle(screen, (8, 8, 8), (int(round(x)), int(round(y))), int(round(RADIUS)))
+
+    # ------------------------------------------------------------------ engine output
+    def _subscribe(self) -> None:
+        if self._subscribed:
+            return
+        from src.engine.input.hit_input import hit_input
+        from src.engine.events import event_bus
+        hit_input.subscribe(self._on_hit)
+        event_bus.subscribe(self._on_event)
+        self._subscribed = True
+
+    def _current(self):
+        now = time.time()
+        live = [r for r in self.open if now - r["peak_ts"] <= RESULT_WINDOW_S]
+        return live[-1] if live else None
+
+    def _on_hit(self, hit) -> None:
+        rec = self._current()
+        if rec is None:
+            return
+        sx, sy = float(hit.screen_x), float(hit.screen_y)
+        rec["hits"].append(dict(source=getattr(hit, "source", None), game_xy=[round(float(hit.game_x), 2), round(float(hit.game_y), 2)],
+                                error_px=round(math.hypot(sx - rec["screen_xy"][0], sy - rec["screen_xy"][1]), 2),
+                                latency_s=round(time.time() - rec["peak_ts"], 3)))
+
+    def _on_event(self, message) -> None:
+        try:
+            if message.get("event") != "physical.object_result":
+                return
+            d = message.get("data") or {}
+            if d.get("final", True) is not True:
+                return
+        except AttributeError:
+            return
+        rec = self._current()
+        if rec is None:
+            return
+        hyp = (d.get("hypotheses") or [{}])[0] or {}
+        gxy = hyp.get("game_xy")
+        err = None if not gxy else round(math.hypot(gxy[0] - rec["game_xy"][0], gxy[1] - rec["game_xy"][1]), 2)
+        rec["object_results"].append(dict(status=d.get("status"), reason=d.get("reason"), object=hyp.get("object_id"),
+                                          game_xy=gxy, error_px=err, latency_s=round(time.time() - rec["peak_ts"], 3)))
+
+    def _close(self, rec: dict) -> None:
+        hits = rec["hits"]
+        rec["verdict"] = ("no_output" if not hits and not rec["object_results"]
+                          else "hit_ok" if hits and min(h["error_px"] for h in hits) <= 6.0
+                          else "hit_far" if hits else "object_only")
+        print("[TEST-SHOT-RESULT] " + json.dumps({k: rec[k] for k in ("n", "mode", "game", "truth_region", "game_xy",
+                                                                        "verdict", "hits", "object_results")}), flush=True)
+        self.done.append(rec)
+
+    # ------------------------------------------------------------------ picking
+    def _pick_region(self, scene):
+        try:
+            src = _inner(scene) if callable(getattr(_inner(scene), "get_hit_regions", None)) else scene
+            regions = [r for r in (src.get_hit_regions() or ()) if getattr(r, "enabled", True)
+                       and getattr(r, "role", "target") == "target"]
+        except Exception:
+            regions = []
+        if not regions:
+            return None, None, None
+        from src.engine.game_objects.geometry import shape_contains
+        for _ in range(40):
+            r = self.rng.choice(regions)
+            shape = (getattr(r, "metadata", None) or {}).get("v250_object_snapshot", {}).get("shape")
+            for _ in range(60):
+                gx = r.x + r.width * self.rng.uniform(0.15, 0.85)
+                gy = r.y + r.height * self.rng.uniform(0.15, 0.85)
+                if shape is None or all(shape_contains(shape, gx + dx, gy + dy)
+                                        for dx, dy in ((0, 0), (3, 0), (-3, 0), (0, 3), (0, -3))):
+                    return r.object_id, gx, gy
+        return None, None, None
+
+
+def _inner(scene):
+    return getattr(scene, "inner", None) or getattr(scene, "scene", None) or scene
+
+
+def _viewport(scene):
+    for s in (scene, _inner(scene)):
+        vp = getattr(s, "viewport", None)
+        if vp is not None:
+            try:
+                return (float(vp.x), float(vp.y), float(vp.w), float(vp.h))
+            except AttributeError:
+                pass
+    return None
+
+
+test_shots = TestShots()

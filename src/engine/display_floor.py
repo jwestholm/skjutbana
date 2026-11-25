@@ -41,6 +41,14 @@ def _config():
 
 
 def apply(surface, scene=None) -> None:
+    """Final display step; projected automation test holes (src/engine/test_shots.py) are drawn last."""
+    _apply(surface, scene)
+    if surface is not None and not (scene is not None and getattr(scene, "_auto_cal_phase", None) is not None):
+        from src.engine.test_shots import test_shots
+        test_shots.render(surface)
+
+
+def _apply(surface, scene=None) -> None:
     """Last step before every display flip: opt-in colour-safe transform (per game), then the optional env floor.
 
     Colour-safe (src/engine/colorsafe.py, docs/COLORSAFE.md) is chosen by the game (`colorsafe = "mild"|"medium"|
