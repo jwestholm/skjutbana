@@ -1,5 +1,15 @@
 # Current project state
 
+## Branch claude/hitdetect-push-20261125 — 2026-11-25 evening
+
+- **Dense OBJECT MIN_CORE default 0.15 -> 0.10** (env SKJUTBANA_OBJECT_DENSE_MIN_CORE still overrides).
+  Evidence (offline, no physical validation yet): miss analysis VAL 548->596, TEST 176->180, aug_heldout 165->211,
+  0 wrong/false; full-rule real replay (loss_taxonomy_20261125_03) 39->42 correct, 0 wrong objects, 0 awards on 32
+  verified misses. Errors first appear at 0.06. Live-validate with start_real_session.sh + board audit.
+- **Board audit** (src/engine/board_audit.py, F9 / boardAudit, Snögubbar automatic with SKJUTBANA_BOARD_AUDIT=1) and
+  start_real_session.sh (shot-window recording + audits) make real sessions self-labelling.
+- **Crash fix**: rejected auto-calibration no longer segfaults the app (event drain instead of pump()).
+
 ## Real-shot loss taxonomy — 2026-11-25 (Task E)
 
 Offline-only measurement tools `automation.loss_taxonomy` and

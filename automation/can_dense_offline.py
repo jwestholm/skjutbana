@@ -132,7 +132,7 @@ def decide(shot, frames, to_game):
         if all(math.hypot(p["cx"] - q["cx"], p["cy"] - q["cy"]) > 3 for q in uniq):
             uniq.append(p)
     peaks = uniq
-    holey = [p for p in peaks if p["core"] >= env("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.15)
+    holey = [p for p in peaks if p["core"] >= env("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.10)
              and (p["core"] >= env("SKJUTBANA_OBJECT_DENSE_STRONG_CORE", 0.4)
                   or p["bipolar"] <= env("SKJUTBANA_OBJECT_DENSE_MAX_BIPOLAR", 1.8))]
     top = None
