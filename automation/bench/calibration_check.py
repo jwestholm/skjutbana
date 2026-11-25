@@ -53,7 +53,8 @@ def main(argv=None) -> int:
     # Same placement primitive as the app's setWindowPos (client-area position),
     # so the projected board lands exactly where the game renders.
     from pygame._sdl2.video import Window
-    Window.from_display_module().position = (x, y)
+    from src.engine.display_window import display_window
+    display_window().position = (x, y)
     pygame.display.set_caption("Skjutbana calibration check")
     calibrator = ArucoCalibrator()
     if not calibrator.available:

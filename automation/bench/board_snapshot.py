@@ -34,7 +34,8 @@ def capture(out: Path, window_pos=None, settle_s: float = 2.0, frames: int = 12)
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     from pygame._sdl2.video import Window
-    Window.from_display_module().position = window_pos or _window_position()
+    from src.engine.display_window import display_window
+    display_window().position = window_pos or _window_position()
     pygame.display.set_caption("Skjutbana board snapshot")
     if not camera_manager.start():
         raise SystemExit(f"Camera unavailable: {camera_manager.last_error}")

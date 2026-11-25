@@ -354,7 +354,8 @@ class RenderChangeHistory:
 
     def presented(self, screen, scene, flip_start, flip_end, wall):
         from pygame._sdl2.video import Window
-        window = Window.from_display_module()
+        from src.engine.display_window import display_window
+        window = display_window()
         placement = dict(size=list(screen.get_size()), position=list(window.position),
                          window_size=list(window.size), display_index=int(window.display_index))
         if placement != self.config['sdl_window']:

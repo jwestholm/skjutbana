@@ -149,7 +149,8 @@ def main(argv=None) -> int:
 
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-    Window.from_display_module().position = (int(pos[0]), int(pos[1]))
+    from src.engine.display_window import display_window
+    display_window().position = (int(pos[0]), int(pos[1]))
     pygame.display.set_caption("Skjutbana optical holes")
     if not camera_manager.start():
         print(f"Camera unavailable: {camera_manager.last_error}")

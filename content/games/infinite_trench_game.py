@@ -47,7 +47,8 @@ class InfiniteTrenchGame:
         env = os.environ.copy()
         try:
             from pygame._sdl2.video import Window
-            x, y = Window.from_display_module().position
+            from src.engine.display_window import display_window
+            x, y = display_window().position
             env["SDL_VIDEO_WINDOW_POS"] = f"{int(x)},{int(y)}"
         except Exception:
             pass

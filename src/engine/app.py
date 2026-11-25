@@ -52,7 +52,8 @@ class App:
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 
         # Create the SDL2 wrapper once and reuse it for window automation.
-        self._automation_window = Window.from_display_module()
+        from src.engine.display_window import display_window
+        self._automation_window = display_window()   # one kept-alive wrapper (pygame pg_window pointer)
 
         self.clock = pygame.time.Clock()
         self.running = True
@@ -248,6 +249,17 @@ class App:
             self._handle_key_press(command)
             return
 
+        if command.command == "geometryCheck":
+            # Dot grid over the calibrated game viewport -> camera median frame (measurement of the mapping only).
+            from src.engine.board_audit import board_audit
+            from src.engine.settings import load_viewport_rect
+            try:
+                vx, vy, vw, vh = [float(v) for v in load_viewport_rect()]
+                label = str((command.args or {}).get("label", "geometry")) if isinstance(command.args, dict) else "geometry"
+                command.reply_success(board_audit.request(label, viewport=(vw, vh), pattern="dots", origin=(vx, vy)))
+            except Exception as exc:
+                command.reply_error(str(exc))
+            return
         if command.command in ("boardAudit", "boardAuditResult"):
             from src.engine.board_audit import board_audit   # white inspection -> new holes vs engine records
             try:
