@@ -411,10 +411,12 @@ class CanTests(unittest.TestCase):
         registry._snapshots[1]=snap;game.manager._snapshot_provider=lambda sid:snap
         pre=np.full((600,800),140,np.uint8);post=pre.copy()
         x,y=map(int,obj.geometry.center);post[y-2:y+3,x-2:x+3]=30
-        camera=S(get_ring_snapshot=lambda:[frame(pre,1.90),frame(pre,1.94),frame(post,2.03),frame(post,2.065)])
+        # Can Shootout uses the dense OBJECT decision (b96cc9b): exact PRE <= peak-80 ms, POST from +350 ms.
+        camera=S(get_ring_snapshot=lambda:[frame(pre,1.82),frame(pre,1.86),frame(pre,1.90),frame(post,2.36),
+                                           frame(post,2.40),frame(post,2.44),frame(post,2.48)])
         with patch.object(can,'hit_context_snapshot_for_shot',return_value=snap):
             registry.begin_object_query(1,S(known_holes=[]),camera)
-            registry.advance_object_queries(S(),camera,2.08)
+            registry.advance_object_queries(S(),camera,2.50)
             game._on_hit(S(is_simulated=False,shot_id=1,camera_x=3,camera_y=4,
                 game_x=3,game_y=4,timestamp=2.8,source='camera'))
         self.assertEqual(snap.object_query.result['status'],'PHYSICAL_HIT')

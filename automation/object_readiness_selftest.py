@@ -67,7 +67,11 @@ class Sequences(unittest.TestCase):
             (can.time,'monotonic',lambda:self.now),
             (can,'object_hit_registry_v2223',self.registry),
             (can,'hit_context_snapshot_for_shot',self.registry.snapshot_for_shot),
-            (can,'audio_peak_detector',self.audio)]:
+            (can,'audio_peak_detector',self.audio),
+            # These sequences exercise the older OBJECT rule timeline (POST frames tens of ms after the peak).
+            # Can Shootout itself uses the dense decision since b96cc9b; that path is covered by
+            # object_physical_query_selftest (dense ring test), h15_dense_selftest and dense_real_selftest.
+            (can.ShootStuffGame,'OBJECT_EVIDENCE_METHOD',None)]:
             p=patch.object(target,attribute,value);p.start();self.addCleanup(p.stop)
         self.game=can.ShootStuffGame('',pygame.Rect(0,0,800,600));self.game.on_enter()
         self.addCleanup(self.game.on_exit)

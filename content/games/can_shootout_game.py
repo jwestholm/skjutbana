@@ -293,6 +293,7 @@ def build_hit_sounds():
 
 
 class ShootStuffGame:
+    OBJECT_EVIDENCE_METHOD = 'dense'   # engine H15 dense OBJECT decision (None = older OBJECT rule; selftest fixtures)
     owns_hit_presentation = True
 
     def __init__(self, game_root: str, viewport: pygame.Rect) -> None:
@@ -714,7 +715,7 @@ class ShootStuffGame:
             'can_player':self.player,'can_distance_m':self.distance_m}) for r in regions)
         # evidence_method='dense': the engine's measured H15 dense OBJECT decision (0 wrong on 28 board-verified
         # real shots; previously only via SKJUTBANA_OBJECT_DENSE=1 in the launcher, not from the menu).
-        return object_hit_regions(regions, top_k=3, owner=self._query_owner, evidence_method='dense',
+        return object_hit_regions(regions, top_k=3, owner=self._query_owner, evidence_method=self.OBJECT_EVIDENCE_METHOD,
             surface_after_ts=self._live_presented_ts, require_presented_surface=True)
 
     def on_object_shot_frozen(self, snapshot):
