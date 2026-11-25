@@ -99,3 +99,14 @@ Projected green channel over the game viewport (tonight's screenshots). Holes/do
 | Physical capture | 0 % | 0 % | 100 % |
 Colour changes need Jimmy's approval: brighter backgrounds or `colorsafe = "medium"/"strong"` (docs/COLORSAFE.md) for
 Balloons, ShootDontShoot and Can Shootout would raise what the camera can see the most.
+
+## Measured option for the dark animated games (needs Jimmy's OK: colour-safe changes the look)
+`SKJUTBANA_COLORSAFE=strong` + `SKJUTBANA_OBJECT_RENDER_MASK=1 SKJUTBANA_RENDER_MASK_CONFIG=live` (projected tests):
+| Game | branch default | colorsafe strong only | strong + live render mask |
+|---|---|---|---|
+| Balloons | 0/8 ok | 1/8 ok, **1/8 false award on audio-only controls** | 3/8 and 5/16 ok, 0/32 false |
+| ShootDontShoot | 5/8 ok | 6/8 ok | 8/8 and 9/16 ok, 0/16 false |
+| Range target | 5/8 ok | - | 12/16 ok, 0/16 false |
+0 far awards in every configuration. Colour-safe without the mask let animated balloon edges look like a hole once;
+with the mask: 0 false awards in 48 audio-only controls. Recommendation: if Jimmy approves the brighter look, enable
+both per session for these games (env today; a per-game switch is a small follow-up).
