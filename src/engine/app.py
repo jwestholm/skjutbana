@@ -248,6 +248,21 @@ class App:
             self._handle_key_press(command)
             return
 
+        if command.command in ("boardAudit", "boardAuditResult"):
+            from src.engine.board_audit import board_audit   # white inspection -> new holes vs engine records
+            try:
+                if command.command == "boardAudit":
+                    args = command.args if isinstance(command.args, dict) else {}
+                    vp = getattr(self.scene, "viewport", None) or getattr(getattr(self.scene, "inner", None), "viewport", None)
+                    size = (float(vp.w), float(vp.h)) if vp is not None and hasattr(vp, "w") else None
+                    command.reply_success(board_audit.request(str(args.get("label", "audit")), viewport=size))
+                else:
+                    res = board_audit.last_result or {}
+                    command.reply_success({"state": board_audit.state, "dir": res.get("dir"),
+                                           "summary": res.get("summary"), "error": res.get("error")})
+            except Exception as exc:
+                command.reply_error(str(exc))
+            return
         if command.command in ("testShot", "testShotResults", "clearTestHoles"):
             from src.engine.test_shots import test_shots   # projected play-test shots (automation only)
             try:

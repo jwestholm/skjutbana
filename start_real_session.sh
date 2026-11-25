@@ -1,0 +1,14 @@
+#!/bin/bash
+# Real-shot session: the normal app plus everything needed to replay and label every shot afterwards.
+#  - shot-window source recording (camera MJPG around each shot + audio + events) -> /data/skjutbana/source_sessions
+#  - board audits: white board photo before/after a round (Snögubbar: automatic; any game: F9) -> /data/skjutbana/board_audits
+# Detection itself is unchanged (same defaults as start.sh).  See docs/BOARD_AUDIT.md.
+free_gb=$(df -BG --output=avail /data | tail -1 | tr -dc '0-9')
+if [ "${free_gb:-0}" -lt 8 ]; then
+    echo "VARNING: bara ${free_gb} GB ledigt på /data - inspelning kan fylla disken. Avbryter (sätt FORCE=1 för att köra ändå)."
+    [ "$FORCE" = "1" ] || exit 1
+fi
+export SKJUTBANA_SOURCE_RECORD=1
+export SKJUTBANA_SOURCE_RECORD_WINDOW=1
+export SKJUTBANA_BOARD_AUDIT=1
+exec python3 /home/jw/skjutbana/skjutbana/main.py "$@"

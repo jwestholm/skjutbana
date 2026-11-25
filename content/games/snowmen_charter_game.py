@@ -180,7 +180,9 @@ class SnowmenCharterGame:
         self.players = [Player(), Player()]
         self.n_players = 1
         self.current = 0
-        self.phase = "intro"           # intro | live | result | game_over
+        self.phase = "intro"           # intro | audit | live | result | game_over
+        self._audit_label = None       # pending board audit label (opt-in SKJUTBANA_BOARD_AUDIT=1)
+        self._audit_started = False
         self.phase_until = 0.0
         self.snowmen: list[Snowman] = []
         self.gull = (0.0, 0.0)
@@ -428,6 +430,8 @@ class SnowmenCharterGame:
         if all(pl.shots >= SHOTS_PER_PLAYER for pl in self.players[:self.n_players]):
             self.phase = "game_over"
             self.message = ""
+            if _audit_enabled():              # white board photo after the last shot -> automatic truth
+                self._audit_label = "round_end"
             return
         if self.n_players == 2:
             other = 1 - self.current
@@ -449,6 +453,9 @@ class SnowmenCharterGame:
                 self._retire("new_game")
                 self._new_game()
                 self.phase = "live"
+                if _audit_enabled():          # opt-in real-session mode: white board photo before the 1st shot
+                    self.phase = "audit"
+                    self._audit_label = "round_start"
         elif event.key == pygame.K_n:
             self._retire("new_game")
             self._new_game()
@@ -457,6 +464,15 @@ class SnowmenCharterGame:
 
     def update(self, dt):
         now = time.monotonic()
+        if self._audit_label is not None:     # board audit (src/engine/board_audit.py), measurement only
+            from src.engine.board_audit import board_audit
+            if not self._audit_started:
+                if board_audit.request(self._audit_label, viewport=(float(self.viewport.w), float(self.viewport.h))).get("started"):
+                    self._audit_started = True
+            elif board_audit.state == "idle":
+                self._audit_label, self._audit_started = None, False
+                if self.phase == "audit":
+                    self.phase = "live"
         if self.phase == "live":
             for sid, t in list(self._pending.items()):
                 if now - t > PENDING_TIMEOUT_S:       # no object result: count as a miss, never hang
@@ -700,6 +716,8 @@ class SnowmenCharterGame:
                 ("Rör inte måsen Mats (-30)", "small", (190, 90, 90)),
                 (f"{self.n_players} spelare (tryck 1/2)  ·  SPACE = starta", "mid", INK),
             ], "SNÖGUBBAR PÅ CHARTER")
+        elif self.phase == "audit":
+            self._panel(surf, [("Tavlan fotograferas - vänta med att skjuta", "mid", INK)], "TAVELKONTROLL")
         elif self.phase == "game_over":
             lines = []
             for i in range(self.n_players):
@@ -719,6 +737,14 @@ class SnowmenCharterGame:
         if live and not self._last_render_live:
             self._live_presented_ts = None
         self._last_render_live = live
+
+
+def _audit_enabled() -> bool:
+    try:
+        from src.engine.board_audit import enabled
+        return enabled()
+    except Exception:
+        return False
 
 
 def create_game(game_root: str, viewport: pygame.Rect):

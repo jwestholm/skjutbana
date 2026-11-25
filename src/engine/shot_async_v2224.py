@@ -1142,6 +1142,13 @@ def install_v2224_runtime(AppClass: Any) -> None:
                     if event.type == AUTOMATION_EVENT:
                         self._handle_automation_event(event)
                         continue
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_F9:
+                        # Board audit (measurement only): white board photo -> new holes vs engine decisions.
+                        from src.engine.board_audit import board_audit
+                        _vp = getattr(self.scene, "viewport", None) or getattr(getattr(self.scene, "inner", None), "viewport", None)
+                        print("[BOARD-AUDIT] F9 " + str(board_audit.request("manual", viewport=(float(_vp.w), float(_vp.h))
+                              if _vp is not None and hasattr(_vp, "w") else None)), flush=True)
+                        continue
                     switch = self.scene.handle_event(event)
                     if switch:
                         self._switch_to(switch.new_scene)
