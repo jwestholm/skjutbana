@@ -99,6 +99,7 @@ class ObjectPhysicalQuery:
         self.peak_ts = snapshot.peak_ts
         self.regions = deepcopy(tuple(snapshot.camera_regions))
         self.game_regions = deepcopy(tuple(snapshot.game_regions))
+        self.viewport_xywh = getattr(snapshot, 'viewport_xywh', None)
         self.object_hit_requested = any(r.metadata.get('physical_query',{}).get(
             'result_semantics') == 'OBJECT_HIT' for r in self.game_regions)
         requested_dense = any(r.metadata.get('physical_query', {}).get('evidence_method') == 'dense'
@@ -830,6 +831,21 @@ class ObjectPhysicalQuery:
             if ok and top['core'] > max_core:
                 ok = False
                 self.dense_reject = f"core {top['core']:.2f} > {max_core:.2f} (not a pellet hole)"
+            if ok:
+                # Projected motion at the candidate during the shot window is not a pellet hole (video scenes).
+                try:
+                    from src.engine.render_motion import render_motion
+                    g = self._dense_game(top['cx'], top['cy'])
+                    vp = getattr(self, 'viewport_xywh', None) or (20, 10)
+                    if g is not None and os.environ.get("SKJUTBANA_RENDER_MOTION", "1") != "0":
+                        moved = render_motion.changed_near((g[0] + vp[0], g[1] + vp[1]),
+                                                           min(self.pre_times) - 0.15, ts)
+                        self.render_motion_check = moved
+                        if moved:
+                            ok = False
+                            self.dense_reject = "render_motion_at_candidate"
+                except Exception as exc:
+                    self.render_motion_check = f"error:{type(exc).__name__}"
         self.per_object = []
         # Candidate set as evidence (always recorded; awards unchanged unless the opt-in below accepts).
         self.zone_candidates = self._zone_candidates(peaks, min_core=iso_floor_core(), s_min=s_min)

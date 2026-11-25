@@ -76,6 +76,16 @@ class Tests(unittest.TestCase):
         result=q.result
         self.assertIs(q.observe(S(timestamp=2.5,frame_bgr=post),delivered_ts=2.5),result)
 
+    def test_dark_content_is_not_trusted(self):
+        snap,_,_=fixture()
+        dark=np.full((240,360),20,np.uint8)
+        pre=[S(timestamp=t,frame_bgr=dark.copy()) for t in (1.82,1.87,1.91)]
+        post=dark.copy();cv2.circle(post,(160,120),3,8,-1)
+        q=ObjectPhysicalQuery(snap,pre,camera_to_game=lambda x,y:(x,y))
+        for ts in (2.10,2.34,2.35,2.39,2.43):
+            q.observe(S(timestamp=ts,frame_bgr=post),delivered_ts=ts)
+        self.assertEqual(q.result['status'],'UNCERTAIN')
+
     def test_saturated_core_is_not_a_pellet_hole(self):
         # animation (content leaving a spot) darkens the core fully; real holes 0.10-0.48 (2026-11-25)
         snap,pre,_=fixture()

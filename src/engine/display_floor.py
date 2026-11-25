@@ -46,6 +46,8 @@ def apply(surface, scene=None) -> None:
     if surface is not None:
         from src.engine import render_dump      # opt-in research recorder (SKJUTBANA_RENDER_DUMP_DIR), before test holes
         render_dump.capture(surface)
+        from src.engine import render_motion    # local render-motion veto history (dense viewport search)
+        render_motion.capture(surface)
     if surface is not None and not (scene is not None and getattr(scene, "_auto_cal_phase", None) is not None):
         from src.engine.board_audit import board_audit   # neutral white inspection (measurement only)
         board_audit.render(surface)

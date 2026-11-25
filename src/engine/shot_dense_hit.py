@@ -91,6 +91,9 @@ def deliver(snapshot, scanner):
                 pass
 
 
+MIN_PRE_LEVEL = float(os.environ.get('SKJUTBANA_SHOT_DENSE_MIN_PRE_LEVEL', '35'))
+
+
 def consensus(peaks, tiles, *, min_core, strong_core, max_bip, min_s, min_ratio):
     """Fixed-XY support on every exact PRE/POST pair; no coordinate adjustment."""
     from src.engine.shot_dense_h15 import _core_bipolar
@@ -104,6 +107,13 @@ def consensus(peaks, tiles, *, min_core, strong_core, max_bip, min_s, min_ratio)
         x, y = top['cx']-geom.crop_x0, top['cy']-geom.crop_y0
         if not (20 <= x < geom.crop_x1-geom.crop_x0-20 and 20 <= y < geom.crop_y1-geom.crop_y0-20):
             continue
+        # Light floor (2026-11-25): in very dark projected content the camera is noise-limited; a projected-test
+        # far award came from a dark textured spot at PRE level 26 while every correct detection was >= 44.
+        import numpy as _np
+        xi, yi = int(round(x)), int(round(y))
+        level = float(_np.median(_np.median(_np.stack([p[yi-12:yi+13, xi-12:xi+13] for p in tile['dense_pre_frames']]), axis=0)))
+        if level < MIN_PRE_LEVEL:
+            return False
         for pre in tile['dense_pre_frames']:
             for post in tile['dense_post']:
                 core, bipolar = _core_bipolar(pre, post, x, y)
