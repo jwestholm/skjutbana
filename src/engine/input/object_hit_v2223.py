@@ -327,6 +327,7 @@ class ObjectShotSnapshotV2223:
     object_current: dict[str, Any] = field(default_factory=dict)
     object_comparison_published: bool = False
     object_cancel_reason: str | None = None
+    dense_shot_scene: Any = None
 
 
 def game_rect_to_screen_polygon(
@@ -665,6 +666,10 @@ class ObjectHitRegistryV2223:
                     merged_legacy[region.object_id] = region
 
         viewport = self._load_viewport_xywh()
+        from src.engine.shot_dense_hit import viewport_region
+        dense_region = viewport_region(scene, game_regions, merged_legacy, viewport)
+        if dense_region is not None:
+            game_regions = [dense_region]
         if viewport is not None:
             for region in game_regions:
                 polygon = game_rect_to_screen_polygon(region, viewport)
@@ -750,7 +755,10 @@ class ObjectHitRegistryV2223:
             for old in sorted(self._snapshots)[:-32]:
                 self._snapshots.pop(old, None)
 
-        if any(r.metadata.get('physical_query', {}).get('mode') == 'OBJECT' for r in game_regions):
+        if dense_region is not None:
+            snap.dense_shot_scene = scene
+
+        if dense_region is None and any(r.metadata.get('physical_query', {}).get('mode') == 'OBJECT' for r in game_regions):
             frozen_callback = getattr(scene, 'on_object_shot_frozen', None)
             if callable(frozen_callback):
                 try:
@@ -782,6 +790,13 @@ class ObjectHitRegistryV2223:
         from src.engine.camera.object_physical_query import ObjectPhysicalQuery
         from src.engine.shot_critical_v2223 import select_recent_pre_frame_v2223
         config=requested[0].metadata['physical_query']
+        from src.engine.shot_dense_hit import is_dense_shot, select_pre
+        dense_shot = is_dense_shot(snap)
+        if dense_shot:
+            event = next((e for e in scanner.audio_events if e.shot_id == shot_id), None)
+            if event is not None:
+                event.state = 'dense_pending'  # reserve before HitScanner.update; never fail open
+
         ids={r.object_id for r in requested}
         scoped=replace(snap,game_regions=tuple(requested),
             camera_regions=tuple(r for r in snap.camera_regions if r.object_id in ids))
@@ -803,6 +818,8 @@ class ObjectHitRegistryV2223:
         recent=select_recent_pre_frame_v2223(ring,snap.peak_ts,target_offset_s=.04,latest_safe_offset_s=.04)
         pre=[] if recent is None else sorted((f for f in ring
             if recent.timestamp-.10<=f.timestamp<=recent.timestamp),key=lambda f:f.timestamp)[-3:]
+        if dense_shot:
+            pre = select_pre(ring, snap.peak_ts, previous_peak)
         boundaries=[r.metadata['physical_query'].get('surface_after_ts') for r in requested
                     if 'surface_after_ts' in r.metadata['physical_query']]
         if any(t is None for t in boundaries) or snap.object_cancel_reason:
@@ -929,6 +946,9 @@ class ObjectHitRegistryV2223:
             if query.final:
                 query.published=True
                 dispatch_started=time.perf_counter()
+                from src.engine.shot_dense_hit import is_dense_shot, deliver
+                if is_dense_shot(snap):
+                    deliver(snap, scanner)
                 event_bus.emit('physical.object_result',query.result,source='OBJECT')
                 query.result['timing']['event_bus_delivery_ms']=(time.perf_counter()-dispatch_started)*1000.
                 if query.object_hit_requested:

@@ -988,6 +988,8 @@ def shot_path_step(app: Any, dt: float, *, render_history: Any = None, gt_review
     _mark('sp_camera_update')
 
     from src.engine.input.object_hit_v2223 import object_hit_registry_v2223
+    from src.engine.shot_dense_hit import cancel_changed_scene
+    cancel_changed_scene(object_hit_registry_v2223, app.scene, hit_scanner)
     object_hit_registry_v2223.advance_object_queries(hit_scanner, camera_manager)
     _mark('sp_object_queries')
 

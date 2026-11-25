@@ -86,6 +86,7 @@ class ObjectPhysicalQuery:
                  known_holes=(), top_k=3, margin_px=36., capture_crop=None, capture_result=None):
         self.render_mask_enabled = os.environ.get('SKJUTBANA_OBJECT_RENDER_MASK') == '1'
         self.render_mask_diagnostics = dict(enabled=self.render_mask_enabled)
+        self.dense_shot = any(r.metadata.get('dense_shot') for r in snapshot.game_regions)
         self.shot_id = snapshot.shot_id
         self.peak_ts = snapshot.peak_ts
         self.regions = deepcopy(tuple(snapshot.camera_regions))
@@ -132,6 +133,8 @@ class ObjectPhysicalQuery:
             self.finish('UNCERTAIN', 'missing_frozen_camera_regions_or_transform')
         elif len(self.regions) > MAX_REGIONS:
             self.finish('UNCERTAIN', 'region_budget_exceeded')
+        elif self.dense_shot and (len(self.pre_times) < 3 or any(t > self.peak_ts-.08 for t in self.pre_times)):
+            self.finish('UNCERTAIN', 'dense_shot_requires_three_safe_pre_frames')
         elif not pre_frames or any(t >= self.peak_ts for t in self.pre_times):
             self.finish('UNCERTAIN', 'no_causal_recent_surface')
         elif self.object_hit_requested and any(a>=b for a,b in zip(self.pre_times,self.pre_times[1:])):
@@ -186,7 +189,7 @@ class ObjectPhysicalQuery:
         bounds = [(max(0, math.floor(q.x0)), max(0, math.floor(q.y0)),
                    min(w, math.ceil(q.x1)), min(h, math.ceil(q.y1))) for q in windows]
         self.read_pixels = sum(max(0,x1-x0)*max(0,y1-y0) for x0,y0,x1,y1 in bounds)
-        if self.read_pixels > MAX_PIXELS:
+        if self.read_pixels > (4_000_000 if self.dense_shot else MAX_PIXELS):
             self.finish('UNCERTAIN', 'pixel_budget_exceeded')
             return
         self.roi_prepare_ms += (time.perf_counter()-roi_started)*1000.
@@ -220,7 +223,7 @@ class ObjectPhysicalQuery:
             reference = stack[-1].copy()  # latest current surface; not a clean-board median
             noise = np.median(np.abs(stack-reference),axis=0)
             envelope=None;pre_registration=[];photometric_offsets=[]
-            if self.object_hit_requested and len(stack)>=2:
+            if self.object_hit_requested and not self.dense_shot and len(stack)>=2:
                 freshness_started=time.perf_counter()
                 low,high=reference.copy(),reference.copy()
                 for prior in stack[:-1]:
@@ -237,7 +240,7 @@ class ObjectPhysicalQuery:
                 dense_pre=np.median(stack,axis=0).astype(np.float32) if len(stack)>1 else stack[0]
             else:
                 dense_pre=None
-            self.tiles.append(dict(dense_pre=dense_pre,dense_post=[],geometry=geometry,mask=mask,valid_pixels=valid_pixels,pre=reference,
+            self.tiles.append(dict(dense_pre_frames=stack if self.dense_shot else None,dense_pre=dense_pre,dense_post=[],geometry=geometry,mask=mask,valid_pixels=valid_pixels,pre=reference,
                 noise=noise,previous=None,previous_ts=None,object_ids=window.object_ids,
                 pre_envelope=envelope,pre_registration=pre_registration,
                 pre_photometric_offsets=photometric_offsets,previous_new=None))
@@ -677,13 +680,15 @@ class ObjectPhysicalQuery:
         g = self.camera_to_game(cx, cy) if self.camera_to_game else None
         if g is None:
             return None
-        return (float(g[0]) + _dense_dx(float(g[0])), float(g[1]))
+        return (float(g[0]) + (0. if self.dense_shot else _dense_dx(float(g[0]))), float(g[1]))
 
     def _dense_observe(self, frame, ts, now, started):
         """H15-style decision on the frozen object crops (flag SKJUTBANA_OBJECT_DENSE)."""
         from src.engine.shot_dense_h15 import dense_top, _core_bipolar
         min_age = _denv("SKJUTBANA_OBJECT_DENSE_POST_AGE_S", 0.35)  # hole must be visible: projectile flight + projector/camera latency
         need = int(_denv("SKJUTBANA_OBJECT_DENSE_POST_FRAMES", 3))
+        if self.dense_shot:
+            min_age, need = max(.35, min_age), max(3, need)
         if ts - self.peak_ts >= min_age:
             for tile in self.tiles:
                 tile['dense_post'].append(_gray(tile['geometry'].crop_array(frame.frame_bgr)).astype(np.float32))
@@ -754,6 +759,13 @@ class ObjectPhysicalQuery:
             s2 = peaks[1]['s'] if len(peaks) > 1 else 0.0
             if t0['s'] >= strong_s and (s2 <= 0 or t0['s'] / s2 >= strong_r):
                 top, ok = t0, True
+        if self.dense_shot:
+            # Whole-viewport search has no object constraint. Never promote a
+            # lower-ranked hole-like noise peak, or the isolated/core-free arm.
+            from src.engine.shot_dense_hit import consensus
+            ok = bool(ok and peaks and top is peaks[0] and consensus(
+                peaks, self.tiles, min_core=min_core, strong_core=strong_core,
+                max_bip=max_bip, min_s=s_min, min_ratio=r_min))
         self.per_object = []
         if not ok:
             self.hypotheses = []

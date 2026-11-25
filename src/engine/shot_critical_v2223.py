@@ -299,7 +299,7 @@ class ShotCriticalControllerV2223:
             if ev is None:
                 continue
             state = str(getattr(ev, "state", "pending") or "pending")
-            if state == "pending":
+            if state in ("pending", "dense_pending"):
                 continue
             timing.hit_state = state
             timing.detector_done_ts = now

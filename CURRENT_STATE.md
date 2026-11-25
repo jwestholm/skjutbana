@@ -1,5 +1,35 @@
 # Current project state
 
+## Dense SHOT/HIT viewport adapter — 2026-11-25 (Task C)
+
+`SKJUTBANA_SHOT_DENSE=1` opts legacy in-process games with no hit regions (or
+one whole-viewport region) into the existing dense ObjectPhysicalQuery owner.
+Default remains unchanged. Explicit OBJECT/ZONE/EXACT, SHOT_ONLY and enabled
+precision flash retain their owners. Three exact PRE frames <=peak-80 ms and
+three POST frames >=peak+350 ms feed H15; raw-winner separation and all-pair
+same-XY core evidence add a conservative viewport-only acceptance gate.
+Reserved events never fall back to the ordinary selector. At most one existing
+HitEvent is delivered, with shot ID and frozen-mapping/scene checks. Optional
+render masking reuses Task B; recorded mask evaluation lacks presentation data.
+
+Frozen **offline projected-dot candidate evaluation**, not live-path-equivalent
+replay or physical validation: `/data/skjutbana/evaluation_runs/dense_shot_task_c_20261125_05`.
+72 shots, two configurations: 18 correct <=6 game px, 0 far, 54 uncertain.
+OBJECT/ZONE games are included only as whole-viewport counterfactuals; base-config
+named legacy games alone give 7/32 correct, 0 far, 25 uncertain. Balloons remain
+unresolved. No verified miss truth or game scoring replay: zero false awards is
+not established. The original OBJECT-rule-only viewport arm had 3 far results
+and is preserved/rejected in `_01`; the subsequent consensus hypothesis was not
+retuned after evaluation. These are development recordings, not a holdout.
+Frozen `_04` -> `_05` reproduces all 72 coordinates/verdicts/timestamp selections.
+
+New selftests 14/14; object query/readiness 43/43 each; render history 27/27;
+render mask 9/9; dense REAL 8/8; H15 6/6; dense pair, shot-critical reliability
+and 93-method runtime fidelity pass. Broader GT capture tests are environment
+blocked (fixture /data mount read-only; bubblewrap NETLINK_ROUTE denied).
+No camera, projector or running app used. No model promotion or accuracy gain
+claimed. See [configuration, per-game results and limitations](docs/DENSE_SHOT_HIT.md).
+
 ## Colour-safe display + muzzle flash shape — 2026-11-25
 
 Engine opt-ins (default off/flat, no game changed yet): `colorsafe = off|mild|medium|strong` on a game lifts

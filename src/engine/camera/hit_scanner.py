@@ -552,7 +552,7 @@ class HitScanner:
         keep: list[AudioShotEvent] = []
         for ev in self.audio_events:
             age = now_ts - ev.peak_ts
-            if ev.state == "pending" or age <= max(1.5, self.event_timeout_s + 0.5):
+            if ev.state in ("pending", "dense_pending") or age <= max(1.5, self.event_timeout_s + 0.5):
                 keep.append(ev)
         self.audio_events = deque(keep, maxlen=self.audio_events.maxlen)
 

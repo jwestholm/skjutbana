@@ -28,6 +28,25 @@ job executes on `MainThread`, conditions that check for a `shot-cv-v2224`
 worker take the legacy branch. The optional `bench replay --wall-clock-profile`
 sidecar records the thread name observed inside each executed job.
 
+## Opt-in dense SHOT/HIT viewport adapter — 2026-11-25
+
+`shot_dense_hit` adds a default-off adapter at the existing registry snapshot,
+query and publication boundaries. Eligible games without target regions receive
+one synthetic viewport search region and a frozen mapper. The existing
+ObjectPhysicalQuery dense/H15 branch consumes three exact PRE frames no newer
+than peak-80 ms and three POST frames from +350 ms; a viewport-only raw-winner
+and all-pair fixed-XY gate abstains on ambiguity. No tracker or camera owner is
+added. The original OBJECT pixel budget and acceptance stay unchanged.
+
+The scanner event is reserved as `dense_pending` before scanner update, so the
+ordinary selector cannot emit for it. Controller timing waits for closure.
+Registry publication delivers at most one annotated HitEvent, checks frozen
+mapping, scene and scanner ownership, and retains existing query diagnostics.
+OBJECT/ZONE/EXACT, SHOT_ONLY and precision-flash owners are excluded. Optional
+render masking uses the existing presentation-history adapter. Games continue
+to own collision and scoring; a viewport region is no award. See
+[configuration and offline evidence](docs/DENSE_SHOT_HIT.md).
+
 ## Opt-in dense OBJECT render-change mask — 2026-11-25
 
 Task B extends `automation.physical_render_history` at the existing main-thread
