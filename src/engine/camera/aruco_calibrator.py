@@ -108,6 +108,18 @@ class ArucoCalibrator:
             else:
                 self._aruco_params = cv2.aruco.DetectorParameters_create()
 
+            # 2026-11-25 (calib_study_20261125/detect_variants.json, 36 live frames): with the defaults only 9-14
+            # of 24 markers decoded (blurred bottom rows); these settings decode 20-24 with 0 wrong ids
+            # (no residual > 40 px).  SKJUTBANA_ARUCO_DEFAULT_PARAMS=1 restores the OpenCV defaults.
+            if __import__("os").environ.get("SKJUTBANA_ARUCO_DEFAULT_PARAMS") != "1":
+                try:
+                    self._aruco_params.perspectiveRemovePixelPerCell = 8
+                    self._aruco_params.perspectiveRemoveIgnoredMarginPerCell = 0.30
+                    self._aruco_params.errorCorrectionRate = 1.0
+                    self._aruco_params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+                except Exception:
+                    pass
+
             if hasattr(cv2.aruco, "ArucoDetector"):
                 self._aruco_detector = cv2.aruco.ArucoDetector(self._aruco_dict, self._aruco_params)
 
@@ -406,7 +418,8 @@ def geometry_context(include_calibration=True, native_window=False):
         screen = pygame.display.get_surface()
         if screen is not None:
             from pygame._sdl2.video import Window
-            window = Window.from_display_module()
+            from src.engine.display_window import display_window
+            window = display_window()
             context['window'] = dict(client_surface_size=list(screen.get_size()),
                 sdl_window_size=list(window.size),sdl_desktop_position=list(window.position),
                 borderless=bool(window.borderless),display_flags=int(screen.get_flags()),

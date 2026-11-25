@@ -192,12 +192,12 @@ def freeze_projection(viewport):
     else:raise ValueError('no calibrated mapping')
     if not np.isfinite(H).all() or np.linalg.matrix_rank(H)<3:raise ValueError('invalid calibrated transform')
     fingerprint=hashlib.sha256(json.dumps(dict(method=method,H=H.tolist(),lens=None if lens is None else
-        {k:v.tolist() if isinstance(v,np.ndarray) else v for k,v in lens.items()},viewport=list(viewport)),sort_keys=True).encode()).hexdigest()
+        lens_model.jsonable(lens),viewport=list(viewport)),sort_keys=True).encode()).hexdigest()
     def points(p):
         p=np.asarray(p,dtype=float).reshape(-1,2)
-        if lens:p=lens_model.undistort_points(p,lens)
+        if lens:return lens_model.map_camera_points(lens,p)   # lens + optional screen residual polynomial
         return cv2.perspectiveTransform(p.reshape(-1,1,2),H).reshape(-1,2)
-    points.state=dict(method=method,H=H.tolist(),lens=None if lens is None else {k:v.tolist() if isinstance(v,np.ndarray) else v for k,v in lens.items()},viewport=list(viewport))
+    points.state=dict(method=method,H=H.tolist(),lens=None if lens is None else lens_model.jsonable(lens),viewport=list(viewport))
     return points,fingerprint
 
 

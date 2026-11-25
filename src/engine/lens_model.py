@@ -10,7 +10,13 @@ Calibration dict field (absent = plain homography, today's behaviour)::
         "k1": .., "k2": ..,
         "homography_undistorted": 3x3,   # UNDISTORTED camera px -> screen px
         "inverse_homography_undistorted": 3x3,
-        "fit": {...}                     # provenance / validation, informational
+        "fit": {...},                    # provenance / validation, informational
+        "screen_residual_poly": {        # OPTIONAL (2026-11-25, dot-grid calibration): smooth screen-plane
+            "degree": 3,                 # correction r += P(r) after H; captures projector-side distortion the
+            "center": [cx, cy],          # radial camera model cannot. Absent = exactly the old mapping.
+            "scale": [sx, sy],
+            "coef_x": [...], "coef_y": [...]
+        }
     }
 
 With d = (p - C) / N and r2 = |d|^2, undistort(p) = C + N * d * (1 + k1*r2 + k2*r2^2).
@@ -53,19 +59,82 @@ def parse(calibration: Mapping[str, Any] | None) -> dict[str, float] | None:
         return None
     model["H"] = H
     model["Hinv"] = Hinv
+    poly = _parse_poly(raw.get("screen_residual_poly"))
+    if poly is not None:
+        model["poly"] = poly
     return model
 
 
-def camera_to_screen(m: Mapping[str, Any], x: float, y: float) -> tuple[float, float]:
+def _parse_poly(raw):
+    if not isinstance(raw, Mapping):
+        return None
+    try:
+        deg = int(raw["degree"])
+        c = np.array(raw["center"], dtype=np.float64).reshape(2)
+        sc = np.array(raw["scale"], dtype=np.float64).reshape(2)
+        cx = np.array(raw["coef_x"], dtype=np.float64)
+        cy = np.array(raw["coef_y"], dtype=np.float64)
+    except (KeyError, TypeError, ValueError):
+        return None
+    n = (deg + 1) * (deg + 2) // 2
+    if not (1 <= deg <= 4) or cx.shape != (n,) or cy.shape != (n,) or (sc <= 0).any():
+        return None
+    if not (np.isfinite(c).all() and np.isfinite(sc).all() and np.isfinite(cx).all() and np.isfinite(cy).all()):
+        return None
+    return dict(degree=deg, center=c, scale=sc, coef=np.stack([cx, cy], axis=1))
+
+
+def jsonable(m):
+    """Plain-JSON copy of a parsed model (numpy arrays -> lists, nested)."""
+    if isinstance(m, np.ndarray):
+        return m.tolist()
+    if isinstance(m, Mapping):
+        return {k: jsonable(v) for k, v in m.items()}
+    return m
+
+
+def poly_terms(points: np.ndarray, degree: int, center, scale) -> np.ndarray:
+    p = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    x = (p[:, 0] - center[0]) / scale[0]
+    y = (p[:, 1] - center[1]) / scale[1]
+    return np.stack([x ** i * y ** j for i in range(degree + 1) for j in range(degree + 1 - i)], axis=1)
+
+
+def _poly_delta(m, screen: np.ndarray) -> np.ndarray:
+    q = m["poly"]
+    return poly_terms(screen, int(q["degree"]), q["center"], q["scale"]) @ np.asarray(q["coef"], dtype=np.float64)
+
+
+def map_camera_points(m: Mapping[str, Any], points) -> np.ndarray:
+    """Vectorised camera -> screen (lens model + optional screen residual polynomial)."""
     import cv2
-    u = undistort_points(np.array([[x, y]]), m)
-    r = cv2.perspectiveTransform(u.reshape(-1, 1, 2), m["H"])[0, 0]
+    u = undistort_points(np.asarray(points, dtype=np.float64), m)
+    r = cv2.perspectiveTransform(u.reshape(-1, 1, 2), np.asarray(m["H"], dtype=np.float64)).reshape(-1, 2)
+    if m.get("poly") is not None:
+        r = r + _poly_delta(m, r)
+    return r
+
+
+def _unpoly(m, screen: np.ndarray, iterations: int = 20) -> np.ndarray:
+    """Inverse of r -> r + P(r) by fixed-point iteration (P is a few px and smooth)."""
+    s = np.asarray(screen, dtype=np.float64).reshape(-1, 2)
+    r = s.copy()
+    for _ in range(iterations):
+        r = s - _poly_delta(m, r)
+    return r
+
+
+def camera_to_screen(m: Mapping[str, Any], x: float, y: float) -> tuple[float, float]:
+    r = map_camera_points(m, np.array([[x, y]]))[0]
     return float(r[0]), float(r[1])
 
 
 def screen_to_camera(m: Mapping[str, Any], x: float, y: float) -> tuple[float, float]:
     import cv2
-    u = cv2.perspectiveTransform(np.array([[[x, y]]], dtype=np.float64), m["Hinv"])[0]
+    s = np.array([[x, y]], dtype=np.float64)
+    if m.get("poly") is not None:
+        s = _unpoly(m, s)
+    u = cv2.perspectiveTransform(s.reshape(1, 1, 2), m["Hinv"])[0]
     p = distort_points(u, m)[0]
     return float(p[0]), float(p[1])
 

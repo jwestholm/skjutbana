@@ -37,6 +37,7 @@ BUSY_S = 2.5            # never start while an engine shot decision may still ne
 HOLE_THR = 12.0         # green-level darkening vs 31 px local median (snowmen_realshots_20261125: real holes 16-53)
 OLD_FRACTION = 0.45     # hole already present before if previous darkening >= this * new darkening
 MATCH_PX = 12.0         # camera px between an engine coordinate and a hole
+DOT_R = 3               # geometry-check dot radius (client px)
 
 
 def enabled() -> bool:
@@ -55,11 +56,16 @@ class BoardAudit:
         self._subscribed = False
         self._lock = threading.Lock()
         self.prev_path: Path | None = None
+        self.pattern = "white"
+        self.origin = None
         self.viewport = None
         self.on_done = None
 
     # ------------------------------------------------------------------ API
-    def request(self, label: str = "audit", viewport=None, on_done=None) -> dict:
+    def request(self, label: str = "audit", viewport=None, on_done=None, pattern: str = "white",
+                origin=None) -> dict:
+        """pattern 'white' = board audit; 'dots' = geometry check (dark dot grid over the game viewport, measurement
+        of the camera->screen mapping against known projected positions; `origin` = viewport top-left in client px)."""
         self._subscribe()
         if self.state != "idle":
             return {"started": False, "reason": "busy:" + self.state}
@@ -67,6 +73,7 @@ class BoardAudit:
             return {"started": False, "reason": "recent_shot"}
         self.state, self.label, self.t0, self.frames = "white", str(label)[:40], time.time(), []
         self.viewport, self.on_done = viewport, on_done
+        self.pattern, self.origin = pattern, origin
         print(f"[BOARD-AUDIT] start label={self.label}", flush=True)
         return {"started": True, "label": self.label}
 
@@ -83,7 +90,23 @@ class BoardAudit:
         if self.state != "white":
             return
         screen.fill(WHITE)
+        if self.pattern == "dots":
+            import pygame
+            for x, y in self.dot_grid():
+                pygame.draw.circle(screen, (8, 8, 8), (int(round(x)), int(round(y))), DOT_R)
         self._collect()
+
+    def dot_grid(self):
+        """Client-pixel dot centres: 10 x 7, each midway between the calibration grid's 11 x 8 dots
+        (src/engine/calibration_refine.py), so the check measures the mapping at positions the dot-grid
+        calibration never saw."""
+        if self.viewport is None or self.origin is None:
+            return []
+        ox, oy = self.origin
+        w, h = self.viewport
+        sx, sy = (w - 12) / 10.0, (h - 12) / 7.0
+        return [(float(round(ox + 6 + (i + 0.5) * sx)), float(round(oy + 6 + (j + 0.5) * sy)))   # drawn pixels
+                for j in range(7) for i in range(10)]
 
     def _collect(self) -> None:
         now = time.time()
@@ -162,6 +185,18 @@ class BoardAudit:
     # ------------------------------------------------------------------ analysis (worker thread)
     def _process(self, frames, records, label, viewport) -> None:
         out: dict = {"label": label, "frames": len(frames)}
+        if self.pattern == "dots":
+            with self._lock:
+                self.records = records + self.records      # a geometry check is not an audit: keep the records
+            try:
+                out = save_geometry(frames, label, self.dot_grid(), self.origin, viewport)
+            except Exception as exc:
+                out["error"] = f"{type(exc).__name__}: {exc}"
+            self.last_result = out
+            print("[GEOMETRY-CHECK] " + json.dumps(dict(label=label, dir=out.get("dir"), error=out.get("error"),
+                                                         **(out.get("summary") or {}))), flush=True)
+            self.state, self.pattern = "idle", "white"
+            return
         try:
             out = analyse(frames, records, label, self.prev_path, viewport)
             if out.get("board_path"):
@@ -350,6 +385,70 @@ def analyse(frames, records, label, prev_path=None, viewport=None) -> dict:
             while len(tiles) % 8:
                 tiles.append(np.full_like(tiles[0], 255))
             cv2.imwrite(str(d / "holes.jpg"), np.vstack([np.hstack(tiles[i:i + 8]) for i in range(0, len(tiles), 8)]))
+    return out
+
+
+def save_geometry(frames, label, grid, origin, viewport) -> dict:
+    """Median frame of the dot grid + the projected positions and the live calibration's prediction per dot."""
+    import cv2
+    import numpy as np
+    if len(frames) < 3:
+        return {"label": label, "error": f"only {len(frames)} settled frames"}
+    board = np.median(np.stack([f.frame_bgr[:, :, 1] for f in frames]), axis=0).astype(np.uint8)
+    d = ROOT.parent / "geometry_checks" / time.strftime("%Y%m%d") / f"{time.strftime('%H%M%S')}_{label}"
+    d.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(d / "board_g.png"), board)
+    ox, oy = origin
+    dots, errs = [], []
+    found = _find_dots(board)
+    for x, y in grid:
+        gx, gy = x - ox, y - oy
+        cam = None
+        try:
+            from src.engine.input.hit_regions import game_to_camera_point
+            p = game_to_camera_point(gx, gy)
+            cam = None if p is None else [float(p[0]), float(p[1])]
+        except Exception:
+            pass
+        obs = None
+        if cam is not None and found:
+            k = min(found, key=lambda q: (q[0] - cam[0]) ** 2 + (q[1] - cam[1]) ** 2)
+            if (k[0] - cam[0]) ** 2 + (k[1] - cam[1]) ** 2 <= 30 ** 2:
+                obs = [round(k[0], 2), round(k[1], 2)]
+        back = _camera_to_game(*obs) if obs else None
+        err = None if back is None else round(math.hypot(back[0] - gx, back[1] - gy), 3)
+        if err is not None:
+            errs.append(err)
+        dots.append(dict(game_xy=[round(gx, 2), round(gy, 2)], predicted_camera_xy=cam, observed_camera_xy=obs,
+                         live_mapping_error_game_px=err))
+    summ = dict(dots=len(grid), observed=len(errs))
+    if errs:
+        e = sorted(errs)
+        summ.update(median_game_px=round(e[len(e) // 2], 3), p90_game_px=round(e[int(0.9 * (len(e) - 1))], 3),
+                    max_game_px=round(e[-1], 3))
+    out = dict(label=label, dir=str(d), summary=summ, viewport=viewport, origin=list(origin), dot_radius=DOT_R,
+               dots=dots, frame_ts=[round(f.timestamp, 4) for f in frames])
+    (d / "geometry.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
+def _find_dots(board):
+    """Sub-pixel centroids of small dark blobs (dot grid) in a median green frame."""
+    import cv2
+    import numpy as np
+    g = board.astype(np.float32)
+    dark = cv2.medianBlur(board, 41).astype(np.float32) - g
+    mask = (dark > 25).astype(np.uint8)
+    n, lab, st, cen = cv2.connectedComponentsWithStats(mask)
+    out = []
+    for i in range(1, n):
+        if 6 <= st[i, 4] <= 600:
+            x0, y0, w, h = st[i, 0], st[i, 1], st[i, 2], st[i, 3]
+            wgt = dark[y0:y0 + h, x0:x0 + w] * (lab[y0:y0 + h, x0:x0 + w] == i)
+            s = float(wgt.sum())
+            if s > 0:
+                yy, xx = np.mgrid[y0:y0 + h, x0:x0 + w]
+                out.append((float((wgt * xx).sum() / s), float((wgt * yy).sum() / s)))
     return out
 
 

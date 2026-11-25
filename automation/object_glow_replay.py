@@ -17,11 +17,11 @@ from src.engine.game_objects.geometry import shape_bounds
 
 
 def projection_from_state(state):
-    from src.engine.lens_model import undistort_points
+    from src.engine.lens_model import map_camera_points
     H=np.asarray(state['H'],dtype=float);lens=state.get('lens')
     def points(p):
         p=np.asarray(p,float).reshape(-1,2)
-        if lens:p=undistort_points(p,lens)
+        if lens:return map_camera_points(lens,p)   # same lens(+poly) mapping as live
         return cv2.perspectiveTransform(p.reshape(-1,1,2),H).reshape(-1,2)
     return points
 
