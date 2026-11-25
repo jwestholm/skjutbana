@@ -469,6 +469,16 @@
             "led": {"enabled": false, "color": [255, 255, 192]}
           },
           {
+            "id": "snowmen_charter",
+            "title": "Snögubbar på Charter",
+            "type": "game",
+            "description": "Snögubbar på solsemester gömmer sig under parasoller. Skjut bort parasollen så solen smälter dem! Stor 10, mellan 20, liten 30, guld 50 p. Träffar i rad ger värmebölja x2/x3. Rör inte måsen Mats (-30). 1–2 spelare, 10 skott var, luftgevär.",
+            "preview": "content/games/snowmen_charter_assets/preview.png",
+            "script": "content/games/snowmen_charter_game.py",
+            "path": "",
+            "led": {"enabled": false, "color": [255, 240, 200]}
+          },
+          {
             "id": "shoot_stuff_range",
             "title": "Skjutprylar",
             "type": "game",
