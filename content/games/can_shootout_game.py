@@ -712,7 +712,9 @@ class ShootStuffGame:
         regions = tuple(replace(r, metadata={**r.metadata,
             'can_query_owner': self._query_owner, 'can_round': self._round_token,
             'can_player':self.player,'can_distance_m':self.distance_m}) for r in regions)
-        return object_hit_regions(regions, top_k=3, owner=self._query_owner,
+        # evidence_method='dense': the engine's measured H15 dense OBJECT decision (0 wrong on 28 board-verified
+        # real shots; previously only via SKJUTBANA_OBJECT_DENSE=1 in the launcher, not from the menu).
+        return object_hit_regions(regions, top_k=3, owner=self._query_owner, evidence_method='dense',
             surface_after_ts=self._live_presented_ts, require_presented_surface=True)
 
     def on_object_shot_frozen(self, snapshot):
