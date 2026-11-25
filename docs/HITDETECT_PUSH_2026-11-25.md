@@ -110,3 +110,18 @@ Balloons, ShootDontShoot and Can Shootout would raise what the camera can see th
 0 far awards in every configuration. Colour-safe without the mask let animated balloon edges look like a hole once;
 with the mask: 0 false awards in 48 audio-only controls. Recommendation: if Jimmy approves the brighter look, enable
 both per session for these games (env today; a per-game switch is a small follow-up).
+
+
+## Late evening (after "where are we")
+- Status given to Jimmy: real board-verified shots ~64 % (49/76) correctly awarded, ~67 % offline with tonight's
+  detector, bright games ~83-86 %, dark targets ~40 %; 0 wrong/false throughout. Goal 95 %.
+- Calibration 16x12 grid + degree-4 residual (projection skew): independent 13x9 check median 0.13-0.15 / max
+  0.53-0.56 game px (was 0.25 / 0.72-0.88 with 11x8 deg 3).
+- Candidate array + zone consensus (Jimmy's idea): `zone_candidates` in every result, `physical.candidates` event,
+  `candidate_consensus(candidates, classify)` for games; OBJECT award opt-in. Offline +3/63 real hits, 0 wrong/false.
+- Colour model of projector->camera (2.4 % median error); predicted-camera-image study: first attempt negative
+  (timing/geometry of moving content), documented.
+- Render-change mask: bucketed history; still loses recall (incomplete windows) -> stays opt-in.
+- Viewport search: light floor (PRE level >= 35) + local render-motion veto; 0 far, 50/50 audio-only abstain.
+- Cleanup: 2.8 GB scratch test data, 47 empty trace sessions, 1.7 GB rehearsal recording. Kept (needs Jimmy): F2
+  projected-stamp trace session_20261125_095936 (16.5 GB, possibly training data), lab sessions for Task C (7.5 GB, /tmp).
