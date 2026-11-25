@@ -351,6 +351,11 @@ class AutomationAITrainingScene(AITrainingScene):
             from src.engine.precision_flash import get_controller
             ring = camera_manager.get_ring_snapshot()
             controller = get_controller()
+            for item in reversed(list(getattr(controller, "recent_flash_frames", ()) or ())):
+                # plateau frames kept by the flash controller itself (the camera ring is too short when the
+                # round is detected ~2.5 s after the reveal)
+                if float(reveal_ts) <= float(item.get("on", 0.0)) <= float(reveal_ts) + 1.5 and item.get("frames"):
+                    return [(g.copy(), ts) for g, ts in item["frames"]][-max(1, int(max_frames)):], "precision_flash_window"
             windows = list(getattr(controller, "flash_windows", ()) or ())
             cfg = getattr(controller, "cfg", None)
             receive_latency = float(getattr(cfg, "receive_latency_s", 0.06) or 0.06)
@@ -524,6 +529,15 @@ class AutomationAITrainingScene(AITrainingScene):
             if frames:
                 snap["post_frames"], snap["post_gray"] = frames, frames[-1][0]
             snap["post_frame_source"] = source if source == "precision_flash_window" else "camera_ring_flash_wait_timeout"
+            if source != "precision_flash_window":
+                try:
+                    from src.engine.precision_flash import get_controller
+                    c = get_controller()
+                    print(f"[V2.16 CAPTURE] flash window not found: reveal={snap.get('reveal_ts', 0.0):.3f} "
+                          f"windows={list(getattr(c, 'flash_windows', []) or [])[-4:]} ring_last="
+                          f"{max((getattr(i, 'timestamp', 0.0) for i in __import__('src.engine.camera.camera_manager', fromlist=['camera_manager']).camera_manager.get_ring_snapshot()), default=0.0):.3f}", flush=True)
+                except Exception as exc:
+                    print(f"[V2.16 CAPTURE] flash diagnostics failed: {exc}", flush=True)
             self._v216_deferred = None
             self._save_v216_shot(snap, item["ranked"], item["round_id"])
 

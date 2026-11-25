@@ -517,6 +517,12 @@ class PrecisionFlash:
         if not idx:
             return dict(valid=False, reason=info.get("reason"), plateau=info, frames=len(during))
         image = average_gray([during[i].frame_bgr for i in idx], rect)
+        try:   # keep the plateau frames briefly for consumers that ask later (F2 packs); full-frame gray, last 2 flashes
+            import cv2
+            keep = [(cv2.cvtColor(during[i].frame_bgr, cv2.COLOR_BGR2GRAY), float(during[i].timestamp)) for i in idx[-3:]]
+            self.recent_flash_frames = (list(getattr(self, "recent_flash_frames", []) or []) + [dict(on=float(on), frames=keep)])[-2:]
+        except Exception:
+            pass
         out = dict(valid=True, image=image, plateau_frames=len(idx), frames=len(during),
                    plateau_ts=[during[i].timestamp for i in idx], flash_mean=float(image.mean()),
                    saturated_fraction=float((image >= 250).mean()))
