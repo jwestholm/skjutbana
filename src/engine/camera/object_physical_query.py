@@ -86,6 +86,10 @@ class ObjectPhysicalQuery:
                  known_holes=(), top_k=3, margin_px=36., capture_crop=None, capture_result=None):
         self.render_mask_enabled = os.environ.get('SKJUTBANA_OBJECT_RENDER_MASK') == '1'
         self.render_mask_diagnostics = dict(enabled=self.render_mask_enabled)
+        self.render_mask_mapping_hash = None
+        if self.render_mask_enabled:
+            from automation.physical_render_history import render_mask_mapping_hash
+            self.render_mask_mapping_hash = render_mask_mapping_hash()
         self.dense_shot = any(r.metadata.get('dense_shot') for r in snapshot.game_regions)
         self.shot_id = snapshot.shot_id
         self.peak_ts = snapshot.peak_ts
@@ -712,7 +716,9 @@ class ObjectPhysicalQuery:
                 from automation.physical_render_history import dense_render_mask
                 geom = tile['geometry']
                 valid, diagnostics = dense_render_mask(min(self.pre_times), ts,
-                    (geom.crop_x0, geom.crop_y0, geom.crop_x1, geom.crop_y1), self.frame_shape)
+                    (geom.crop_x0, geom.crop_y0, geom.crop_x1, geom.crop_y1), self.frame_shape,
+                    **({'mapping_hash': self.render_mask_mapping_hash}
+                       if self.render_mask_mapping_hash is not None else {}))
                 self.render_mask_diagnostics = diagnostics
                 if valid is None:
                     return self.finish('UNCERTAIN', 'render_mask_unavailable', now)

@@ -330,19 +330,77 @@ class RenderChangeHistory:
     """Bounded CPU dirty-pixel history, never an exposure/impact oracle."""
     def __init__(self, config):
         self.config = config
-        raw = Path(config['polynomial_path']).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != config['polynomial_sha256']:
-            raise ValueError('render polynomial hash mismatch')
-        self.poly = np.load(config['polynomial_path'], allow_pickle=False)
-        if self.poly.shape != (10, 2) or not np.isfinite(self.poly).all():
-            raise ValueError('expected lab cubic 10x2 coefficients')
-        if config.get('placement_verified') is not True:
-            raise ValueError('explicit measured projector/client placement required')
+        self.live = config.get('mapping') == 'live_calibration'
+        self.mapping_hash = None
+        self.calibration = None
+        self.maps = {}
+        if self.live:
+            self._refresh_calibration()
+        else:
+            raw = Path(config['polynomial_path']).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != config['polynomial_sha256']:
+                raise ValueError('render polynomial hash mismatch')
+            self.poly = np.load(config['polynomial_path'], allow_pickle=False)
+            if self.poly.shape != (10, 2) or not np.isfinite(self.poly).all():
+                raise ValueError('expected lab cubic 10x2 coefficients')
+            if config.get('placement_verified') is not True:
+                raise ValueError('explicit measured projector/client placement required')
         self.ring = deque()
         self.previous = None
         self.owner_key = None
         self.bytes = 0
         self.failed = None
+
+    def _refresh_calibration(self):
+        from src.engine.input.hit_input import hit_input
+        from src.engine import lens_model
+        cal = hit_input.calibration_data or {}
+        digest = hashlib.sha256(json.dumps(cal, sort_keys=True, allow_nan=False).encode()).hexdigest()
+        if digest == self.mapping_hash:
+            return
+        frozen = deepcopy(cal)
+        window = frozen['setup_at_calibration']['window']
+        placement = dict(size=window['client_surface_size'], position=window['sdl_desktop_position'],
+                         window_size=window['sdl_window_size'], display_index=window['display_index'])
+        shape = list(reversed(frozen['camera_frame_size']))
+        model = lens_model.parse(frozen)
+        h = np.asarray(frozen['homography'], dtype=np.float64)
+        if h.shape != (3, 3) or not np.isfinite(h).all() or abs(np.linalg.det(h)) < 1e-15:
+            raise ValueError('invalid live calibration homography')
+        self.calibration, self.model, self.homography = frozen, model, h
+        self.placement, self.camera_shape = placement, shape
+        self.mapping_hash = digest
+        self.maps.clear()
+        # A new mapping requires a new complete presentation interval.
+        if hasattr(self, 'ring'):
+            self.ring.clear(); self.previous = None; self.bytes = 0
+
+    def _live_maps(self, bounds, camera_shape):
+        import cv2
+        from src.engine import lens_model
+        key = (tuple(bounds), tuple(camera_shape))
+        if key not in self.maps:
+            x0,y0,x1,y1 = bounds
+            height = min(camera_shape[0],y1+40) - max(0,y0-40)
+            width = min(camera_shape[1],x1+40) - max(0,x0-40)
+            if height <= 0 or width <= 0 or height*width*8 > 16*1024*1024:
+                raise ValueError('live mapping tile size bound exceeded')
+            yy,xx = np.mgrid[max(0,y0-40):min(camera_shape[0],y1+40),
+                             max(0,x0-40):min(camera_shape[1],x1+40)]
+            points = np.column_stack((xx.ravel(), yy.ravel())).astype(np.float64)
+            # Integer coordinates are camera pixel centres, as in HitInput.
+            mapped = (lens_model.map_camera_points(self.model, points) if self.model is not None else
+                      cv2.perspectiveTransform(points.reshape(-1,1,2), self.homography).reshape(-1,2))
+            if not np.isfinite(mapped).all():
+                raise ValueError('nonfinite live calibration mapping')
+            maps = tuple(mapped[:,i].reshape(xx.shape).astype(np.float32) for i in (0,1))
+            for m in maps: m.setflags(write=False)
+            # Bound cache independently of presentation history (one tile up to 16 MiB).
+            if sum(m.nbytes for m in maps) > 16*1024*1024:
+                raise ValueError('live mapping tile size bound exceeded')
+            if len(self.maps) >= 4: self.maps.pop(next(iter(self.maps)))
+            self.maps[key] = maps
+        return self.maps[key]
 
     def call(self, method, *args):
         try:
@@ -358,7 +416,9 @@ class RenderChangeHistory:
         window = display_window()
         placement = dict(size=list(screen.get_size()), position=list(window.position),
                          window_size=list(window.size), display_index=int(window.display_index))
-        if placement != self.config['sdl_window']:
+        if self.live:
+            self._refresh_calibration()
+        if placement != (self.placement if self.live else self.config['sdl_window']):
             raise ValueError('live SDL placement/size differs from verified mapping')
         info = renderer_status(scene)
         if info['status'] != 'AVAILABLE':
@@ -381,15 +441,25 @@ class RenderChangeHistory:
         while len(self.ring) > MAX_FRAMES or self.bytes + pixels.nbytes > MAX_BYTES:
             self.bytes -= self.ring.popleft()[2].nbytes
 
-    def mask(self, pre, post, bounds, camera_shape):
+    def mask(self, pre, post, bounds, camera_shape, mapping_hash=None):
         import cv2
         c = self.config
         diagnostics = dict(enabled=True, status='UNAVAILABLE', timing='CPU_NOT_EXPOSURE',
-            polynomial_sha256=c['polynomial_sha256'], projector_client_origin=c['projector_client_origin'],
+            mapping='live_calibration' if self.live else 'polynomial',
+            mapping_hash=self.mapping_hash if self.live else c['polynomial_sha256'],
+            polynomial_sha256=c.get('polynomial_sha256'), projector_client_origin=c.get('projector_client_origin'),
             timing_guard_s=c['timing_guard_s'], camera_dilation_px=40)
         if self.failed:
             return None, dict(diagnostics, reason=self.failed)
-        if list(camera_shape) != c['camera_shape']:
+        if self.live:
+            try:
+                self._refresh_calibration()
+            except Exception as exc:
+                return None, dict(diagnostics, reason=repr(exc))
+            diagnostics['mapping_hash'] = self.mapping_hash
+            if mapping_hash is not None and mapping_hash != self.mapping_hash:
+                return None, dict(diagnostics, reason='query_mapping_changed')
+        if list(camera_shape) != (self.camera_shape if self.live else c['camera_shape']):
             return None, dict(diagnostics, reason='camera_geometry_mismatch')
         # Include the presentation active at PRE and every intermediate transition,
         # even if content changes then returns to its original value.
@@ -401,13 +471,23 @@ class RenderChangeHistory:
         for _, _, change in rows:
             dirty |= change
         x0,y0,x1,y1 = bounds
-        yy,xx = np.mgrid[max(0,y0-40):min(camera_shape[0],y1+40),
-                         max(0,x0-40):min(camera_shape[1],x1+40)].astype(np.float32)
-        # Lab's camera pixel normalization and polynomial basis, explicitly fixed.
-        x = (xx-2200)/700; y = (yy-1350)/400
-        terms = [x**i*y**j for i in range(4) for j in range(4-i)]
-        mx = sum(f*self.poly[k,0] for k,f in enumerate(terms)) - c['projector_client_origin'][0]
-        my = sum(f*self.poly[k,1] for k,f in enumerate(terms)) - c['projector_client_origin'][1]
+        if self.live:
+            try:
+                mx, my = self._live_maps(bounds, camera_shape)
+            except Exception as exc:
+                return None, dict(diagnostics, reason=repr(exc))
+        else:
+            height = min(camera_shape[0],y1+40) - max(0,y0-40)
+            width = min(camera_shape[1],x1+40) - max(0,x0-40)
+            if height <= 0 or width <= 0 or height*width*8 > 16*1024*1024:
+                raise ValueError('live mapping tile size bound exceeded')
+            yy,xx = np.mgrid[max(0,y0-40):min(camera_shape[0],y1+40),
+                             max(0,x0-40):min(camera_shape[1],x1+40)].astype(np.float32)
+            # Lab's camera pixel normalization and polynomial basis, explicitly fixed.
+            x = (xx-2200)/700; y = (yy-1350)/400
+            terms = [x**i*y**j for i in range(4) for j in range(4-i)]
+            mx = sum(f*self.poly[k,0] for k,f in enumerate(terms)) - c['projector_client_origin'][0]
+            my = sum(f*self.poly[k,1] for k,f in enumerate(terms)) - c['projector_client_origin'][1]
         changed = cv2.remap(dirty, mx.astype(np.float32), my.astype(np.float32),
                             cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=1)
         # Filters inspect neighbourhoods. Exclude their support before top-K,
@@ -421,13 +501,18 @@ class RenderChangeHistory:
     def close(self):
         global _MASK_HISTORY
         self.ring.clear(); self.previous = None
+        self.maps.clear()
         if _MASK_HISTORY is self:
             _MASK_HISTORY = None
 
 
 def start_mask_history():
     global _MASK_HISTORY
-    config = json.loads(Path(os.environ['SKJUTBANA_RENDER_MASK_CONFIG']).read_text())
+    source = os.environ['SKJUTBANA_RENDER_MASK_CONFIG']
+    config = (dict(mapping='live_calibration', timing_guard_s=.15) if source == 'live'
+              else json.loads(Path(source).read_text()))
+    if config.get('mapping') == 'live_calibration':
+        config.setdefault('timing_guard_s', .15)
     guard = config['timing_guard_s']
     if not isinstance(guard, (float,int)) or not math.isfinite(guard) or not .0 <= guard <= 1.:
         raise ValueError('timing guard must be finite, 0..1 seconds')
@@ -435,7 +520,17 @@ def start_mask_history():
     return _MASK_HISTORY
 
 
-def dense_render_mask(pre, post, bounds, camera_shape):
+def dense_render_mask(pre, post, bounds, camera_shape, mapping_hash=None):
     if _MASK_HISTORY is None:
         return None, dict(enabled=True, status='UNAVAILABLE', reason='no_presented_history')
-    return _MASK_HISTORY.mask(pre, post, bounds, camera_shape)
+    return _MASK_HISTORY.mask(pre, post, bounds, camera_shape, mapping_hash)
+
+
+def render_mask_mapping_hash():
+    if _MASK_HISTORY is None or not _MASK_HISTORY.live:
+        return None
+    try:
+        _MASK_HISTORY._refresh_calibration()
+        return _MASK_HISTORY.mapping_hash
+    except Exception:
+        return 'unavailable_live_calibration'

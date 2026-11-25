@@ -18,7 +18,26 @@ retain their existing behavior. Full image logging can be enabled separately.
 The mask's bounded in-memory dirty-pixel history incurs a full render copy and
 comparison per presentation; it is not free. There is no disk I/O in this hook.
 
-Configuration fields (all required):
+Live calibration mapping (Task G): keep `SKJUTBANA_OBJECT_RENDER_MASK=1` and set
+`SKJUTBANA_RENDER_MASK_CONFIG=live`. Alternatively point it at JSON containing
+`{"mapping": "live_calibration", "timing_guard_s": 0.15}` (guard defaults to 0.15).
+This uses current HitInput calibration data: `lens_model.map_camera_points` with
+the parsed lens and optional screen residual polynomial, or plain homography
+when the lens model is absent. Integer camera coordinates denote pixel centres.
+The destination is already Pygame client pixels; no lab polynomial or projector
+origin is required. Missing calibration/setup fails closed.
+
+The saved `setup_at_calibration.window` must contain `client_surface_size`,
+`sdl_window_size`, `sdl_desktop_position` and `display_index`; all must match live
+SDL geometry at presentation. Camera dimensions must match `camera_frame_size`.
+The complete calibration is deep-copied and SHA-256 hashed; each query binds that
+hash at construction. A changed calibration invalidates in-flight queries and
+clears mapping samples and presentation history, requiring fresh full coverage.
+Samples are cached per crop/geometry until calibration changes or bounded cache
+eviction (four entries, at most 16 MiB each); cold builds occur in the query path.
+No full-camera sample map is allocated. Existing renderer-owner checks still apply.
+
+Polynomial configuration fields (all required, existing mode unchanged):
 
 ```json
 {
@@ -80,3 +99,15 @@ dilation. Neither run is live-path-equivalent replay or physical validation.
 The earlier lab's 759->198 false-blob result is historical, not reproduced here.
 Live placement verification, exposure alignment, runtime overhead and physical
 recall on animated games remain to be measured when hardware use is authorized.
+
+Task G offline software checks (2026-11-25): render mask 16/16 tests, physical
+render history 27/27, OBJECT query 43/43 and all 10 lens-model checks pass.
+Synthetic lens + cubic samples differ from direct `lens_model` output by at most
+0.00003052 client px after float32 conversion. A 560x400 map uses 1,792,000 bytes;
+one cold build measured 99.4 ms and cached lookups averaged 0.0012 ms. Complete
+480x320-output mask calls measured 71.6 ms cold and 1.20 ms median warm (five warm
+calls). The selftest prints these timings; its deliberately loose 2-second cold
+and 10-ms cached-lookup bounds catch gross regressions, not live latency promises.
+Tests cover config forms, plain homography, placement mismatches, hash changes,
+query abstention and cache bounds. These are synthetic offline checks, neither
+live-path-equivalent replay nor physical validation; no accuracy claim is made.

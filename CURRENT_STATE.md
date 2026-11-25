@@ -1,3 +1,19 @@
+## 2026-11-25 — Task G: live calibration render-mask mapping (offline)
+
+The default-off render mask now accepts `SKJUTBANA_RENDER_MASK_CONFIG=live` or
+JSON `mapping: live_calibration`. It reuses current HitInput calibration through
+lens_model (including screen residual poly), with plain homography fallback.
+Saved SDL client/window size, position and display index must match. Each query
+binds a calibration hash; changes fail closed and clear presentation/sample
+history. Crop samples are bounded and cached. Existing lab polynomial remains.
+
+Offline synthetic validation: mask 16/16, OBJECT query 43/43, render history 27/27,
+and all 10 lens checks pass. Float32 mapping parity max 0.00003052 client px;
+560x400 sample map 1,792,000 bytes / 99.4 ms cold, cached lookup 0.0012 ms.
+Complete synthetic 480x320 mask 71.6 ms cold / 1.20 ms median warm. No hardware,
+live-path-equivalent replay, detector tuning or physical accuracy claim.
+See docs/RENDER_CHANGE_MASK.md for configuration and reproducible selftests.
+
 # Current project state
 
 ## Offline board-audit temporal truth — 2026-11-25 (Task F)
