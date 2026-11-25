@@ -19,18 +19,23 @@ def viewport_region(scene, regions, legacy, viewport):
         return None
     if getattr(scene, 'shot_input_mode', None) == 'SHOT_ONLY':
         return None
-    from src.engine.precision_flash import resolve_policy
-    if resolve_policy(scene)[0]:
-        return None
+    from src.engine.precision_flash import resolve_policy, resolve_aggregation
+    flash, level, preference = resolve_policy(scene)
     precision = str(getattr(scene, 'hit_precision', None) or '').upper()
-    if precision not in ('', 'NONE', 'SHOT', 'HIT', 'HIT_MISS'):
+    # A ZONE game with a ceasefire SERIES flash (Kompetensprov) still scores every shot live from an ordinary hit;
+    # the series flash is a separate end-of-series measurement, so live shots may use this adapter.
+    series_zone = (precision == 'ZONE' and resolve_aggregation(scene) == 'series' and preference == 'auto')
+    if flash and not series_zone:
+        return None
+    if precision not in ('', 'NONE', 'SHOT', 'HIT', 'HIT_MISS') and not series_zone:
         return None
     _, _, w, h = viewport
     if w <= 0 or h <= 0:
         return None
-    if regions and not (len(regions) == 1 and
-            all(abs(a-b) < 1e-6 for a,b in zip(regions[0].rect, (0,0,w,h))) and
-            not regions[0].metadata.get('physical_query')):
+    # Regions WITHOUT a physical query are search context for the generic path (game classifies the XY itself,
+    # e.g. Kompetensprov's zone mask, GameObjectsTest): the dense whole-viewport search replaces that path.
+    # Regions WITH a physical query (OBJECT/ZONE owners) keep their owner.
+    if any(r.metadata.get('physical_query') for r in regions):
         return None
     return GameHitRegionV240('__dense_shot_viewport__', 0, 0, w, h,
         metadata={'dense_shot': True, 'physical_query': {

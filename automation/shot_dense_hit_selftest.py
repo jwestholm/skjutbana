@@ -43,8 +43,13 @@ class Tests(unittest.TestCase):
             self.assertIsNone(viewport_region(S(game=S(),**extra),[],{},(0,0,360,240)))
         for precision in ('ZONE','OBJECT','EXACT','shot_only'):
             self.assertIsNone(viewport_region(S(game=S(),hit_precision=precision),[],{},(0,0,360,240)))
+        # ZONE with a ceasefire series flash (Kompetensprov): live shots use the adapter
+        self.assertIsNotNone(viewport_region(S(game=S(),hit_precision='ZONE',hit_aggregation='series'),[],{},(0,0,360,240)))
         self.assertIsNotNone(viewport_region(scene,[GameHitRegionV240('all',0,0,360,240)],{},(0,0,360,240)))
-        self.assertIsNone(viewport_region(scene,[GameHitRegionV240('target',0,0,50,50)],{},(0,0,360,240)))
+        # plain search-context regions -> adapter; regions with a physical query keep their owner
+        self.assertIsNotNone(viewport_region(scene,[GameHitRegionV240('target',0,0,50,50)],{},(0,0,360,240)))
+        self.assertIsNone(viewport_region(scene,[GameHitRegionV240('target',0,0,50,50,
+            metadata={'physical_query':{'mode':'OBJECT'}})],{},(0,0,360,240)))
         self.assertIsNone(viewport_region(scene,[],{'legacy':True},(0,0,360,240)))
 
     def test_exact_pre_cutoff_and_previous_shot(self):
