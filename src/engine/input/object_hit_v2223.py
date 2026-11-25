@@ -669,7 +669,12 @@ class ObjectHitRegistryV2223:
         from src.engine.shot_dense_hit import viewport_region
         dense_region = viewport_region(scene, game_regions, merged_legacy, viewport)
         if dense_region is not None:
-            game_regions = [dense_region]
+            # Keep the game's own (search-context) regions in the frozen snapshot for games/tools that read it;
+            # the dense query is scoped to physical-query regions, i.e. only the viewport region.
+            game_regions = [r for r in game_regions
+                            if not (len(game_regions) == 1 and r.metadata.get('physical_query') is None
+                                    and viewport is not None and abs(r.width - viewport[2]) < 1e-6
+                                    and abs(r.height - viewport[3]) < 1e-6)] + [dense_region]
         if viewport is not None:
             for region in game_regions:
                 polygon = game_rect_to_screen_polygon(region, viewport)

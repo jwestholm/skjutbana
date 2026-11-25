@@ -108,7 +108,16 @@ def main() -> None:
         def __init__(self):
             self.inner = GameHolder()
 
-    wrapped = registry.snapshot(3, 125.0, scene=Wrapper())
+    import os as _os
+    _prev = _os.environ.get("SKJUTBANA_SHOT_DENSE")
+    _os.environ["SKJUTBANA_SHOT_DENSE"] = "0"    # V2.24 traversal semantics (dense adapter adds a viewport region)
+    try:
+        wrapped = registry.snapshot(3, 125.0, scene=Wrapper())
+    finally:
+        if _prev is None:
+            _os.environ.pop("SKJUTBANA_SHOT_DENSE", None)
+        else:
+            _os.environ["SKJUTBANA_SHOT_DENSE"] = _prev
     _check(
         "defensive wrapper traversal reaches game provider",
         len(wrapped.game_regions) == 1 and wrapped.game_regions[0].object_id == "wrapped",
