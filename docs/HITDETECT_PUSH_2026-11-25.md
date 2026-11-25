@@ -134,3 +134,10 @@ both per session for these games (env today; a per-game switch is a small follow
   CODEX_TASK_2026-11-26_H.md (one shared feature function, then refine + re-weight).
 - Nightly: needs 21 GB free on /data (has ~18); will refuse tonight unless ~3 GB more is freed (F2 trace session
   16.5 GB awaits Jimmy). The app must not run at 02:30.
+
+- latencyCheck (58be590): render -> camera receipt 0.108 s steady (p10 0.101, p90 ~0.12); 0.22 s right after start.
+- Final consolidated check, branch defaults, 10 projected shots + 10 audio-only controls per game (22:18):
+  far awards 0 in all 9 games (branch start: 33 far); PhysicalCapture 10/10, Can 5/10, Kompetensprov 5/10,
+  ShootDontShoot 4/10, Range 4/10, Snögubbar 4/10 (random shots off targets abstain correctly), balloons and
+  GameObjectsTest abstain (dark); audio-only controls: no game award (Light-targets rows with no object query are
+  generic HitEvents the game ignores). 36/36 selftest suites pass.
