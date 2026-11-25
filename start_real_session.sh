@@ -10,5 +10,7 @@ if [ "${free_gb:-0}" -lt 8 ]; then
 fi
 export SKJUTBANA_SOURCE_RECORD=1
 export SKJUTBANA_SOURCE_RECORD_WINDOW=1
+# Idle heartbeat frame every 10 s (default 2 s cost ~4 GB/hour while waiting); shot windows are unchanged.
+export SKJUTBANA_SOURCE_RECORD_WINDOW_HEARTBEAT_S=${SKJUTBANA_SOURCE_RECORD_WINDOW_HEARTBEAT_S:-10}
 export SKJUTBANA_BOARD_AUDIT=1
 exec python3 /home/jw/skjutbana/skjutbana/main.py "$@"
