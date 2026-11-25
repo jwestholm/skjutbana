@@ -103,11 +103,32 @@ class BoardAudit:
         if self.state != "white":
             return
         screen.fill(WHITE)
+        if self.pattern == "colors":
+            import pygame
+            for (x, y, w, h), rgb in self.color_patches():
+                pygame.draw.rect(screen, rgb, pygame.Rect(int(x), int(y), int(w), int(h)))
         if self.pattern == "dots":
             import pygame
             for x, y in self.dot_grid():
                 pygame.draw.circle(screen, (8, 8, 8), (int(round(x)), int(round(y))), DOT_R)
         self._collect()
+
+    def color_patches(self):
+        """12 x 8 patches over the viewport; colours from a fixed seed set (white patch = 'white' run)."""
+        if self.viewport is None or self.origin is None:
+            return []
+        import random as _r
+        ox, oy = self.origin
+        w, h = self.viewport
+        pw, ph = w / 12.0, h / 8.0
+        rng = _r.Random(int(getattr(self, "color_seed", 0)))
+        levels = (0, 40, 80, 120, 160, 200, 235)
+        out = []
+        for j in range(8):
+            for i in range(12):
+                rgb = (235, 235, 235) if getattr(self, "color_seed", 0) < 0 else tuple(rng.choice(levels) for _ in range(3))
+                out.append(((ox + i * pw, oy + j * ph, pw, ph), rgb))
+        return out
 
     def dot_grid(self):
         """Client-pixel dot centres: 10 x 7, each midway between the calibration grid's 11 x 8 dots
@@ -206,6 +227,15 @@ class BoardAudit:
     # ------------------------------------------------------------------ analysis (worker thread)
     def _process(self, frames, records, label, viewport) -> None:
         out: dict = {"label": label, "frames": len(frames)}
+        if self.pattern == "colors":
+            try:
+                out = save_colors(frames, label, self.color_patches(), self.origin)
+            except Exception as exc:
+                out["error"] = f"{type(exc).__name__}: {exc}"
+            self.last_result = out
+            print("[COLOR-CHECK] " + json.dumps(dict(label=label, dir=out.get("dir"), error=out.get("error"))), flush=True)
+            self.state, self.pattern = "idle", "white"
+            return
         if self.pattern == "dots":
             with self._lock:
                 self.records = records + self.records      # a geometry check is not an audit: keep the records
@@ -506,6 +536,32 @@ def save_geometry(frames, label, grid, origin, viewport) -> dict:
     out = dict(label=label, dir=str(d), summary=summ, viewport=viewport, origin=list(origin), dot_radius=DOT_R,
                dots=dots, frame_ts=[round(f.timestamp, 4) for f in frames])
     (d / "geometry.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
+def save_colors(frames, label, patches, origin) -> dict:
+    """Median camera green inside the central 40 % of each projected patch (measurement for a colour model)."""
+    import numpy as np
+    if len(frames) < 3:
+        return {"label": label, "error": f"only {len(frames)} settled frames"}
+    board = np.median(np.stack([f.frame_bgr[:, :, 1] for f in frames]), axis=0)
+    from src.engine.input.hit_regions import game_to_camera_point
+    ox, oy = origin
+    rows = []
+    for (x, y, w, h), rgb in patches:
+        cx, cy = x + w / 2 - ox, y + h / 2 - oy
+        pts = [game_to_camera_point(cx + dx * w * 0.2, cy + dy * h * 0.2) for dx in (-1, 1) for dy in (-1, 1)]
+        if any(p is None for p in pts):
+            continue
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        x0, x1, y0, y1 = int(min(xs)), int(max(xs)), int(min(ys)), int(max(ys))
+        roi = board[max(0, y0):y1 + 1, max(0, x0):x1 + 1]
+        if roi.size:
+            rows.append(dict(rgb=list(rgb), game_xy=[round(cx, 1), round(cy, 1)], green=round(float(np.median(roi)), 2)))
+    d = ROOT.parent / "color_checks" / time.strftime("%Y%m%d") / f"{time.strftime('%H%M%S')}_{label}"
+    d.mkdir(parents=True, exist_ok=True)
+    out = dict(label=label, dir=str(d), patches=rows, frame_ts=[round(f.timestamp, 4) for f in frames])
+    (d / "colors.json").write_text(json.dumps(out, indent=1))
     return out
 
 

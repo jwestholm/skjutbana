@@ -249,6 +249,19 @@ class App:
             self._handle_key_press(command)
             return
 
+        if command.command == "colorCheck":
+            # Colour patches (seed>=0) or white (seed<0) over the viewport -> camera green per patch (colour model).
+            from src.engine.board_audit import board_audit
+            from src.engine.settings import load_viewport_rect
+            try:
+                vx, vy, vw, vh = [float(v) for v in load_viewport_rect()]
+                args = command.args if isinstance(command.args, dict) else {}
+                board_audit.color_seed = int(args.get("seed", 0))
+                command.reply_success(board_audit.request(str(args.get("label", "colors")), viewport=(vw, vh),
+                                                          pattern="colors", origin=(vx, vy)))
+            except Exception as exc:
+                command.reply_error(str(exc))
+            return
         if command.command == "geometryCheck":
             # Dot grid over the calibrated game viewport -> camera median frame (measurement of the mapping only).
             from src.engine.board_audit import board_audit

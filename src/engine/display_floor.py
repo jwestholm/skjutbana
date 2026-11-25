@@ -43,6 +43,9 @@ def _config():
 def apply(surface, scene=None) -> None:
     """Final display step; projected automation test holes (src/engine/test_shots.py) are drawn last."""
     _apply(surface, scene)
+    if surface is not None:
+        from src.engine import render_dump      # opt-in research recorder (SKJUTBANA_RENDER_DUMP_DIR), before test holes
+        render_dump.capture(surface)
     if surface is not None and not (scene is not None and getattr(scene, "_auto_cal_phase", None) is not None):
         from src.engine.board_audit import board_audit   # neutral white inspection (measurement only)
         board_audit.render(surface)

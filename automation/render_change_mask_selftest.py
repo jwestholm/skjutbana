@@ -50,9 +50,16 @@ class MaskTests(unittest.TestCase):
         with self.assertRaises(ValueError): r.RenderChangeHistory(self.config)
 
     def test_history_bound(self):
-        for i in range(150): self.h.append(self.a.copy(),1,2+i*.01,2.001+i*.01)
+        # presentations closer than BUCKET_S coalesce; the bucket count stays bounded
+        for i in range(150): self.h.append(self.a.copy(),1,2+i*.06,2.001+i*.06)
         self.assertEqual(len(self.h.ring),r.MAX_FRAMES)
         self.assertIsNone(self.mask()[0])
+
+    def test_fast_presentations_coalesce_and_keep_changes(self):
+        for i in range(300):                      # 300 frames at 5 ms (uncapped loop) = 1.5 s
+            a=self.a.copy(); a[0,i%10]=i%255; self.h.append(a,1,2+i*.005,2.001+i*.005)
+        self.assertLessEqual(len(self.h.ring),31)
+        self.assertTrue(any(d[0,:10].any() for _,_,d in self.h.ring))
 
     def test_mask_before_top_k(self):
         pre = np.full((120,160),140,np.float32); post = pre.copy()

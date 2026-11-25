@@ -27,7 +27,8 @@ SCHEMA='physical_render_history_v1'
 FRAME_SCHEMA='physical_render_content_v1'
 MAX_PIXELS=1920*1080
 MAX_BYTES=64*1024*1024
-MAX_FRAMES=120
+MAX_FRAMES=120          # buckets (BUCKET_S each) -> ~6 s of presentation history
+BUCKET_S=0.05
 MAX_EVENTS=20
 POST_CONTEXT_S=.35
 
@@ -442,6 +443,13 @@ class RenderChangeHistory:
         dirty = np.ones(pixels.shape[:2], bool) if self.previous is None else np.any(pixels != self.previous, axis=2)
         self.previous = pixels
         _clear_test_holes(dirty)
+        # Coalesce presentations into >= BUCKET_S buckets (union of changes, earliest start, latest end): an uncapped
+        # render loop during a pending shot otherwise evicted the window (incomplete_presented_window).
+        if self.ring and float(start) - self.ring[-1][0] < BUCKET_S:
+            s0, _e0, d0 = self.ring.pop()
+            self.bytes -= d0.nbytes
+            dirty = d0 | dirty
+            start = s0
         dirty.setflags(write=False)
         self.ring.append((float(start), float(end), dirty))
         self.bytes += dirty.nbytes
