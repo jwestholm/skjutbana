@@ -25,6 +25,35 @@ def depth(frame, xy):
     return 1-float(np.mean(patch[r<=9]))/max(ring,1)
 
 
+def peak_step(ts, v, shots):
+    """Fallback (2026-11-26): darkening STEP measured at each shot itself - PRE in [peak-0.4, peak-0.08], POST in
+    [peak+0.35, peak+1.0] (the engine's own windows).  Projected animation after a hit (Snögubbar: parasol flies,
+    snowman melts) creates later transitions that confuse the free onset search; it does not change these windows.
+    Assign only if exactly one shot shows a clear, persistent step and it is >= 2x every other shot's step."""
+    ts, v = np.asarray(ts), np.asarray(v)
+    rows = []
+    for s in shots:
+        pk = s['peak_ts']
+        pre = v[(ts >= pk - .4) & (ts <= pk - .08)][-3:]
+        post = v[(ts >= pk + .35) & (ts <= pk + 1.0)][:3]
+        if len(pre) < 3 or len(post) < 3 or not np.all(np.isfinite(np.r_[pre, post])):
+            continue
+        change = float(np.median(post) - np.median(pre))
+        noise = float(np.median(abs(pre - np.median(pre))))
+        ok = change >= max(.025, 6 * noise) and float(min(post)) - float(np.median(pre)) >= .6 * change
+        rows.append((change, ok, s))
+    good = [r for r in rows if r[1]]
+    if len(good) != 1:
+        return None
+    best = good[0]
+    others = [r[0] for r in rows if r is not best and r[0] > 0]
+    if others and best[0] < 2 * max(others):
+        return None
+    return dict(shot_id=best[2]['shot_id'], needs_review=False, confidence='peak_step_supported',
+                reason='peak_step', candidates=[best[2]],
+                onset_evidence=dict(step=best[0], other_steps=sorted(others, reverse=True)[:3]))
+
+
 def onset(ts, values, shots):
     """Only preceding PRE and subsequent persistence samples; never cross next peak for proof.
 
@@ -49,7 +78,10 @@ def onset(ts, values, shots):
         options.append(dict(change=change, interval=[lo,hi], last_pre_ts=float(ts[i-1]),
                             first_post_ts=hi, persistence_end_ts=float(ts[i+2]),
                             gap_s=float(ts[i]-ts[i-1]), candidates=candidates))
+    step = peak_step(ts, v, shots)
     if not options:
+        if step is not None:
+            return step
         return dict(shot_id=None, needs_review=True, confidence='unresolved',
                     reason='weak_signal_or_missing_frames', candidates=shots, onset_evidence=None)
     best = max(options,key=lambda o:o['change'])
@@ -75,6 +107,8 @@ def onset(ts, values, shots):
             best['causal_pre_depth']=pre.tolist()
             best['causal_post_depth']=post.tolist()
     unique = unique and causal_valid
+    if not unique and step is not None:
+        return step
     return dict(shot_id=best['candidates'][0]['shot_id'] if unique else None,
                 needs_review=not unique, confidence='temporal_supported' if unique else 'unresolved',
                 reason='persistent_onset' if unique else ('hole_without_shot' if not candidates else 'missing_or_weak_causal_reference' if len(best['candidates'])==1 and not causal_valid else 'ambiguous_onset'),
