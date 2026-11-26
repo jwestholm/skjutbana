@@ -25,6 +25,81 @@ FEATURES_V2 = FEATURES + ["is_bright"]        # v2: bright candidates (some real
 TILE_MARGIN = 36
 
 
+# Version describes measurement inputs, not gameplay acceptance or model promotion.
+FEATURE_CONTRACT = "dense_peak_v1_gray_float32_region36_pre3_post3"
+
+
+def feature_crop(frame, bounds, *, already_gray=False):
+    """Canonical camera crop, pointwise detector luma, float32 in 0..255 units.
+
+    already_gray marks detector_gray output (including float synthetic stamps).
+    It must not apply the optional L* LUT for a second time.
+    """
+    from src.engine.camera.detector_luma import detector_gray
+    x0, y0, x1, y1 = bounds
+    crop = frame[y0:y1, x0:x1]
+    return np.asarray(crop if already_gray else detector_gray(crop), dtype=np.float32)
+
+
+def post_eligible(timestamp, peak, age=.35):
+    return timestamp - peak >= age
+
+
+def feature_frame_indices(timestamps, peak, pre_times, *, next_peak=math.inf,
+                          age=.35, need=3, deadline=1.2):
+    """Recorded-input adapter: exact last-three PRE; first distinct eligible POST.
+
+    Match timestamps to 2ms log precision, never substitute a newer PRE. Reject
+    noncausal, unordered, stale or missing PRE. Deadline is inclusive; next-shot is a strict
+    boundary. This cannot reconstruct unrecorded live delivery/ring eviction.
+    """
+    ts = np.asarray(timestamps, dtype=float)
+    pre_times = list(pre_times)[-3:]
+    if (not len(ts) or not pre_times or any(t >= peak for t in pre_times)
+            or peak - max(pre_times) > .5
+            or any(a >= b for a, b in zip(pre_times, pre_times[1:]))):
+        return [], []
+    pre = [int(np.argmin(np.abs(ts - t))) for t in pre_times]
+    if any(abs(ts[i] - t) > .002 for i, t in zip(pre, pre_times)) or len(set(pre)) != len(pre):
+        return [], []
+    actual = ts[pre]
+    if (np.any(actual >= peak) or peak - actual[-1] > .5
+            or np.any(np.diff(actual) <= 0)):
+        return [], []
+    end = peak + deadline
+    post = []
+    for i in np.flatnonzero(post_eligible(ts, peak, age) & (ts <= end) & (ts < next_peak)):
+        if post and ts[i] <= ts[post[-1]]:
+            continue
+        post.append(int(i))
+        if len(post) == need:
+            break
+    return (pre, post) if len(post) == need else ([], [])
+
+
+def feature_tiles(tiles, *, bright_candidates=False):
+    """One shared feature-vector and deduplication entry for live/offline tiles.
+
+    Each tile owns float32 detector-luma PRE/POST stacks and camera bounds.
+    Bright vectors describe the swapped stacks, retaining historical units/signs.
+    Profiles use the nominated centre and multi-POST median. dense_top currently
+    nominates integer pixel centres; fractional centres are supported by ring_mean.
+    """
+    rows = []
+    for bright in ((False, True) if bright_candidates else (False,)):
+        part = []
+        for tile in tiles:
+            if not len(tile['post']):
+                continue
+            x0, y0 = tile['bounds'][:2]
+            part.extend((cx, cy, s, f + ([float(bright)] if bright_candidates else []))
+                        for cx, cy, s, f in tile_peaks(
+                            np.asarray(tile['pre'], np.float32), np.asarray(tile['post'], np.float32),
+                            x0, y0, bright=bright))
+        rows.extend(dedupe(part))
+    return rows
+
+
 def ring_mean(a, x, y, r0, r1, d=None):
     if d is None:
         h, w = a.shape[-2:]

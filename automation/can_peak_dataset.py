@@ -18,7 +18,7 @@ import numpy as np
 
 from automation.can_dense_offline import Frames, env, load_shots, mapper
 import os
-from src.engine.camera.dense_peak_model import FEATURES, FEATURES_V2, tile_bounds, tile_peaks
+from src.engine.camera.dense_peak_model import FEATURES, FEATURES_V2, tile_bounds, feature_crop, feature_frame_indices, feature_tiles
 
 BRIGHT = os.environ.get("CAN_PEAK_BRIGHT") == "1"
 from src.engine.camera.object_physical_query import _dense_dx
@@ -29,33 +29,26 @@ def shot_rows(shot, frames, to_game, next_peak=math.inf, bright_candidates=None)
     age = env("SKJUTBANA_OBJECT_DENSE_POST_AGE_S", 0.35)
     need = int(env("SKJUTBANA_OBJECT_DENSE_POST_FRAMES", 3))
     pk = shot["peak_ts"]
-    pre_i = []
-    for t in shot.get("pre_frame_ts") or []:
-        i = int(np.argmin(np.abs(frames.ts - t)))
-        if abs(frames.ts[i] - t) <= 0.002:          # exact recorded frame only
-            pre_i.append(i)
-    end = min(pk + env("SKJUTBANA_OBJECT_DENSE_DEADLINE_S", 1.2), next_peak)   # causal: stop at the next shot
-    post_i = [i for i in np.where((frames.ts >= pk + age) & (frames.ts < end))[0][:need]]
-    if not pre_i or len(post_i) < need:
+    pre_i, post_i = feature_frame_indices(frames.ts, pk, shot.get("pre_frame_ts") or [],
+        next_peak=next_peak, age=age, need=need,
+        deadline=env("SKJUTBANA_OBJECT_DENSE_DEADLINE_S", 1.2))
+    if not pre_i:
         return []
     pre = [frames.gray(i) for i in pre_i]
     post = [frames.gray(i) for i in post_i]
-    rows = []
+    tiles = []
     for reg in shot["frozen_regions"]:
-        x0, y0, x1, y1 = tile_bounds(reg["camera_aabb"])
-        pre_s = np.stack([p[y0:y1, x0:x1] for p in pre]).astype(np.float32)
-        post_s = np.stack([p[y0:y1, x0:x1] for p in post]).astype(np.float32)
-        for bright in ((False, True) if use_bright else (False,)):
-            for cx, cy, s, f in tile_peaks(pre_s, post_s, x0, y0, bright=bright):
-                gxy = to_game(cx, cy)
-                gxy = (gxy[0] + _dense_dx(gxy[0]), gxy[1])
-                rows.append(dict(f=f + ([1.0 if bright else 0.0] if use_bright else []), cx=cx, cy=cy,
-                                 game_xy=[float(gxy[0]), float(gxy[1])], s=float(s), bright=bright))
-    uniq = []
-    for r in sorted(rows, key=lambda r: -r["s"]):
-        if all(math.hypot(r["cx"] - q["cx"], r["cy"] - q["cy"]) > 3 or r.get("bright") != q.get("bright") for q in uniq):
-            uniq.append(r)
-    return uniq
+        bounds = tile_bounds(reg["camera_aabb"])
+        tiles.append(dict(bounds=bounds,
+            pre=np.stack([feature_crop(p, bounds, already_gray=True) for p in pre]),
+            post=np.stack([feature_crop(p, bounds, already_gray=True) for p in post])))
+    rows = []
+    for cx, cy, s, f in feature_tiles(tiles, bright_candidates=use_bright):
+        gxy = to_game(cx, cy)
+        gxy = (gxy[0] + _dense_dx(gxy[0]), gxy[1])
+        rows.append(dict(f=f, cx=cx, cy=cy, game_xy=[float(gxy[0]), float(gxy[1])],
+                         s=float(s), bright=bool(f[-1]) if use_bright else False))
+    return sorted(rows, key=lambda r: -r["s"])
 
 
 def main():

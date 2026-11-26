@@ -1,3 +1,47 @@
+## 2026-11-26 — Task H: dense feature parity and session-held fusion (offline)
+
+Completed inventory/consolidation at the existing `dense_peak_model` owner:
+shared camera crops, recorded PRE/POST selection, feature assembly and dedupe.
+No gameplay threshold, coordinate mapper, active model or game rule changed.
+The suspected separate feature equations were **not reproduced**: all 208,800
+comparable historical non-augmented vectors match exactly, including the 2,029
+exact dense REAL vectors. Actual live SHADOW preparation/collection/scoring
+matches offline features exactly on 20 recorded PANG/Ljusjakten shots. The
+2,947-entry frame audit also matches (2,927 unique session-shot pairs).
+
+Fresh pixel extraction preserves DEV/VAL/TEST sessions and attempts, regenerates
+804 DEV stamp attempts with explicitly new deterministic draws, uses frozen
+session calibration, and includes all 110 events from ten real sessions. Full
+source/input/stamp/camera hashes, feature AUCs, fold models and reproducible
+commands: `/data/skjutbana/evaluation_runs/evidence_unified_20261126_h_02/REPORT.md`.
+The failed initial `_01` extraction is preserved. This is **offline candidate/tile
+evaluation**, not live-path-equivalent scheduling replay or physical validation.
+
+Synthetic DEV plus exact REAL from other sessions fit logistic models; synthetic
+VAL alone calibrates thresholds. Actual VAL score cutpoints replace a coarse
+threshold grid; its original fits/results are preserved. Real evaluation leaves
+one whole session out. Object-only labels never become coordinate training truth.
+The relative radial-profile experiment improves raw-fusion VAL 19 -> 55/822,
+TEST 7 -> 15/206 and REAL LOSO 0 -> 2/63, with zero wrong/false on those evaluation
+sets. However, REAL LOSO is only 1/26 exact-coordinate correct plus 1/37
+object-only correct; 32 verified misses have no awards, 15 events remain UNKNOWN.
+DEV has one coordinate error. **No useful live accuracy improvement or all-set
+zero-error result is established.** The current rule under these exact labels
+has 42 correct real outcomes plus two coordinate errors, not zero strict errors.
+
+Research variant remains SHADOW_ONLY and runtime-incompatible (offline clipping,
+margin and relative preprocessing), SHA-256
+`cad607c40789e2d94f9beb1622475cbd1992c77f9efe15740cde0907a7fe2c53`.
+Existing dense v6aug remains unchanged/SHADOW, SHA-256
+`76587bef89b991d94de688376eae8e6f7241699c23df95665555d4e4ebd2a91f`.
+No promotion, physical capture or settings mutation. Task H issued no commit
+command; concurrent external commit `69ff060` included the loss-taxonomy selector
+change. Other changes remain in the working tree. Frozen `--registration` enables
+exact input reproduction despite new real-round discovery. Contract, inventory,
+legacy diagnostic distinctions and reproduction: `docs/DENSE_FEATURE_CONTRACT.md`.
+Relevant feature/fusion, recorded parity, query/readiness 43/43 each, dense REAL
+8/8, loss taxonomy 9/9, H15 6/6 and dense pair checks pass.
+
 ## 2026-11-25 — Task G: live calibration render-mask mapping (offline)
 
 The default-off render mask now accepts `SKJUTBANA_RENDER_MASK_CONFIG=live` or

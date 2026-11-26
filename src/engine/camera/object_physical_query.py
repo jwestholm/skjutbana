@@ -164,16 +164,23 @@ class ObjectPhysicalQuery:
         if self.final or not (self.dense_enabled and self.object_hit_requested):
             return
         try:
-            from src.engine.camera.dense_peak_model import live_model, tile_bounds
+            from src.engine.camera.dense_peak_model import live_model, tile_bounds, feature_crop
             if live_model() is None:
                 return
             for r in self.regions:
                 x0, y0, x1, y1 = tile_bounds([r.x, r.y, r.width, r.height])
-                pre = np.stack([_gray(f.frame_bgr[y0:y1, x0:x1]) for f in pre_frames]).astype(np.float32)
+                pre = np.stack([feature_crop(f.frame_bgr, (x0, y0, x1, y1)) for f in pre_frames])
                 self.model_tiles.append(dict(bounds=(x0, y0, x1, y1), pre=pre, post=[]))
         except Exception as exc:   # shadow must never affect the query
             self.model_tiles = []
             self.dense_model = dict(error=type(exc).__name__)
+
+    def _model_observe(self, frame, need):
+        """Retain the same eligible POST pixels for shared SHADOW features."""
+        from src.engine.camera.dense_peak_model import feature_crop
+        for mt in getattr(self, 'model_tiles', []):
+            if len(mt['post']) < need:
+                mt['post'].append(feature_crop(frame.frame_bgr, mt['bounds']))
 
     def _prepare(self, pre_frames):
         roi_started=time.perf_counter()
@@ -635,18 +642,9 @@ class ObjectPhysicalQuery:
         time.sleep(_denv("SKJUTBANA_OBJECT_DENSE_MODEL_DELAY_S", 0.6))
         t0 = time.perf_counter()
         try:
-            from src.engine.camera.dense_peak_model import dedupe, live_model, tile_peaks
+            from src.engine.camera.dense_peak_model import live_model, feature_tiles
             model = live_model()
-            rows = []
-            for bright in ((False, True) if model.uses_bright else (False,)):
-                part = []
-                for mt in tiles:
-                    if not mt['post']:
-                        continue
-                    x0, y0 = mt['bounds'][:2]
-                    part += [(cx, cy, s, f + ([1.0 if bright else 0.0] if model.uses_bright else []))
-                             for cx, cy, s, f in tile_peaks(mt['pre'], np.stack(mt['post']), x0, y0, bright=bright)]
-                rows += dedupe(part)
+            rows = feature_tiles(tiles, bright_candidates=model.uses_bright)
             if not rows:
                 self.dense_model = dict(state='no_candidates')
                 return
@@ -741,13 +739,11 @@ class ObjectPhysicalQuery:
         need = int(_denv("SKJUTBANA_OBJECT_DENSE_POST_FRAMES", 3))
         if self.dense_shot:
             min_age, need = max(.35, min_age), max(3, need)
-        if ts - self.peak_ts >= min_age:
+        from src.engine.camera.dense_peak_model import post_eligible
+        if post_eligible(ts, self.peak_ts, min_age):
             for tile in self.tiles:
                 tile['dense_post'].append(_gray(tile['geometry'].crop_array(frame.frame_bgr)).astype(np.float32))
-            for mt in getattr(self, 'model_tiles', []):
-                if len(mt['post']) < need:
-                    x0, y0, x1, y1 = mt['bounds']
-                    mt['post'].append(_gray(frame.frame_bgr[y0:y1, x0:x1]).astype(np.float32))
+            self._model_observe(frame, need)
         n_post = len(self.tiles[0]['dense_post']) if self.tiles else 0
         self.processing_ms.append((time.perf_counter()-started)*1000.)
         if n_post < need:
