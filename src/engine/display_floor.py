@@ -58,7 +58,7 @@ def apply(surface, scene=None) -> None:
 _BRIGHT = {"key": None, "lut": None, "t": 0.0}
 
 
-def brightness_gamma() -> float:
+def brightness_gamma(scene=None) -> float:
     """Global display brightness for every game (Jimmy 2026-11-25): output = 255 * (in/255) ** gamma per channel.
     gamma < 1 lifts dark tones (holes become visible) while keeping hue order; 1.0 = unchanged (default).
     Source: env SKJUTBANA_DISPLAY_GAMMA, else content/settings.json "display": {"gamma": ...}."""
@@ -75,14 +75,22 @@ def brightness_gamma() -> float:
         _BRIGHT["t"] = now
         try:
             from src.engine.settings import _load_settings_dict
-            _BRIGHT["gamma"] = float(((_load_settings_dict().get("display") or {}).get("gamma", 1.0)))
+            _BRIGHT["gamma"] = (_load_settings_dict().get("display") or {}).get("gamma")
         except Exception:
-            _BRIGHT["gamma"] = 1.0
-    return max(0.3, min(1.0, _BRIGHT.get("gamma", 1.0)))
+            _BRIGHT["gamma"] = None
+    g = _BRIGHT.get("gamma")
+    if g is None:                         # no global setting: a game may ask for its own (display_gamma attribute)
+        inner = getattr(scene, "inner", None) or scene
+        game = getattr(inner, "game", None)
+        g = getattr(game, "display_gamma", None) if game is not None else None
+    try:
+        return max(0.3, min(1.0, float(g if g is not None else 1.0)))
+    except (TypeError, ValueError):
+        return 1.0
 
 
-def _apply_brightness(surface) -> None:
-    g = brightness_gamma()
+def _apply_brightness(surface, scene=None) -> None:
+    g = brightness_gamma(scene)
     if g >= 0.999:
         return
     import numpy as np
@@ -119,7 +127,7 @@ def _apply(surface, scene=None) -> None:
     preset = colorsafe.preset_for(scene)
     if preset != "off":
         colorsafe.apply_surface(surface, preset)
-    _apply_brightness(surface)
+    _apply_brightness(surface, scene)
     cfg = _config()
     if cfg is None:
         return

@@ -16,6 +16,13 @@ def main():
     assert s.get_at((1, 1))[0] > 70
     os.environ["SKJUTBANA_DISPLAY_GAMMA"] = "0.1"; assert d.brightness_gamma() == 0.3   # clamped
     os.environ.pop("SKJUTBANA_DISPLAY_GAMMA")
+    from types import SimpleNamespace as S
+    d._BRIGHT["t"] = 1e18; d._BRIGHT["gamma"] = None                  # no global setting
+    scene = S(game=S(display_gamma=0.6))
+    assert abs(d.brightness_gamma(scene) - 0.6) < 1e-9 and d.brightness_gamma(S(game=S())) == 1.0
+    d._BRIGHT["gamma"] = 0.9                                          # global setting wins
+    assert abs(d.brightness_gamma(scene) - 0.9) < 1e-9
+    d._BRIGHT["t"] = 0.0
     print("display_brightness selftest: OK")
 
 
