@@ -150,3 +150,6 @@ both per session for these games (env today; a per-game switch is a small follow
   Proposal (needs Jimmy): keep the slot but change what it measures - (1) all selftest suites, (2) replay of every
   board-verified REAL session (dense_real + loss_taxonomy) on current code, (3) audit_truth for new real sessions with
   board audits, (4) synthetic training paused until evidence extraction is unified (task H).
+- 2026-11-26 00:00: nightly cron entry DISABLED on Jimmy's word (commented out, backup
+  /data/skjutbana/backups/crontab_backup_20261126.txt); code and /data/skjutbana/nightly data kept. A replacement
+  that replays real board-verified sessions + selftests is proposed above.
