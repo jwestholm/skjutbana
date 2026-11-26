@@ -779,6 +779,25 @@ class ObjectPhysicalQuery:
                 peaks.append(dict(s=float(sc), core=float(core), bipolar=float(bip), cx=float(cx), cy=float(cy),
                                   game_xy=None if g is None else [float(g[0]), float(g[1])]))
         peaks.sort(key=lambda d: -d['s'])
+        if self.dense_shot and os.environ.get("SKJUTBANA_RENDER_MOTION", "1") != "0":
+            # Drop candidates lying on projected motion BEFORE ranking (2026-11-26): in an animated scene every moving
+            # edge looks like a hole, so the real dot never stood out (balloons: 10/12 abstained on equal peaks).
+            try:
+                from src.engine.render_motion import render_motion
+                vp = self.viewport_xywh or (20, 10)
+                t0, t1 = min(self.pre_times) - 0.15, ts
+                kept, dropped = [], 0
+                for p in peaks[:12]:
+                    g = p.get('game_xy')
+                    moved = render_motion.changed_near((g[0] + vp[0], g[1] + vp[1]), t0, t1) if g else None
+                    if moved:
+                        dropped += 1
+                    else:
+                        kept.append(p)
+                peaks = kept + peaks[12:]
+                self.render_motion_dropped = dropped
+            except Exception as exc:
+                self.render_motion_dropped = f"error:{type(exc).__name__}"
         self.dense_peaks = peaks[:6]
         if getattr(self, 'model_tiles', None):
             # SHADOW off the main thread: never delays the gameplay decision

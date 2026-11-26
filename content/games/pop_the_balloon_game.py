@@ -84,14 +84,17 @@ TIME_BONUS_PER_SECOND = 5
 # Colors
 # ---------------------------------------------------------------------------
 
-BG = (14, 18, 25)
-GRID = (30, 38, 50)
+# 2026-11-26 (Jimmy approved): light play field + camera-visible balloon colours. The camera sees projector red as
+# nearly black and holes are invisible on a near-black background (measured: balloons 0-20 % of projected test
+# shots detected). The HUD panel stays dark (nobody shoots it).
+BG = (190, 218, 238)
+GRID = (170, 200, 224)
 PANEL = (19, 25, 35)
 PANEL_2 = (28, 36, 49)
 TEXT = (244, 247, 251)
 MUTED = (160, 171, 189)
 P1_COLOR = (57, 151, 255)
-P2_COLOR = (255, 76, 96)
+P2_COLOR = (250, 120, 125)   # coral instead of red (255,76,96): camera green 120 instead of 76
 YELLOW = (255, 214, 64)
 GOOD = (95, 220, 137)
 BAD = (255, 65, 58)
@@ -843,7 +846,7 @@ class PopTheBalloonGame:
         if b.kind == "player":
             color = self._player_color(b.owner)
             pygame.draw.ellipse(surface, color, rect)
-            pygame.draw.ellipse(surface, (235, 240, 250), rect, 2)
+            pygame.draw.ellipse(surface, (70, 82, 104), rect, 2)      # outline visible on the light sky
 
             # highlight
             highlight = pygame.Rect(
