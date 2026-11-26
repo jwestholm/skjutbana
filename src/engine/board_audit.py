@@ -353,7 +353,10 @@ def _unresolved_shot() -> str | None:
 
 def blocks_shot(peak_ts: float) -> bool:
     try:
-        return board_audit.blocks(float(peak_ts))
+        if board_audit.blocks(float(peak_ts)):
+            return True
+        from src.engine.illum_assist import illum_assist   # gentle illumination pattern on screen
+        return illum_assist.blocks(float(peak_ts))
     except Exception:
         return False
 

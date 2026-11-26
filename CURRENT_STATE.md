@@ -1,3 +1,31 @@
+## 2026-11-26 — Gentle illumination assist (no flash; SHADOW research, default off)
+
+- `src/engine/illum_assist.py`, `SKJUTBANA_ILLUM_ASSIST=scan|circles` (Jimmy's idea instead of a white flash; no
+  alternating stripes - photosensitivity).  `scan`: one soft grey band (level 150, not white) sweeps the viewport
+  top->bottom in 1.5 s once per shot; `circles`: soft grey discs fade in/out around the top-3 dense candidates.
+  Lit image = mean of frames where the pattern is fully drawn at that pixel (selected by render time), compared with
+  the previous lit reference (precision_flash.find_new_holes), blobs below mass 1.5 dropped.  Logs `[ILLUM-ASSIST]`,
+  `illumResults` command; never changes an award; shot detection is blocked while a pattern is shown.
+- Projected test holes, 5 games x 10 shots + 4 audio-only controls (`/data/skjutbana/evaluation_runs/illum_assist_20261126`):
+  run 1 (brightest-frame composite) failed in animated/bright games; run 2 (time-selected) scan 48/50 correct, 0 far,
+  but 15/20 controls found residue at earlier holes -> MIN_MASS 1.5 chosen on run 2; run 3 (validation, fixed code):
+  scan 48/50 alone, rule 30/50, rule+scan 50/50, 0 far, 0/20 false; circles 24/50 alone, rule+circles 36/50, 0 far, 0/20 false.
+- Not validated with real pellet holes (projected dots only).  Costs ~2.5 s of blocked detection per shot.  Selftest
+  `illum_assist` (also in nightly).
+
+## 2026-11-26 — Rescue-evidence SHADOW (no gameplay change)
+
+- Offline screen (`/data/skjutbana/evaluation_runs/sprof1_validation_20261126/`): may one extra per-peak evidence
+  rescue a weak dense OBJECT candidate (8 <= s < 11) where the rule abstains?  Thresholds chosen on synthetic VAL only.
+  Clean on TEST, aug_heldout, real17 and REAL75: `post_tstd >= 1.392` (REAL75 56->59), `s_over_tile_median >= 1.495`
+  (56->58), `ratio_next >= 1.373` (56->58).  29 features were screened against the same TEST, so this is a
+  candidate, not a validated improvement.  Ranking by s*prof1 was rejected (VAL-selected variants: TEST false/real wrong).
+- Live: `src/engine/camera/rescue_shadow.py` logs `[OBJECT-RESCUE-SHADOW] {json}` per OBJECT dense shot (background
+  thread after the rule decision; same feature code as offline).  Default on, `SKJUTBANA_RESCUE_SHADOW=0` disables.
+  Main-thread cost ~9 ms per shot (8 regions) + ~1.8 ms per POST frame.  Selftest `rescue_shadow` (unit, offline
+  equivalence 56/59/58/58, live hook).  Next real round is the independent test.
+- Living inventory: `docs/EVIDENSREGISTER.html` (published artifact, updated after changes).
+
 ## 2026-11-26 — Task I: automatic REAL-only retraining (offline, SHADOW)
 
 `automation.nightly_real` now labels new rounds first, replays REAL, then runs a

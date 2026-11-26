@@ -1,0 +1,211 @@
+<title>Skjutbana evidensregister</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, wide tables scroll in their own box; status chips carry state */
+:root{
+  --bg:#f3f5f2; --panel:#ffffff; --fg:#1b2420; --muted:#5d6b64; --line:#d6ddd8; --accent:#2f6b4f;
+  --ok:#1f7a45; --ok-bg:#e1f2e8; --warn:#8a5a00; --warn-bg:#fbefd6; --off:#5d6b64; --off-bg:#e6eae7;
+  --bad:#a3302b; --bad-bg:#f8e0de; --shadow:#6a3fa0; --shadow-bg:#ece3f7;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121714; --panel:#1a211d; --fg:#e3ebe6; --muted:#9aaba2; --line:#2c3631; --accent:#7cc9a2;
+  --ok:#7fd6a2; --ok-bg:#1d3627; --warn:#f0c46a; --warn-bg:#3a2f17; --off:#a7b3ad; --off-bg:#262e2a;
+  --bad:#f09a94; --bad-bg:#3d1f1d; --shadow:#c7a6ef; --shadow-bg:#2d2340; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121714; --panel:#1a211d; --fg:#e3ebe6; --muted:#9aaba2; --line:#2c3631; --accent:#7cc9a2;
+  --ok:#7fd6a2; --ok-bg:#1d3627; --warn:#f0c46a; --warn-bg:#3a2f17; --off:#a7b3ad; --off-bg:#262e2a;
+  --bad:#f09a94; --bad-bg:#3d1f1d; --shadow:#c7a6ef; --shadow-bg:#2d2340; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:36px}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:2rem}
+h2{font-size:1.3rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h2 small{font-family:var(--body);font-weight:400;font-size:.85rem;color:var(--muted)}
+p{margin:0;max-width:70ch}
+.lead{color:var(--muted)}
+section{display:grid;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:4px}
+.kpi b{font-family:var(--mono);font-size:1.5rem;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:.85rem}
+.kpi .was{font-family:var(--mono);color:var(--muted);font-size:.85rem}
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:.9rem}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.name{font-weight:600;white-space:nowrap}
+code{font-family:var(--mono);font-size:.82rem;color:var(--accent);word-break:break-word}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.on{color:var(--ok);background:var(--ok-bg)} .opt{color:var(--warn);background:var(--warn-bg)}
+.off{color:var(--off);background:var(--off-bg)} .dead{color:var(--bad);background:var(--bad-bg)}
+.sh{color:var(--shadow);background:var(--shadow-bg)}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-left:6px}
+.inv{color:var(--warn)}
+ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
+.note{font-size:.85rem;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:8px">
+  <h1>Skjutbana evidensregister</h1>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-11-26 (dev 5e7c57e). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+</header>
+
+<section>
+  <h2>Helheten <small>slutresultat, alla evidenser tillsammans</small></h2>
+  <div class="kpis">
+    <div class="kpi"><span>Riktiga skott, rätt träff</span><b>54/75 · 72 %</b><span class="was">igår: 42/63 · 67 %</span></div>
+    <div class="kpi"><span>Ljusa spel, riktiga</span><b>35/39 · 90 %</b><span class="was">igår: ≈85 %</span></div>
+    <div class="kpi"><span>Burkspelet, riktiga</span><b>≈50 %</b><span class="was">11-21 live: 9/17 · 53 %</span></div>
+    <div class="kpi"><span>Fel / falska tilldelningar</span><b>0 / 0</b><span class="was">din omgång idag: 16 av 20 tilldelade, alla äkta</span></div>
+    <div class="kpi"><span>Recall, sökvägen</span><b>H15 157/335</b><span class="was">för en vecka sen (11-19): kedjan 121/330</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>1. Regelvägen <small>det som faktiskt delar ut träffar live</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Evidens</th><th>Vad den gör</th><th>Status</th><th>Flagga</th><th>Tidigare</th><th>Nu</th></tr>
+    <tr><td class="name">H15 tät sökning</td><td>Jämför bilder före skottet (≤ topp−80 ms, 3 bilder) med bilder från +350 ms. Hela spelytan söks.</td><td><span class="chip on">alltid på</span></td><td><code>SHOT_DENSE</code> (standard på)</td><td class="n">11-19: 47 % recall offline</td><td class="n">del av 72 % riktiga</td></tr>
+    <tr><td class="name">Kärnstyrka (core)</td><td>Hur mörk och samlad fläcken är i mitten. Kravet sänktes från 0,15 till 0,10.</td><td><span class="chip on">alltid på</span></td><td><code>MIN_CORE 0.10</code></td><td class="n">0,15 (11-25)</td><td class="n">AUC 0,999 riktiga</td></tr>
+    <tr><td class="name">Isolerad-armen</td><td>Godkänner en ensam stark topp: styrka s ≥ 18, ratio ≥ 1,5, kärna ≥ 0,06.</td><td><span class="chip on">alltid på</span></td><td>konstanter</td><td class="n">ny 11-25</td><td class="n">s: AUC 1,000</td></tr>
+    <tr><td class="name">Max kärna i viewport</td><td>Avvisar kandidater vars mitt mörknat mer än 75 % <i>relativt</i> bakgrunden (1 − efter/före). Absolut mörka partier avvisas inte. Riktiga hål ligger på 0,10–0,58, animationer på 0,92–1,0.</td><td><span class="chip on">alltid på</span></td><td><code>SKJUTBANA_SHOT_DENSE_MAX_CORE</code></td><td class="n">ny 11-25</td><td class="n">0 av 38 riktiga hål avvisade · 0 avslag i dagens omgång</td></tr>
+    <tr><td class="name">Ljusgolv</td><td>Bakgrunden före skottet måste vara minst 35 i ljus, annars syns inget hål.</td><td><span class="chip on">alltid på</span></td><td><code>MIN_PRE_LEVEL 35</code></td><td class="n">ny 11-25</td><td class="n">0 falska i mörka partier</td></tr>
+    <tr><td class="name">Konsensus före/efter</td><td>Samma XY ska vinna i alla par av före- och efterbilder.</td><td><span class="chip on">alltid på</span></td><td>–</td><td class="n">–</td><td class="n">0 långa felträffar projicerat</td></tr>
+    <tr><td class="name">Zonkonsensus</td><td>Din idé med kandidatlistan: när topp-k ligger i samma spelzon får zonen träffen.</td><td><span class="chip on">på i OBJECT-spel</span></td><td><code>SKJUTBANA_OBJECT_ZONE_CONSENSUS</code>, golv <code>…_MIN_CORE 0.08</code></td><td class="n">golv 0,06 gav falska (syntet)</td><td class="n">0 fel med 0,08</td></tr>
+    <tr><td class="name">Rörelseveto</td><td>Om projicerat innehåll ändrades nära kandidaten under skottet räknas den som animation. Rörliga toppar tas också bort före rankning.</td><td><span class="chip on">alltid på</span></td><td><code>SKJUTBANA_RENDER_MOTION=0</code> stänger av</td><td class="n">ShootDontShoot: 1 far-träff (ben)</td><td class="n">0 far-träffar</td></tr>
+    <tr><td class="name">Kandidatlista till spelet</td><td>Topp-k med XY och styrka skickas som <code>physical.candidates</code>. Spelet bestämmer själv.</td><td><span class="chip on">på</span></td><td>–</td><td class="n">ny 11-25</td><td class="n">används av zonkonsensus</td></tr>
+    <tr><td class="name">Gamma / ljushet</td><td>Gör mörka partier ljusare så att hålen syns för kameran. Går via motorn.</td><td><span class="chip on">standard 0,5</span></td><td>env &gt; Inställningar &gt; Ljushet &gt; spelets <code>display_gamma</code></td><td class="n">utan: Range 4/12, SDS 5/12, Ballong 0/12</td><td class="n">0,5: Range 10/10, SDS 9/10, Ballong 2/10</td></tr>
+    <tr><td class="name">Kalibrering</td><td>ArUco + punktgitter 16×12 + linsmodell + residualpolynom av grad 4.</td><td><span class="chip on">varje start</span></td><td><code>SKJUTBANA_CALIB_GRID</code>, <code>POLY_DEGREE</code></td><td class="n">11-25: max 9,6 px</td><td class="n">median 0,13–0,15 px, max ≈0,55 px</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>2. Opt-in och avstängt</h2>
+  <div class="tbl"><table>
+    <tr><th>Evidens</th><th>Vad den gör</th><th>Status</th><th>Varför</th><th>Resultat</th></tr>
+    <tr><td class="name">Precisionsblixt</td><td>En vit blixt per skottserie, bara för exakt XY. Avstår om den misslyckas.</td><td><span class="chip opt">på, spel kan stänga av</span></td><td>Aldrig provad med riktiga skott</td><td class="n">oprövad live</td></tr>
+    <tr><td class="name">Renderingsmask</td><td>Maskar bort allt som ändrades i projicerad bild under skottet.</td><td><span class="chip opt">opt-in</span></td><td>Tappar träffar när historiken är ofullständig. Rörelsevetot ersätter den.</td><td class="n">fixad men av</td></tr>
+    <tr><td class="name">Colorsafe</td><td>Färgjusterad rendering mot röd/svart-blindhet hos kameran.</td><td><span class="chip opt">opt-in</span></td><td>Gamma räckte. Färgbyten kräver ditt godkännande.</td><td class="n">–</td></tr>
+    <tr><td class="name">Prediktionsevidens</td><td>"Så här ser kameran ut om ingen skjuter": förutsäg bilden och titta på resten.</td><td><span class="chip off">studie, ej byggd</span></td><td>Studien var negativ: tiden förklarar inte missarna</td><td class="n">verktyg finns (<code>render_dump</code>)</td></tr>
+    <tr><td class="name">Gammal generisk 1-POST-väg</td><td>En enda efterbild utan regioner.</td><td><span class="chip dead">kastad</span> i regionlösa spel</td><td>30–700 px fel. 40/40 falska på handklapp.</td><td class="n">ersatt av H15</td></tr>
+    <tr><td class="name">V2.x kedja/spår</td><td>Gamla spårbaserade detektorn med <code>last_stable_tracks</code>.</td><td><span class="chip off">bara reserv/debug</span></td><td>H15 hittar fler hål</td><td class="n">11-19: 121/330 · 37 %</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>3. Kandidatfunktioner <small>hur bra varje mått skiljer hål från brus (AUC)</small></h2>
+  <p class="note">AUC 1,0 = perfekt, 0,5 = slump. Under 0,5 fungerar måttet omvänt (lägre = mer hål), och det är lika användbart. "Syntet" = DEV-replay, "Riktiga" = 24 exakta riktiga hål. Ingen historik per mått finns, detta är första mätningen. <span class="inv">Gult</span> = beter sig annorlunda på riktiga skott än i syntet, alltså domänskifte.</p>
+  <div class="tbl"><table id="auc">
+    <tr><th>Mått</th><th>Betyder</th><th>Syntet</th><th>Riktiga</th><th>Används av</th></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>4. AI-modeller <small>alla i SHADOW, ingen bestämmer live</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Modell</th><th>Vad</th><th>Status</th><th>Tidigare</th><th>Nu</th></tr>
+    <tr><td class="name">Real fusion, logistisk</td><td>Väger ihop kandidatmåtten. Tränas om varje natt på riktiga skott.</td><td><span class="chip sh">SHADOW, nattlig</span></td><td class="n">igår LOSO 2/63</td><td class="n">39/75 (regeln 54/75)</td></tr>
+    <tr><td class="name">Real fusion, MLP</td><td>Litet neuralt nät, samma data.</td><td><span class="chip sh">SHADOW, nattlig</span></td><td class="n">igår 1/26</td><td class="n">40/75 · <code>recommend_live=false</code></td></tr>
+    <tr><td class="name">physical_ai_lab MLP</td><td>NumPy-nät, champion <code>trial_060456</code>, fusion_week_01.</td><td><span class="chip sh">SHADOW</span></td><td class="n">okt: 37 träffar, median 3,97 px</td><td class="n">ej omtränad</td></tr>
+    <tr><td class="name">v6aug logistisk toppmodell</td><td>Rankar toppar, tränad på syntetiska skott.</td><td><span class="chip sh">SHADOW</span></td><td class="n">–</td><td class="n">avstår på alla 28 riktiga</td></tr>
+    <tr><td class="name">Codex A tät modell</td><td>Ny modell på H15-kandidater.</td><td><span class="chip sh">SHADOW</span></td><td class="n">ny 11-25</td><td class="n">slår inte regeln</td></tr>
+    <tr><td class="name">Rankare V6–V9</td><td>Äldre kandidatrankare.</td><td><span class="chip off">SHADOW, bortglömda</span></td><td class="n">före H15</td><td class="n">ej utvärderade på riktiga</td></tr>
+  </table></div>
+  <p class="note">Varför modellerna förlorar: de är tränade på syntet, och riktiga hål ser annorlunda ut (se de gula måtten ovan). Codex H visade att detta inte är ett bugg i måtten, det är verkligt domänskifte. Grind för live: slå regeln med 0 fel på minst 200 riktiga träffar. Vi har 75.</p>
+</section>
+
+<section>
+  <h2>5. Mätverktyg <small>påverkar inte träffar</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Verktyg</th><th>Vad</th><th>Status</th></tr>
+    <tr><td class="name">Tavelkontroll (board audit)</td><td>Vit tavla vid spelstart och spelslut, F9 extra. Nya hål kopplas till skott.</td><td><span class="chip on">auto i riktig session</span></td></tr>
+    <tr><td class="name">audit_truth</td><td>Kopplar hål till ljudtopp, slår ihop eko-toppar, stegreserv.</td><td><span class="chip on">nattlig</span></td></tr>
+    <tr><td class="name">nightly_real 02:30</td><td>Selftester, replay av riktiga skott, nya omgångar, omträning av modeller.</td><td><span class="chip on">cron</span></td></tr>
+    <tr><td class="name">Testskott</td><td>Lägena region, random, xy och peak_only (kontroll mot falska).</td><td><span class="chip on">manuellt</span></td></tr>
+    <tr><td class="name">geometryCheck / latencyCheck / colorCheck</td><td>Oberoende gitterkontroll, render→kamera 0,108 s, kamerans färgmodell.</td><td><span class="chip on">manuellt</span></td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>Blixtfri belysningshjälp <small>test 2026-11-26, projicerade testhål</small></h2>
+  <p class="lead">I stället för vit blixt: en mjuk grå rand (nivå 150, inte vitt) som sveper uppifrån och ned en gång per skott på 1,5 s, eller mjuka grå cirklar som tonar in och ut runt de tre främsta kandidaterna. Inga ränder i varannan ordning och ingen blinkning. Bilden jämförs med förra upplysta referensen, så gamla hål tar ut sig själva. Fem spel med 10 testskott och 4 skott med bara ljud (kontroller) per spel.</p>
+  <div class="tbl"><table>
+    <tr><th>Körning</th><th>Vad som ändrades</th><th>Regeln ensam</th><th>Hjälpen ensam</th><th>Regel + hjälp</th><th>Fel långt bort</th><th>Falska på kontroller</th></tr>
+    <tr><td class="name">1 · rand</td><td>Ljusaste bilderna per pixel</td><td class="n">29/50</td><td class="n">25/50</td><td class="n">–</td><td class="n">25</td><td class="n">9/20</td></tr>
+    <tr><td class="name">1 · cirklar</td><td>Samma</td><td class="n">32/50</td><td class="n">27/50</td><td class="n">–</td><td class="n">4</td><td class="n">1/20</td></tr>
+    <tr><td class="name">2 · rand</td><td>Bilder väljs efter tid: bara när randen ligger över pixeln</td><td class="n">28/50</td><td class="n">48/50</td><td class="n">50/50</td><td class="n">0</td><td class="n">15/20 (rester vid gamla hål)</td></tr>
+    <tr><td class="name">2 · cirklar</td><td>Samma</td><td class="n">30/50</td><td class="n">28/50</td><td class="n">–</td><td class="n">1</td><td class="n">0/20</td></tr>
+    <tr><td class="name">3 · rand</td><td><b>Validering</b>: minsta massa 1,5 låst i koden innan</td><td class="n">30/50</td><td class="n"><b>48/50</b></td><td class="n"><b>50/50</b></td><td class="n"><b>0</b></td><td class="n"><b>0/20</b></td></tr>
+    <tr><td class="name">3 · cirklar</td><td>Validering</td><td class="n">33/50</td><td class="n">24/50</td><td class="n">36/50</td><td class="n">0</td><td class="n">0/20</td></tr>
+  </table></div>
+  <div class="tbl"><table>
+    <tr><th>Spel (körning 3)</th><th>Regeln</th><th>Rand</th><th>Cirklar</th></tr>
+    <tr><td class="name">ShootDontShoot</td><td class="n">8/10</td><td class="n">10/10</td><td class="n">6/10</td></tr>
+    <tr><td class="name">Range</td><td class="n">10/10</td><td class="n">10/10</td><td class="n">5/10</td></tr>
+    <tr><td class="name">Kompetensprov</td><td class="n">7/10</td><td class="n">8/10</td><td class="n">4/10</td></tr>
+    <tr><td class="name">Ballonger</td><td class="n">1/10</td><td class="n"><b>10/10</b></td><td class="n">2/10</td></tr>
+    <tr><td class="name">Burkspelet</td><td class="n">4/10</td><td class="n"><b>10/10</b></td><td class="n">7/10</td></tr>
+  </table></div>
+  <p class="note">Regelns siffror kommer från respektive körning, därför skiljer de sig lite mellan rand och cirklar. Cirklarna begränsas av att någon kandidat måste ligga nära hålet. Randen kostar cirka 2,5 s per skott då inga nya skott kan tas emot. Förbehåll: projicerade testhål är inte riktiga hål. Nästa steg är riktiga skott med <code>SKJUTBANA_ILLUM_ASSIST=scan</code> (SHADOW: loggar, delar inte ut poäng). Data: <code>/data/skjutbana/evaluation_runs/illum_assist_20261126</code></p>
+</section>
+
+<section>
+  <h2>Öppna frågor</h2>
+  <div class="tbl"><table>
+    <tr><th>Fråga</th><th>Vad vi vet</th><th>Nästa steg</th></tr>
+    <tr><td class="name">Hål på svarta/mörka partier</td><td>Alla 38 exakta riktiga hål sitter på ljus bakgrund (nivå 137–203). Vi har <b>inga</b> riktiga skott på mörka partier, så ingen regel är prövad där. Teorin säger att ett hål på mörk bakgrund ger <i>lägre</i> kärna, inte högre. Risken där är alltså för svag signal (ljusgolv 35, MIN_CORE 0,10), inte max-kärnan.</td><td>Skjut medvetet några skott i mörka partier i en riktig omgång.</td></tr>
+    <tr><td class="name">Rangordna på s × prof1 i stället för s</td><td>I burkspelet skiljer s (det regeln rangordnar på) dåligt: AUC 0,66. Profilen prof1 nära mitten skiljer bättre: 0,87. Offline på sparade riktiga kandidater: <b>65 rätt mot 57</b>, 0 fel, 0 falska på 34 bom. Alla 8 vinster är i burkspelet, fördelade på 5 sessioner. Inget annat spel ändras. Förbehåll: måttet valdes på samma data, och burketiketterna är på objektnivå, inte exakt XY.</td><td><span class="chip dead">kastad 11-26</span> Validering (val på VAL, rapport på resten): säker variant med s ≥ 11 ger VAL 596→601, TEST 180→182, men riktiga 56→56. Hela vinsten på riktiga kommer från s &lt; 11, och där ger VAL/TEST fel och falska. Med prof1-gräns vald på VAL (≥ 4): TEST 1 falsk, riktiga 1 fel. <code>evaluation_runs/sprof1_validation_20261126</code></td></tr>
+    <tr><td class="name">Räddningsevidens för svaga kandidater (s 8–11)</td><td>Screening 11-26 av alla 29 mått, tröskel vald på VAL. Rena på <b>alla</b> uppsättningar (0 fel/falska på TEST, aug, riktiga 17 och riktiga 75):<br><code>post_tstd ≥ 1,39</code>: VAL +18, TEST +1, aug +14, riktiga 56→59<br><code>s_over_tile_median ≥ 1,50</code>: VAL +24, TEST +1, aug +17, riktiga 56→58<br><code>ratio_next ≥ 1,37</code>: VAL +16, aug +11, riktiga 56→58<br><code>bipolar ≤ 1,04</code>, <code>prof3</code>, <code>prof4</code>: mindre vinster.<br>Andra (core, prof0–2, consist, edge, local_level) gav fel eller falska och är kastade.</td><td><span class="chip sh">SHADOW live sedan 11-26</span> Loggar <code>[OBJECT-RESCUE-SHADOW]</code> per skott i objektspel, ändrar inga träffar. Flagga <code>SKJUTBANA_RESCUE_SHADOW=0</code> stänger av. Samma kod som offline (selftest 56/59/58/58). 29 mått testades mot samma TEST, så nästa riktiga omgång är det oberoende testet.</td></tr>
+    <tr><td class="name">Gamla objekt-skuggdetektorn V2.22.3</td><td>Dagens riktiga omgång: hit=none på 32 av 32 skott, medan täta sökningen gav 25 träffar.</td><td><span class="chip dead">död</span> kan stängas av för att spara CPU</td></tr>
+    <tr><td class="name">Sänka s-tröskeln (11)</td><td>Prövat offline: 10 ger +2 rätt men 1 fel. Svaga burkhål överlappar bruset i styrka.</td><td><span class="chip dead">kastad</span></td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>Vad vi kan fokusera på nu</h2>
+  <ol>
+    <li><b>Fler riktiga omgångar</b> med <code>./start_real_session.sh</code>. Det är det enda som flyttar AI-modellerna (75 av 200 träffar) och det enda som visar om de gula måtten går att använda.</li>
+    <li><b>De 21 missade riktiga skotten.</b> Ungefär hälften är burkspelet. Där är problemet fysiken: hålet syns inte bakom en burk som faller. Nästa steg är en ljusare bakgrund bakom burkarna under skottfönstret.</li>
+    <li><b>Precisionsblixten med riktiga skott.</b> Den är byggd men aldrig provad live.</li>
+    <li><b>Ballongspelet</b> ligger på 5/12 projicerat efter färgbytet. Rörelse är problemet, och vetot sållar hårt. Det behöver riktiga skott innan vi ändrar något mer.</li>
+  </ol>
+</section>
+</div>
+
+<script>
+const rows=[
+ ["s","Signalstyrka för toppen",.941,1.000,"isolerad-armen"],
+ ["core","Kärnans mörkhet",.966,.999,"MIN_CORE, zon"],
+ ["prof0–3","Radiell profil nära centrum",.957,.999,"modeller"],
+ ["prof1","Profil ring 1",.987,.999,"modeller"],
+ ["prof2","Profil ring 2",.989,.999,"modeller"],
+ ["s_over_tile_median","Styrka mot rutans median",.941,.997,"modeller"],
+ ["prof4","Profil ring 4",.944,.950,"modeller"],
+ ["post_tstd","Stabilitet i efterbilderna",.865,.885,"modeller"],
+ ["ratio_next","Styrka mot näst bästa",.769,.830,"isolerad-armen"],
+ ["prof8","Profil ring 8 (omgivning)",.641,.910,"modeller"],
+ ["prof6","Profil ring 6",.781,.793,"modeller"],
+ ["local_level","Ljusnivå runt kandidaten",.876,.394,"ljusgolv, modeller"],
+ ["edge","Kantstyrka",.789,.274,"modeller"],
+ ["pre_tstd","Brus i förebilderna",.857,.287,"modeller"],
+ ["pre_max_dk","Största mörkning före skottet",.741,.230,"modeller"],
+ ["is_bright","Ljus bakgrund",.246,.177,"modeller"],
+ ["bipolar","Ljus+mörk (animation)",.127,.196,"modeller"],
+ ["rank","Plats i topplistan",.117,.051,"konsensus"],
+ ["post_min_dk / max_dk","Mörkning i efterbilder",.30,.001,"modeller"],
+ ["consist","Samma XY i alla par",.027,.001,"konsensus"]];
+const t=document.getElementById("auc");
+const f=v=>v.toFixed(3).replace(".",",");
+const sep=v=>Math.abs(v-.5)*2;
+for(const [n,d,a,b,u] of rows){
+  const flip=(a-.5)*(b-.5)<0;
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td class="name"><code>${n}</code></td><td>${d}</td><td class="n">${f(a)}<span class="bar" style="width:${Math.round(sep(a)*60)}px"></span></td><td class="n ${flip?'inv':''}">${f(b)}<span class="bar" style="width:${Math.round(sep(b)*60)}px"></span></td><td>${u}</td>`;
+  t.appendChild(tr);
+}
+</script>

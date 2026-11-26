@@ -261,6 +261,15 @@ class App:
             except Exception as exc:
                 command.reply_error(str(exc))
             return
+        if command.command == "illumResults":
+            from src.engine.illum_assist import illum_assist, mode as illum_mode
+            args = command.args if isinstance(command.args, dict) else {}
+            res = list(illum_assist.results)
+            if args.get("clear", True):
+                illum_assist.results.clear()
+            command.reply_success({"mode": illum_mode(), "state": illum_assist.state,
+                                   "has_reference": illum_assist.ref is not None, "results": res})
+            return
         if command.command == "colorCheck":
             # Colour patches (seed>=0) or white (seed<0) over the viewport -> camera green per patch (colour model).
             from src.engine.board_audit import board_audit
