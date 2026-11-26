@@ -108,6 +108,14 @@ See docs/RENDER_CHANGE_MASK.md for configuration and reproducible selftests.
 
 # Current project state
 
+## Display brightness default 0.5 (gamma) — 2026-11-26 (Jimmy's decision)
+
+Engine-wide display gamma, default 0.5, menu Inställningar > Ljushet (saved as content/settings.json display.gamma;
+env SKJUTBANA_DISPLAY_GAMMA for tests; a game's display_gamma applies only without a global setting). Projected test
+shots, 10-12 per game, gamma 1.0 -> 0.5: Range 33->100 %, Kompetensprov 67->100 %, ShootDontShoot 42->90 %,
+balloons 0->20 %; bright games unchanged or better (Light targets, Can, Physical capture 10/10, Snögubbar); 0 far
+awards; all audio-only controls abstained. Physical (real-shot) confirmation pending.
+
 ## Offline board-audit temporal truth — 2026-11-25 (Task F)
 
 `automation/audit_truth.py SESSION_DIR AUDIT_DIR [--out FILE]` assigns supplied

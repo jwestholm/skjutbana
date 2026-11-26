@@ -60,8 +60,10 @@ _BRIGHT = {"key": None, "lut": None, "t": 0.0}
 
 def brightness_gamma(scene=None) -> float:
     """Global display brightness for every game (Jimmy 2026-11-25): output = 255 * (in/255) ** gamma per channel.
-    gamma < 1 lifts dark tones (holes become visible) while keeping hue order; 1.0 = unchanged (default).
-    Source: env SKJUTBANA_DISPLAY_GAMMA, else content/settings.json "display": {"gamma": ...}."""
+    gamma < 1 lifts dark tones (holes become visible) while keeping hue order; 1.0 = unchanged.
+    Order: env SKJUTBANA_DISPLAY_GAMMA > content/settings.json "display": {"gamma"} (menu: Inställningar > Ljushet)
+    > the game's display_gamma > engine default 0.5 (measured: Range 33->100 %, Kompetensprov 67->100 %,
+    ShootDontShoot 42->90 % on projected test shots, 0 far awards, all audio-only controls abstained)."""
     import os
     env = os.environ.get("SKJUTBANA_DISPLAY_GAMMA")
     if env:
@@ -83,8 +85,11 @@ def brightness_gamma(scene=None) -> float:
         inner = getattr(scene, "inner", None) or scene
         game = getattr(inner, "game", None)
         g = getattr(game, "display_gamma", None) if game is not None else None
+    if g is None:                         # engine default (Jimmy 2026-11-26): 0.5 lifts dark tones so holes show
+        from src.engine.settings import DEFAULT_DISPLAY_GAMMA
+        g = DEFAULT_DISPLAY_GAMMA
     try:
-        return max(0.3, min(1.0, float(g if g is not None else 1.0)))
+        return max(0.3, min(1.0, float(g)))
     except (TypeError, ValueError):
         return 1.0
 

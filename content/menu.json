@@ -680,6 +680,21 @@
           },
           {
             "kind": "item",
+            "id": "display_settings",
+            "type": "display_settings",
+            "title": "Ljushet",
+            "description": "Ljushet (gamma) för alla spel. Standard 0,5: mörka partier ljusare så att kameran ser hålen.",
+            "path": "",
+            "preview": "assets/settings.png",
+            "fit": "contain",
+            "bg_color": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "item",
             "id": "visual_hits_settings",
             "type": "visual_hits_settings",
             "title": "Visuella träffar",

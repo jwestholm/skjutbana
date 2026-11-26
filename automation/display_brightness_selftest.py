@@ -19,7 +19,7 @@ def main():
     from types import SimpleNamespace as S
     d._BRIGHT["t"] = 1e18; d._BRIGHT["gamma"] = None                  # no global setting
     scene = S(game=S(display_gamma=0.6))
-    assert abs(d.brightness_gamma(scene) - 0.6) < 1e-9 and d.brightness_gamma(S(game=S())) == 1.0
+    assert abs(d.brightness_gamma(scene) - 0.6) < 1e-9 and d.brightness_gamma(S(game=S())) == 0.5   # engine default
     d._BRIGHT["gamma"] = 0.9                                          # global setting wins
     assert abs(d.brightness_gamma(scene) - 0.9) < 1e-9
     d._BRIGHT["t"] = 0.0

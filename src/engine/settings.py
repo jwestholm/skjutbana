@@ -760,3 +760,25 @@ def load_led_version() -> float:
 def save_led_version(value: float) -> None:
     del value
     save_led_settings({"version": 3.3})
+
+
+# --------------------------------------------------------------------
+# Display brightness (gamma) - engine-wide, Jimmy 2026-11-26: default 0.5
+# --------------------------------------------------------------------
+DEFAULT_DISPLAY_GAMMA = 0.5
+
+
+def load_display_gamma() -> float:
+    value = (_load_settings_dict().get("display") or {}).get("gamma")
+    try:
+        return max(0.3, min(1.0, float(value)))
+    except (TypeError, ValueError):
+        return DEFAULT_DISPLAY_GAMMA
+
+
+def save_display_gamma(value: float) -> None:
+    data = _load_settings_dict()
+    display = dict(data.get("display") or {})
+    display["gamma"] = round(max(0.3, min(1.0, float(value))), 2)
+    data["display"] = display
+    _save_settings_dict(data)
