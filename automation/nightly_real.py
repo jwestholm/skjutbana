@@ -7,8 +7,10 @@
 2. real       - replay of every board-verified REAL session on the CURRENT code (automation.loss_taxonomy, fresh
                 extraction): correct / wrong object / coordinate error / false on verified misses; REGRESSION if
                 correct drops versus the previous night or any wrong/false appears
-3. rounds     - every new board audit (round_end / after / manual) with a covering source recording gets automatic
+3. model      - REAL-only logistic, session-held calibration and LOSO, SHADOW registry; never installs live
+4. rounds     - every new board audit (round_end / after / manual) with a covering source recording gets automatic
                 per-shot truth (automation/audit_truth.py), written into this night's directory (never into the session)
+New rounds are labelled before replay/model so this night includes them.
 Output: /data/skjutbana/nightly_real/<night>/, LATEST.md, history.jsonl.  Small disk footprint (no synthetic matrices).
 Refuses to start while the game (main.py) runs.  Never deletes data.
 """
@@ -33,7 +35,7 @@ SESSION_LOGS = Path("/data/skjutbana/real_session_logs")
 REAL_ROUNDS = Path("/data/skjutbana/evaluation_runs/real_rounds")
 CACHE = Path("/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_01")
 SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus
-audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
+real_fusion dense_feature dense_feature_fusion audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
 f2_flash_gate object_glow colorsafe object_highlight render_change_mask physical_render_history snowmen_charter
 menu_scroll light_targets object_dense_pair shot_critical_reliability bench_fidelity v240 v241 v242 v243 v244 v250
 v251 v252 v253""".split()
@@ -150,6 +152,10 @@ def stage_rounds(night: Path) -> dict:
         if log is not None:
             cmd += ["--shot-log", str(log)]
         code = _run(cmd, night / "logs" / f"audit_truth_{d.name}.log", 1800)
+        projected = log is not None and "[TEST-SHOT]" in log.read_text(errors="replace")
+        if projected:
+            out[d.name] = dict(session=session.name, skipped="projected test shots in this session - never real truth")
+            done.add(str(d)); continue
         if code == 0 and log is not None and target.exists():
             # becomes part of the real-shot replay set (automation/loss_taxonomy discovers real_rounds/)
             dest = REAL_ROUNDS / session.name
@@ -167,6 +173,11 @@ def stage_rounds(night: Path) -> dict:
     return out
 
 
+def stage_model(night: Path) -> dict:
+    from automation.real_fusion import run
+    return run(night / "model")
+
+
 def report_md(s: dict) -> str:
     st = s.get("selftests") or {}
     fails = [k for k, v in st.items() if v != "pass"]
@@ -182,6 +193,11 @@ def report_md(s: dict) -> str:
         lines.append(f"- {k}: {v}")
     if not s.get("rounds"):
         lines.append("- none")
+    model = s.get("model") or {}
+    lines += ["", "## REAL fusion (SHADOW only)",
+              f"recommend_live={str(model.get('recommend_live', False)).lower()}",
+              "; ".join(model.get("reasons", ["model stage unavailable"])),
+              f"Report: {model.get('registry', 'unavailable')}"]
     return "\n".join(lines) + "\n"
 
 
@@ -216,8 +232,9 @@ def main(argv=None) -> int:
                 raise RuntimeError("less than 3 GB free on /data")
             if not a.skip_selftests:
                 s["selftests"] = stage_selftests(night)
-            s["real"] = stage_real(night, a.quick, previous)
             s["rounds"] = stage_rounds(night)
+            s["real"] = stage_real(night, a.quick, previous)
+            s["model"] = stage_model(night)
             bad = [k for k, v in (s.get("selftests") or {}).items() if v != "pass"]
             s["status"] = ("ATTENTION" if bad or not str(s["real"].get("status", "")).startswith("OK") else "OK")
         except Exception as exc:

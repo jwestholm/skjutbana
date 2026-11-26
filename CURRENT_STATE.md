@@ -1,3 +1,51 @@
+## 2026-11-26 — Task I: automatic REAL-only retraining (offline, SHADOW)
+
+`automation.nightly_real` now labels new rounds first, replays REAL, then runs a
+`model` stage using the shared Task H extraction path for every discovered real
+session. REAL-only logistic is the declared primary arm; the existing NumPy MLP
+is a second arm. No synthetic prior is used. Evaluation is outer real LOSO only;
+within each outer training pool, deterministic separate sessions calibrate the
+operating point. Those sessions do not fit scaling or coefficients. Object-only
+hits/UNKNOWN never become coordinate labels; verified misses provide negatives.
+Exact hit labels require the right frozen object and <=2 camera px.
+
+Completed night: `/data/skjutbana/nightly_real/2026-11-26_095509/`.
+Full reports/models, fold lineage, data and hashes are also copied to
+`/data/skjutbana/models/real_fusion/2026-11-26/2026-11-26_095509/`.
+The run includes 11 hit-bearing sessions, 75 labelled hits (38 exact, 37
+object-only), 34 verified misses, 20 UNKNOWN and 9,852 candidate vectors.
+Identical-shot recorded candidate evaluation gives:
+
+| Arm | Correct / 75 | Wrong object | Coordinate errors | False / 34 |
+|---|---:|---:|---:|---:|
+| Current rule | 54 | 0 | 2 | 0 |
+| REAL-only logistic LOSO | 39 | 0 | 2 | 0 |
+| REAL-only NumPy MLP LOSO | 40 | 0 | 2 | 0 |
+
+`recommend_live=false` for both arms: fewer than 200 real labelled hits, fewer
+correct outcomes than the rule, coordinate errors in held-out folds, and fold
+losses exceeding one shot. The >=8-session condition passes. No live accuracy
+improvement is established. These are offline tile/candidate results, not
+live-path-equivalent replay or new physical validation.
+
+Primary saved model SHA-256:
+`59c827f3a15206a88406a8e9938ca0aa2b975d3f61d51c23b67a6743577de959`.
+MLP SHA-256:
+`95ceb85f5c7d76eded286c5031b318f81a944ebc42a319e735344e9920fae235`.
+All artifacts are SHADOW_ONLY, live_authority=false, runtime_compatible=false.
+No live setting, camera/projector, game award or canonical challenger changed.
+The night/registry retain frozen extraction/training source snapshots; an additive
+`packed_input_sha256.json` pins the one packed camera source without changing the
+completed report or models. Future runs include packed sources directly in the
+input manifest. LATEST.md shows the primary verdict and reasons.
+
+Six new stage selftests pass (gate, labels, fold/scaler isolation, both learners,
+full registry writing/overwrite refusal, LATEST verdict). Relevant feature/fusion,
+loss taxonomy 9/9, audit truth 11/11, query/readiness 43/43 each, dense REAL 8/8,
+H15 and pair checks pass; the optional recorded parity fixture was skipped.
+The actual nightly run used `--skip-selftests` after these targeted checks.
+No commit was created. Details: `docs/DENSE_FEATURE_CONTRACT.md`.
+
 ## 2026-11-26 — Task H: dense feature parity and session-held fusion (offline)
 
 Completed inventory/consolidation at the existing `dense_peak_model` owner:

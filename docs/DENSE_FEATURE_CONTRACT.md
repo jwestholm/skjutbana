@@ -124,3 +124,36 @@ success and one object-only success. No useful live improvement or all-set
 zero-error result is established; no feature/model is installed. Existing dense
 v6aug stays SHADOW with its original hash. The research variant and all folds
 remain separately hash-pinned, runtime-incompatible SHADOW artifacts.
+
+## Automatic REAL retraining — Task I
+
+`automation.nightly_real` labels new rounds before replay, then runs the `model`
+stage via `automation.real_fusion`. It extracts every session returned by
+`loss_taxonomy.discover()` using this same `extract`/`shot_rows` feature path.
+REAL-only logistic regression is the declared primary arm; the existing NumPy
+MLP is a second arm. No synthetic prior is used. Both use only outer real LOSO
+for evaluation. Within each outer training pool, sorted labelled sessions at
+indices 0,3,6,... supply calibration, with all remaining sessions fitting the
+scaler and coefficients. No held-out session chooses preprocessing or thresholds.
+The saved full-pool model follows the same separate fit/calibration protocol.
+This intentionally sacrifices some fitting volume to keep calibration independent.
+
+Verified object misses supply negative candidates without invented XY.
+Object-only hits and UNKNOWN never supply coordinate candidate labels. Exact
+positives require the correct frozen object and <=2 camera px; the existing
+2..6 px ignore buffer is retained. Reports separate wrong object, coordinate
+error and awards on verified misses, and retain all zero-candidate/UNKNOWN shots.
+This remains recorded tile/candidate evaluation, not scheduling-equivalent replay
+or independent physical validation.
+
+Every night writes both arms, fold lineage, counts, input/source/artifact hashes,
+features and decisions into its `model/` directory, copied without overwrite into
+`/data/skjutbana/models/real_fusion/<date>/<night>/`. `LATEST.md` displays the
+primary verdict. Recommendation requires >=200 labelled real hits from >=8
+hit-bearing sessions, strictly more LOSO correct than the identical-shot rule,
+zero model wrong-object/coordinate/false outcomes on every fold, and no fold
+losing more than one correct shot. Unavailable fits/calibration also fail closed.
+All artifacts stay SHADOW_ONLY and runtime-incompatible; no installer, live
+setting, hit owner or game rule is changed, even when a future gate passes.
+
+Tests: `OPENBLAS_NUM_THREADS=1 python3 -m automation.real_fusion_selftest`.
