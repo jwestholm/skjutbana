@@ -5,7 +5,7 @@ scoring source of truth) and re-exported here as BULL_R_MM, OUTER_BULL_R_MM,
 TREBLE_IN_MM, TREBLE_OUT_MM, DOUBLE_IN_MM, DOUBLE_OUT_MM, BOARD_R_MM,
 SECTORS, so what is drawn is exactly what is scored.
 
-Wires are WIRE_MM = 4.5 mm (pellet diameter) wide and centred on every
+Wires are WIRE_MM = 2.25 mm (half the pellet diameter) wide and centred on every
 field boundary, so a hole that touches a field's colour is never scored as
 another field (hole-centre scoring, boundary at the wire midline).
 
@@ -124,12 +124,12 @@ NUMBER_RING_IN_MM = DOUBLE_OUT_MM
 NUMBER_RING_OUT_MM = 215.0  # nominal outer edge of the number ring area
 SECTOR_DEG = 18.0
 
-# Spider wires: WIRE_MM wide (= pellet diameter), CENTRED on every field
+# Spider wires: WIRE_MM wide (half the pellet diameter), CENTRED on every field
 # boundary (rings at the six radii, 20 radials from OUTER_BULL_R_MM to
 # DOUBLE_OUT_MM).  With hole-centre scoring and zero-width boundaries at the
 # wire midlines this equals "the field the hole touches": a hole that touches
 # a field's visible colour is never scored as a neighbour.
-WIRE_MM = 4.5
+WIRE_MM = 2.25          # Jimmy 2026-11-26: half the pellet; a hole always breaks into a coloured field
 NUMBER_R_MM = 194.0       # radius of the number centres
 NUMBER_H_MM = 27.0        # cap height of the numbers
 

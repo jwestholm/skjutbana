@@ -50,6 +50,8 @@ AGREE_MM = float(os.environ.get("SKJUTBANA_DART_AGREE_MM", "3.0"))  # max distan
 SCAN_TIMEOUT_S = 7.0
 DENSE_TIMEOUT_S = 3.0
 RESULT_SHOW_S = 1.2
+MARK_HOLD_S = 10.0                     # dart markers + label stay, then fade out (Jimmy: they cover the board)
+MARK_FADE_S = 1.0
 STATE_DIR = Path(os.environ.get("SKJUTBANA_STATE_DIR", Path.home() / ".local/state/skjutbana"))
 CABINET_W = 220                                                      # game px
 
@@ -65,10 +67,13 @@ PALETTE_NAMES = [("Färgstark", "farg"), ("Klassisk ljus", "klassisk_ljus"), ("K
 
 
 def _log(tag, d):
-    print(f"[DART] {tag} " + json.dumps(d, separators=(",", ":"), default=str), flush=True)
+    sys.stdout.write(f"[DART] {tag} " + json.dumps(d, separators=(",", ":"), default=str) + "\n")   # one write
+    sys.stdout.flush()
 
 
 class DartGame:
+    MARK_HOLD_S = MARK_HOLD_S
+    MARK_FADE_S = MARK_FADE_S
     hit_precision = "HIT"              # dense whole-viewport exact XY, no precision flash
     precision_flash = "off"
     colorsafe = "off"                  # palette is camera-safe by design
@@ -88,25 +93,30 @@ class DartGame:
         self.palette = "klassisk_ljus"
         self.illum_assist_rect = None
         self.illum_assist_surface = None
+        self.illum_focus = None                # (x, y, px/mm x, px/mm y, radius mm): ring sweep from the aim point
         self.cab_side = "left"
         self.ppm = self._px_per_mm()
         self.pending: dict | None = None        # dart being measured
         self.confirm: dict | None = None        # UNKNOWN dialog
         self.show: dict | None = None           # last result banner
-        self.turn_marks: list = []              # (game_xy, label) for the current turn
+        self.turn_marks: list = []              # (game_xy, label, vclock, points) of the current turn (not drawn)
+        self.review_marks: list = []            # (game_xy, label, vclock) of the finished turn, drawn then faded
         self.message = ""
         self._q: list = []
         self._lock = threading.Lock()
         self._seq = 0
         self._ready_at = 0.0
         self._gfx = None
-        self.stats = dict(auto=0, manual=0, unknown=0, reshoot=0, stray=0)
+        self.stats = dict(auto=0, manual=0, unknown=0, reshoot=0, stray=0, uncertain=0)
+        self.vclock = 0.0                      # advances only when no dart is in its dense window (fades pause)
+        self.vis_changes: list = []            # wall times at which the picture changed (fade steps, banner off)
+        self.turn_uncertain: set = set()
         self._last_peak = _last_peak_ts()
         self._stray = False
 
     # ------------------------------------------------------------------ setup persistence
     def _load_setup(self) -> dict:
-        d = dict(mode=0, players=2, in_rule=0, out_rule=0, legs=0, rounds=1, hints=True, scan=True, palette=0)
+        d = dict(mode=0, players=2, in_rule=0, out_rule=0, legs=0, rounds=1, hints=True, scan=True, palette=0, ask=False)
         try:
             d.update(json.loads((STATE_DIR / "dart_setup.json").read_text()))
         except Exception:
@@ -154,7 +164,8 @@ class DartGame:
             rows.append(("Legs (först till)", str(LEGS[s["legs"]]), "legs"))
         rows += [("Tips", "På" if s["hints"] else "Av", "hints"),
                  ("Färger", PALETTE_NAMES[s["palette"] % len(PALETTE_NAMES)][0], "palette"),
-                 ("Mätrand efter skott", "På" if s["scan"] else "Av", "scan")]
+                 ("Mätrand efter skott", "På" if s["scan"] else "Av", "scan"),
+                 ("Fråga vid osäker pil", "På" if s.get("ask") else "Av", "ask")]
         return rows
 
     def _change(self, key, step):
@@ -162,7 +173,7 @@ class DartGame:
         sizes = dict(palette=len(PALETTE_NAMES), mode=len(MODES), in_rule=len(IN_RULES), out_rule=len(OUT_RULES), legs=len(LEGS), rounds=len(ROUNDS))
         if key == "players":
             s["players"] = (s["players"] - 1 + step) % 6 + 1
-        elif key in ("hints", "scan"):
+        elif key in ("hints", "scan", "ask"):
             s[key] = not s[key]
         else:
             s[key] = (s[key] + step) % sizes[key]
@@ -212,6 +223,8 @@ class DartGame:
                 _log("gfx_error", dict(error=f"{type(exc).__name__}: {exc}"))
         self.pending = self.confirm = self.show = None
         self.turn_marks = []
+        self.review_marks = []
+        self.known_holes: list = []                  # game xy of every decided dart this game (the scan must not re-count them)
         self.phase = "prepare"
         self._prepare_since = time.time()
         try:
@@ -288,8 +301,24 @@ class DartGame:
         return q
 
     # ------------------------------------------------------------------ per-frame logic
+    def _update_focus(self):
+        """Where the player most likely aims: the hinted field, else the bull (everyone starts at the centre).
+        Only the illumination order and tie-breaks use it - it never creates a hit (Jimmy 2026-11-26)."""
+        if self.game is None or self.game.finished:
+            return
+        tgt = self.game.hint_target() if self.game.opts.hints else None
+        fx, fy = R.field_center_mm(tgt) if tgt else (0.0, 0.0)
+        gx, gy = self.to_game(fx, fy)
+        rmax = R.BOARD_R_MM + math.hypot(fx, fy) + 5.0
+        self.illum_focus = (gx, gy, self.ppm[0], self.ppm[1], rmax)
+        self.focus_mm = (fx, fy)
+
     def update(self, dt):
         now = time.time()
+        if self.accepting():
+            self._update_focus()                # frozen while a dart is measured (the engine reads it at pass start)
+        if not (self.pending is not None and not self.pending.get("dense_done")):
+            self.vclock += dt
         if self.phase == "prepare":
             self._update_prepare(now)
         self._watch_peaks()
@@ -298,8 +327,12 @@ class DartGame:
         if self.phase == "play" and self.pending:
             self._poll_scan()
             self._maybe_decide(now)
-        if self.show and now > self.show["until"]:
+        if self.show and self.vclock > self.show["until"]:
             self.show = None
+            self.vis_changes.append(now)
+        if any(MARK_HOLD_S <= self.vclock - m[2] <= MARK_HOLD_S + MARK_FADE_S + 0.1 for m in self.review_marks):
+            self.vis_changes.append(now)                 # a marker is fading this frame
+        self.vis_changes = [t for t in self.vis_changes if t > now - 10]
 
     def _update_prepare(self, now):
         if self.illum_assist != "scan":
@@ -376,7 +409,7 @@ class DartGame:
         p = self.pending
         if p is not None and p.get("peak_ts") and abs(pk - float(p["peak_ts"])) <= 0.25:
             return
-        if p is None and self.accepting():
+        if p is None and self._accepting_shot():
             return                                 # a normal new dart; its result/hit follows
         self.stats["stray"] += 1
         if p is not None:
@@ -384,6 +417,14 @@ class DartGame:
         else:
             self._stray = True                     # a hole we did not measure: the next dart is not trustworthy
         _log("stray_shot", dict(peak_ts=pk, pending=bool(p)))
+
+    def _accepting_shot(self) -> bool:
+        """Like accepting(), but the engine may already have queued THIS shot for its scan (illum_assist.pending is
+        filled in the render step, before the game's next update sees the peak) - 2026-11-26 real dart: the
+        follower peak of the first real shot was taken as a stray shot."""
+        return (self.phase == "play" and self.pending is None and self.confirm is None
+                and self.game is not None and not self.game.finished and time.time() >= self._ready_at
+                and _scan_idle(self.illum_assist, ignore_pending=True))
 
     def _intrusion(self, d):
         """A shot while another dart is still being measured: the current dart can no longer be trusted."""
@@ -438,7 +479,19 @@ class DartGame:
                 scan_err = "scan_error"
             else:
                 holes = [h["game_xy"] for h in r.get("holes") or [] if h.get("game_xy")]
+                # a hole the scan did not measure before (a shot during preparation / a missing pass) shows up again:
+                # drop holes at the position of an already decided dart (2026-11-26 real: bull came back as "new")
+                known = getattr(self, "known_holes", [])
+                kept = [h for h in holes if all(math.hypot(*(a - b for a, b in zip(self.to_mm(*h), self.to_mm(*k))))
+                                                > AGREE_MM for k in known)]
+                if len(kept) < len(holes):
+                    p["scan_known_dropped"] = len(holes) - len(kept)
+                holes = kept
         dense = p.get("dense_xy")
+        pk = float(p.get("peak_ts") or 0)
+        if dense is not None and not p.get("sim") and any(pk - 0.45 <= t <= pk + 1.25 for t in self.vis_changes):
+            p["dense_untrusted"] = "picture changed around the shot"      # a fading marker/banner can look like a hole
+            dense = None
         dense_off_board = False
         if dense is not None and math.hypot(*self.to_mm(*dense)) > R.BOARD_R_MM:
             dense, dense_off_board = None, True          # outside the board is a miss (Jimmy 2026-11-26)
@@ -454,6 +507,8 @@ class DartGame:
             reason = "Mätranden fick för lite ljus"
         elif len(holes) > 1:
             reason = "Flera nya hål"
+            if dense:
+                xy_mm = self.to_mm(*dense)
         elif holes and dense:
             a, b = self.to_mm(*holes[0]), self.to_mm(*dense)
             if math.hypot(a[0] - b[0], a[1] - b[1]) > AGREE_MM:
@@ -471,12 +526,24 @@ class DartGame:
             rec = dict(shot_id=p.get("shot_id"), peak_ts=p.get("peak_ts"), dense_status=p.get("dense_status"),
                        dense_off_board=dense_off_board, dart="Miss", player=self.game.current,
                        turn_dart=len(self.game.turn_darts) + 1)
+            # never certain: a pellet into/against an old hole or a paper flap shows no new hole either
+            # (2026-11-26 real: dart 2 at the bull scored Miss; the hole opened only with dart 3 next to it)
+            rec["known_holes_near"] = len(self.known_holes)
             _log("auto_miss", rec)
-            self.stats["auto"] += 1
-            self._apply(R.MISS, None, auto=True)
+            self.stats["uncertain"] += 1
+            self._apply(R.MISS, None, auto=True, uncertain=True)
             return
         else:
             reason = "Inget hål hittades"
+        if xy_mm is None and (holes or dense):
+            fm = getattr(self, "focus_mm", (0.0, 0.0))
+            src = dense if dense else min(holes, key=lambda h: math.hypot(self.to_mm(*h)[0] - fm[0],
+                                                                         self.to_mm(*h)[1] - fm[1]))  # tie-break: aim
+            if dense and holes:
+                near = min(holes, key=lambda h: math.hypot(h[0] - dense[0], h[1] - dense[1]))
+                if math.hypot(*(a - b for a, b in zip(self.to_mm(*near), self.to_mm(*dense)))) <= AGREE_MM:
+                    src = near                                        # the scan centroid of THIS hole
+            xy_mm = self.to_mm(*src)                                  # for the operator's candidate list only
         cands = []
         if xy_mm is not None:
             c = R.classify(*xy_mm)
@@ -492,11 +559,18 @@ class DartGame:
             _log("auto", rec)
             self.stats["auto"] += 1
             self._apply(dart, self.to_game(*xy_mm), auto=True)
-        else:
+        elif self.setup.get("ask"):
             self.stats["unknown"] += 1
             _log("unknown", rec)
             self.confirm = dict(rec=rec, cands=cands or [R.MISS], idx=None,
                                 xy=None if xy_mm is None else self.to_game(*xy_mm))
+        else:
+            # Jimmy 2026-11-26: no question per dart.  Score the best estimate, mark it "?" (Backspace undoes).
+            best = cands[0] if cands else R.MISS
+            rec["dart"] = best.label
+            self.stats["uncertain"] += 1
+            _log("uncertain", rec)
+            self._apply(best, None if xy_mm is None else self.to_game(*xy_mm), auto=True, uncertain=True)
 
     def _candidates(self, xy_mm, r):
         out = [R.classify(*xy_mm).dart]
@@ -507,18 +581,34 @@ class DartGame:
                 out.append(d)
         return out
 
-    def _apply(self, dart, game_xy, auto):
+    def _apply(self, dart, game_xy, auto, uncertain=False):
+        if game_xy is not None:
+            self.known_holes.append(tuple(game_xy))
         g = self.game
         before = g.current
         ev = g.throw(dart)
-        if game_xy is not None:
-            self.turn_marks.append((game_xy, dart.label))
-        txt = {"bust": "BUST!", "leg_won": "Leg vunnet!", "game_won": "Vinst!"}.get(ev, dart.label if dart.mult else "Miss")
-        self.show = dict(text=txt, sub=dart.label if ev in ("bust", "leg_won", "game_won") else "",
-                         until=time.time() + RESULT_SHOW_S + (1.5 if ev != "ok" else 0))
-        if g.current != before or ev in ("leg_won", "game_won"):
+        self.turn_marks.append((game_xy, dart.label + ("?" if uncertain else ""), self.vclock, dart.points))
+        idx = len(self.turn_marks) - 1
+        if uncertain:
+            self.turn_uncertain.add(idx)
+        # NOT "current changed": with one player the turn passes to the same player (2026-11-26 bug)
+        turn_over = ev in ("turn_over", "leg_won", "game_won", "bust")
+        if turn_over:
+            # Jimmy 2026-11-26: nothing on the board while throwing; after the last dart show all darts + a summary,
+            # then they fade out (MARK_HOLD_S).  The chalkboard updates after every dart.
+            labels = [m[1] for m in self.turn_marks]
+            pts = 0 if ev == "bust" else sum(m[3] for m in self.turn_marks)
+            text = {"bust": "BUST!", "leg_won": "Leg vunnet!", "game_won": "Vinst!"}.get(ev, f"{pts} poäng")
+            sub = " · ".join(labels)
+            n_unc = len(self.turn_uncertain)
+            if n_unc:
+                sub += f"  ({n_unc} osäker{'a' if n_unc > 1 else ''} – Backspace ångrar)"
+            self.review_marks = [(m[0], m[1], self.vclock, m[3]) for m in self.turn_marks]
+            self.show = dict(text=text, sub=sub, until=self.vclock + MARK_HOLD_S)
             self.turn_marks = []
-        self._ready_at = time.time() + 0.6
+            self.turn_uncertain = set()
+        self.vis_changes.append(time.time())           # markers / scoreboard / banner changed now
+        self._ready_at = time.time() + 1.0
         if ev == "leg_won" and self.illum_assist == "scan":
             pass   # board and reference stay valid across legs
         if ev == "game_won":
@@ -565,6 +655,8 @@ class DartGame:
                 self._manual(R.MISS, c)
             elif k == pygame.K_r:
                 self.stats["reshoot"] += 1
+                if c.get("xy") is not None:
+                    self.known_holes.append(tuple(c["xy"]))        # the hole stays on the paper
                 _log("reshoot", dict(rec=c["rec"]))
                 self.confirm = None
                 self.message = "Skottet räknades inte – skjut igen"
@@ -578,10 +670,17 @@ class DartGame:
             return None
         if self.phase == "play":
             if k == pygame.K_BACKSPACE and self.game and self.game.undo():
+                if not self.turn_marks and self.review_marks:
+                    # undo across the turn boundary: the finished turn is open again without its last dart
+                    self.turn_marks = [(m[0], m[1], self.vclock, m[3]) for m in self.review_marks]
+                    self.turn_uncertain = {i for i, m in enumerate(self.turn_marks) if m[1].endswith("?")}
+                    self.review_marks = []
                 if self.turn_marks:
                     self.turn_marks.pop()
+                self.turn_uncertain.discard(len(self.turn_marks))
+                self.vis_changes.append(time.time())
                 _log("undo", {})
-                self.show = dict(text="Ångrad", sub="", until=time.time() + 1.0)
+                self.show = dict(text="Ångrad", sub="", until=self.vclock + 1.5)
             elif k == pygame.K_m and self.accepting():
                 self._manual(R.MISS, None)
         return None
@@ -603,7 +702,8 @@ class DartGame:
             title += f" · först till {o.legs}"
         players = []
         for i, p in enumerate(g.players):
-            darts = [d.label for d in g.turn_darts] if i == g.current else []
+            darts = ([d.label + ("?" if k in self.turn_uncertain else "") for k, d in enumerate(g.turn_darts)]
+                     if i == g.current else [])
             score = p.score
             if o.mode == "clock":
                 score = "Bull" if p.target > 20 else p.target
@@ -621,7 +721,7 @@ class DartGame:
         elif self.confirm:
             msg = "Kontrollera pilen"
         else:
-            msg = f"{g.player.name}: pil {len(g.turn_darts) + 1} av 3" + (f" · runda {g.round}" if o.mode == "highscore" else "")
+            msg = f"Pil {len(g.turn_darts) + 1} av 3" + (f" · runda {g.round}" if o.mode == "highscore" else "")
         # the suggested field glows softly while the game waits for the dart; it never changes during a measurement
         tgt = g.hint_target() if self.accepting() else None
         return dict(title=title, players=players, hint=g.hint() if not g.finished else "", message=msg, mode=o.mode,
@@ -655,12 +755,12 @@ def _last_peak_ts() -> float:
         return 0.0
 
 
-def _scan_idle(mode) -> bool:
+def _scan_idle(mode, ignore_pending=False) -> bool:
     if mode != "scan":
         return True
     try:
         from src.engine.illum_assist import illum_assist
-        return illum_assist.state == "idle" and not illum_assist.pending
+        return illum_assist.state == "idle" and (ignore_pending or not illum_assist.pending)
     except Exception:
         return True
 

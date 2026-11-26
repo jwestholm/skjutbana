@@ -90,15 +90,32 @@ class Graphics:
             if surf is not None:
                 rect = self.board.surface_rect(c)
                 screen.blit(surf[0], (rect.x + surf[1][0], rect.y + surf[1][1]))
-        for i, (gxy, label) in enumerate(game.turn_marks):
+        hold, fade = getattr(game, "MARK_HOLD_S", 10.0), getattr(game, "MARK_FADE_S", 1.0)
+        marks = [m for m in game.review_marks if m[0] is not None]          # only after the turn (Jimmy)
+        for i, (gxy, label, t_placed, _pts) in enumerate(marks):
+            age = game.vclock - t_placed
+            a = 1.0 if age < hold else max(0.0, 1.0 - (age - hold) / fade)
+            if a <= 0:
+                continue
             p = (self.vp.x + gxy[0], self.vp.y + gxy[1])
-            RB.draw_dart_marker(screen, p, kind="dart", seed=i + 1)
-        if game.turn_marks:
-            gxy, label = game.turn_marks[-1]
-            RB.draw_hit_label(screen, (self.vp.x + gxy[0], self.vp.y + gxy[1]), label, age_s=1.0, hold_s=1e9)
+            last = False      # no labels on the board: close darts made labels look attached to the wrong dart
+            if a >= 1.0:
+                RB.draw_dart_marker(screen, p, kind="dart", seed=i + 1)
+                if last:
+                    RB.draw_hit_label(screen, p, label, age_s=1.0, hold_s=1e9)
+                continue
+            tmp = pygame.Surface((240, 240), pygame.SRCALPHA)
+            q = (120 + p[0] % 1, 120 + p[1] % 1)
+            RB.draw_dart_marker(tmp, q, kind="dart", seed=i + 1)
+            if last:
+                RB.draw_hit_label(tmp, q, label, age_s=1.0, hold_s=1e9)
+            tmp.set_alpha(int(255 * a))
+            screen.blit(tmp, (int(p[0]) - 120, int(p[1]) - 120))
         if self.cab is not None:
             self.cab.draw(screen, self._cab_model(model))
-        if game.confirm is not None:
+        if game.phase == "prepare":
+            self._banner(screen, "Vänta – tavlan förbereds", "Skjut när krittavlan visar \"pil 1 av 3\"", over_board=True)
+        elif game.confirm is not None:
             self._draw_confirm(screen, game)
         elif game.show is not None:
             self._banner(screen, game.show["text"], game.show.get("sub", ""))
@@ -123,9 +140,9 @@ class Graphics:
         return dict(title=m["title"], players=players, hint=m.get("hint", ""), message=m.get("message", ""))
 
     # ------------------------------------------------------------------ overlays (drawn only after a decision)
-    def _panel(self, screen, w, h):
+    def _panel(self, screen, w, h, center=None):
         r = pygame.Rect(0, 0, w, h)
-        r.center = self.vp.center
+        r.center = center or self.vp.center
         s = pygame.Surface(r.size, pygame.SRCALPHA)
         s.fill((20, 26, 22, 225))
         pygame.draw.rect(s, (236, 226, 190), s.get_rect(), 2, border_radius=10)
@@ -140,11 +157,15 @@ class Graphics:
             self._fonts[size] = pygame.font.Font(path, size)
         return self._fonts[size]
 
-    def _banner(self, screen, text, sub=""):
+    def _banner(self, screen, text, sub="", over_board=False):
         f, fs = self._font(40), self._font(20)
         t = f.render(text, True, (252, 246, 222))
+        if self.cab is not None and not over_board and fs.size(sub)[0] > self.cab.rect.w - 30:
+            fs = self._font(15)
         w = max(t.get_width(), fs.size(sub)[0] if sub else 0) + 48
-        r = self._panel(screen, w, 64 + (26 if sub else 0))
+        if self.cab is not None and not over_board:
+            w = min(w, self.cab.rect.w - 8)
+        r = self._panel(screen, w, 64 + (26 if sub else 0), None if over_board or self.cab is None else self.cab.rect.center)
         screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 12)))
         if sub:
             st = fs.render(sub, True, (220, 214, 190))

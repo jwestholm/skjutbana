@@ -85,6 +85,16 @@ def ambiguous(x_mm: float, y_mm: float, uncertainty_mm: float) -> bool:
     return classify(x_mm, y_mm).margin_mm < uncertainty_mm
 
 
+def field_center_mm(d: Dart) -> tuple[float, float]:
+    """Centre of a field in board mm (+y down); bull/25/miss -> the board centre."""
+    if d.number == 25 or d.mult == 0:
+        return (0.0, 0.0)
+    r = {1: (OUTER_BULL_R_MM + TREBLE_IN_MM) / 2 if d.mult == 1 else 0, 2: (DOUBLE_IN_MM + DOUBLE_OUT_MM) / 2,
+         3: (TREBLE_IN_MM + TREBLE_OUT_MM) / 2}[d.mult]
+    a = math.radians(SECTORS.index(d.number) * 18.0)
+    return (r * math.sin(a), -r * math.cos(a))
+
+
 def all_darts() -> list[Dart]:
     out = [Dart(n, m) for n in range(1, 21) for m in (1, 2, 3)]
     return out + [Dart(25, 1), Dart(25, 2)]

@@ -564,12 +564,12 @@ class Cabinet:
         y = 6
         title = str(model.get("title", ""))
         if title:
-            r = L.text(title, (W // 2, y), 24, CHALK_WHITE, anchor="midtop", max_w=W - 2 * pad)
+            r = L.text(title, (W // 2, y), 28, CHALK_WHITE, anchor="midtop", max_w=W - 2 * pad)
             L.underline(pad + 6, W - pad - 6, r.bottom + 4, CHALK_WHITE, 2, 0.75, seed=1)
             y = r.bottom + 10
         sub = model.get("subtitle")
         if sub:
-            r = L.text(str(sub), (W // 2, y + 2), 15, CHALK_DIM, anchor="midtop", max_w=W - 2 * pad)
+            r = L.text(str(sub), (W // 2, y + 2), 19, CHALK_DIM, anchor="midtop", max_w=W - 2 * pad)
             y = r.bottom + 4
         y += 4
 
@@ -577,12 +577,12 @@ class Cabinet:
         msg = model.get("message")
         bottom = H - 12  # keep clear of the chalk/eraser on the tray
         if msg:
-            ms = L.fit_size(str(msg), 18, W - 2 * pad, 11)
+            ms = L.fit_size(str(msg), 24, W - 2 * pad, 14)
             r = L.text(str(msg), (W // 2, bottom), ms, CHALK_PINK, anchor="midbottom")
             bottom = r.top - 2
         if hint:
             lines = _wrap_hint(str(hint))
-            hs = min(L.fit_size(ln, 18, W - 2 * pad - 10, 11) for ln in lines)
+            hs = min(L.fit_size(ln, 25, W - 2 * pad - 10, 14) for ln in lines)
             lh = int(hs * 1.35)
             box_h = lh * len(lines) + 10
             box = pygame.Rect(pad, bottom - box_h - 2, W - 2 * pad, box_h)
@@ -652,18 +652,18 @@ class Cabinet:
                 slot_w = (x1 - x0) / 3.0
                 for si in range(3):
                     sx = x0 + si * slot_w
-                    box = pygame.Rect(int(sx + 2), int(ty), int(slot_w - 6), 24)
+                    box = pygame.Rect(int(sx + 2), int(ty), int(slot_w - 6), 30)
                     L.stroke([(box.left, box.bottom), (box.right, box.bottom + 0.5)], 1.6, CHALK_WHITE, 0.45,
                              seed=60 + si)
                     if si < len(darts):
-                        L.text(darts[si], (box.centerx, box.bottom - 4), 17, CHALK_BLUE, anchor="midbottom",
+                        L.text(darts[si], (box.centerx, box.bottom - 4), 23, CHALK_BLUE, anchor="midbottom",
                                max_w=box.w)
-                ty += 30
+                ty += 36
             elif darts:
-                r = L.text("  ".join(darts), (x0, ty), 15, CHALK_BLUE, alpha=0.7)
+                r = L.text("  ".join(darts), (x0, ty), 20, CHALK_BLUE, alpha=0.8)
                 ty = r.bottom + 6
             if avg:
-                L.text(avg, (x0, ty), 15, CHALK_DIM, alpha=0.85 * a)
+                L.text(avg, (x0, ty), 20, CHALK_WHITE, alpha=0.8 * a)
             return
 
         # compact row: [arrow] name ........ score

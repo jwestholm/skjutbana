@@ -21,7 +21,7 @@ spec = importlib.util.spec_from_file_location("dart_game_mod", ROOT / "content/g
 M = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(M)
 R = M.R
-M._scan_idle = lambda mode: True
+M._scan_idle = lambda mode, ignore_pending=False: True
 PEAK = [100.0]
 M._last_peak_ts = lambda: PEAK[0]
 
@@ -31,15 +31,17 @@ def polar(r, ang):
     return r * math.sin(a), -r * math.cos(a)
 
 
-def new_game():
+def new_game(ask=True):
     g = M.DartGame("", pygame.Rect(20, 10, 760, 580))
-    g.setup.update(mode=0, players=2, scan=True)
+    g.setup.update(mode=0, players=2, scan=True, ask=ask)
     g._start_game()
     g.phase, g._ready_at = "play", 0
     return g
 
 
-def shoot(g, dense_mm, scan_mm_list, valid=True, shot_id=1, follower=False, extra_peak=None):
+def shoot(g, dense_mm, scan_mm_list, valid=True, shot_id=1, follower=False, extra_peak=None, keep_known=False):
+    if not keep_known:
+        g.known_holes = []         # tests reuse positions; the known-hole filter has its own case
     PEAK[0] += 10
     pk = PEAK[0]
     g._last_peak = pk          # the dart's own peak, seen by _watch_peaks
@@ -124,14 +126,73 @@ def main():
     # 9b. off the board = miss: no scan hole on the (valid) lit board and no dense hole on the board
     g._ready_at = 0
     for sid, dense in ((10, None), (11, (300.0, 0.0))):  # 11: dense found something outside the board
-        auto, thrown = g.stats["auto"], sum(p.darts_thrown for p in g.game.players)
+        thrown = sum(p.darts_thrown for p in g.game.players)
         shoot(g, dense, [], shot_id=sid)
-        assert g.confirm is None and g.stats["auto"] == auto + 1, g.confirm
+        assert g.confirm is None and g.stats["uncertain"] >= 1, g.confirm      # "Miss?" - never certain
         assert sum(p.darts_thrown for p in g.game.players) == thrown + 1
     # ...but an invalid scan never turns "nothing found" into a miss
     shoot(g, None, [], valid=False, shot_id=12)
     assert g.confirm is not None
     g.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
+    n += 1
+    # 9c. regression 2026-11-26 (first real shot): the engine queued the shot for its scan before the game saw the
+    #     peak -> accepting() is False for that frame; the shot's own peak must NOT be a stray shot
+    real_idle = M._scan_idle
+    M._scan_idle = lambda mode, ignore_pending=False: ignore_pending
+    g._ready_at = 0
+    PEAK[0] += 10
+    g.update(0.016)
+    assert not g._stray, "own shot taken as stray"
+    M._scan_idle = real_idle
+    g._last_peak = PEAK[0]
+    n += 1
+    # 9d. regression 2026-11-26 (real): a dart the scan never measured (shot during preparation) shows up again in
+    #     the next scan; the known-hole filter drops it and the new dart is scored automatically
+    g5 = new_game()
+    bull, s11 = polar(4, 30), polar(60, 270)
+    shoot(g5, bull, [], shot_id=30)                       # scan missing -> operator chooses Bull
+    assert g5.confirm is not None
+    g5.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT))
+    g5.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    shoot(g5, s11, [bull, s11], shot_id=31, keep_known=True)
+    assert g5.confirm is None and g5.game.turn_darts[-1] == R.Dart(11, 1), (g5.confirm, g5.game.turn_darts)
+    # and with an unknown extra hole the operator is offered THIS dart's field (nearest the dense XY), not the old one
+    shoot(g5, polar(60, 90), [polar(130, 200), polar(60, 90)], shot_id=32, keep_known=True)
+    assert g5.confirm is not None and g5.confirm["cands"][0] == R.Dart(6, 1), g5.confirm["cands"]
+    n += 1
+    # 9e. default (Jimmy 2026-11-26): no question per dart - best estimate scored and marked "?"; Backspace undoes
+    g6 = new_game(ask=False)
+    shoot(g6, polar(99.3, 0), [polar(99.3, 0)], shot_id=40)          # near the treble wire
+    assert g6.confirm is None and g6.game.turn_darts[-1] in (R.Dart(20, 1), R.Dart(20, 3))
+    assert g6.scoreboard()["players"][0]["darts_this_turn"][-1].endswith("?") and g6.stats["uncertain"] == 1
+    shoot(g6, polar(60, 90), [polar(60, 90)], shot_id=41)            # clear agreement -> no "?"
+    assert not g6.scoreboard()["players"][0]["darts_this_turn"][-1].endswith("?")
+    shoot(g6, polar(60, 270), [], shot_id=42)                        # one witness -> best estimate, turn over
+    assert g6.game.current == 1 and "osäker" in g6.show["sub"], g6.show
+    # markers fade after MARK_HOLD_S of visual time; the picture change is logged
+    assert not g6.turn_marks and len(g6.review_marks) == 3, "markers only after the turn, all three"
+    g6.review_marks = [((100.0, 100.0), "20", 0.0, 20)]
+    g6.vclock = M.MARK_HOLD_S + 0.5
+    g6.show = None
+    g6.vis_changes = []
+    g6.update(0.0)
+    assert g6.vis_changes, "fade must be logged as a picture change"
+    # a shot during that change: the dense witness is not trusted (scan alone -> uncertain, never auto)
+    g6._ready_at = 0
+    PEAK[0] = time.time()
+    g6.vis_changes = [PEAK[0] - 0.2]
+    pk = PEAK[0]
+    g6._last_peak = pk
+    g6._on_hit(type("H", (), dict(game_x=g6.to_game(*polar(60, 180))[0], game_y=g6.to_game(*polar(60, 180))[1],
+                                  shot_id=43, is_simulated=False, timestamp=pk))())
+    g6._on_bus({"event": "physical.object_result", "data": dict(final=True, shot_id=43, peak_ts=pk, status="PHYSICAL_HIT")})
+    g6.update(0.016)
+    g6.pending["scan"] = dict(kind="measure", peak_ts=pk, holes=[dict(game_xy=list(g6.to_game(*polar(60, 180))))],
+                              n_holes=1, valid=True)
+    g6.pending["scan_done"] = True
+    unc = g6.stats["uncertain"]
+    g6.update(0.016)
+    assert g6.stats["uncertain"] == unc + 1, "dense must be dropped when the picture changed around the shot"
     n += 1
     # 10. simulated (mouse) hit is exact by definition
     g2 = new_game()
@@ -152,6 +213,25 @@ def main():
             assert cx - rx >= M.CABINET_W
         else:
             assert cx + rx <= 760 - M.CABINET_W
+    n += 1
+    # 11b. nothing drawn on the board during a turn; undo across the turn boundary reopens the turn
+    g7 = new_game(ask=False)
+    shoot(g7, polar(60, 90), [polar(60, 90)], shot_id=50)
+    assert g7.review_marks == [] and len(g7.turn_marks) == 1
+    shoot(g7, polar(60, 270), [polar(60, 270)], shot_id=51)
+    shoot(g7, polar(60, 180), [polar(60, 180)], shot_id=52)
+    assert g7.game.current == 1 and len(g7.review_marks) == 3 and g7.show["text"] == "20 poäng", g7.show
+    g7.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_BACKSPACE))
+    assert g7.game.current == 0 and len(g7.turn_marks) == 2 and not g7.review_marks
+    n += 1
+    # 11c. one player: the turn still ends after three darts (review + summary)
+    g8 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+    g8.setup.update(mode=0, players=1, scan=True, ask=False)
+    g8._start_game()
+    g8.phase, g8._ready_at = "play", 0
+    for k, a in enumerate((90, 270, 180)):
+        shoot(g8, polar(60, a), [polar(60, a)], shot_id=60 + k)
+    assert len(g8.review_marks) == 3 and g8.show and g8.show["text"].endswith("poäng") and not g8.turn_marks, g8.show
     n += 1
     # 12. undo restores the score
     g4 = new_game()
