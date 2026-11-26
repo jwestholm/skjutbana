@@ -81,6 +81,21 @@ def onset(ts, values, shots):
                 candidates=list(candidates.values()), onset_evidence=best)
 
 
+PAIR_S = 0.15   # same as the engine's dense pairing: a second peak 64-97 ms after a shot is its impact/echo
+
+
+def merge_followers(shots):
+    """One physical shot gives two audio peaks (report + impact, measured 65-97 ms apart); the engine pairs them
+    (paired_follower_of / gameplay_owner=False).  Logs may not carry that flag, so pair by time here as well."""
+    out = []
+    for s in shots:
+        if out and s['peak_ts'] - out[-1]['peak_ts'] <= PAIR_S:
+            out[-1].setdefault('followers', []).append(s['shot_id'])
+            continue
+        out.append(dict(s))
+    return out
+
+
 def collect_shots(session, audit, log=None):
     found = {}
     def add(s):
@@ -99,7 +114,7 @@ def collect_shots(session, audit, log=None):
     if log:
         from automation.can_dense_offline import load_shots
         for s in load_shots(log).values(): add(s)
-    if found: return sorted(found.values(),key=lambda s:s['peak_ts'])
+    if found: return merge_followers(sorted(found.values(),key=lambda s:s['peak_ts']))
     # Audio peaks are opportunities, never proof of shots or impacts. IDs are local.
     idx=session/'audio_index.jsonl'
     if not idx.exists(): return []
@@ -111,7 +126,7 @@ def collect_shots(session, audit, log=None):
             if len(pcm) and np.max(abs(pcm.astype(float)))/32768>=threshold and t-previous>=.15:
                 previous=t; sid='audio_'+str(len(found)+1)
                 found[sid]=dict(shot_id=sid,peak_ts=t,source='audio_threshold_opportunity')
-    return list(found.values())
+    return merge_followers(list(found.values()))
 
 
 def run(session, audit_dir, out, log=None):

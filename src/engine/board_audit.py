@@ -34,7 +34,7 @@ SETTLE_S = 1.0          # projector + camera settle (a drawn change appears in f
 FRAMES = 8
 TIMEOUT_S = 4.0
 BUSY_S = 2.5            # never start while an engine shot decision may still need frames
-HOLE_THR = 12.0         # green-level darkening vs 31 px local median (snowmen_realshots_20261125: real holes 16-53)
+HOLE_THR = 8.0          # green-level darkening vs 31 px median; 12 missed two faint real holes (9, 14) on 2026-11-26, 6 picks noise
 OLD_FRACTION = 0.45     # hole already present before if previous darkening >= this * new darkening
 MATCH_PX = 12.0         # camera px between an engine coordinate and a hole
 DOT_R = 3               # geometry-check dot radius (client px)
