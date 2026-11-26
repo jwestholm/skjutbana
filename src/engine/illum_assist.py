@@ -213,6 +213,10 @@ class IllumAssist:
         info["gen"] = self.gen
         self.pass_info, self.frames, self.t0, self.state = info, [], now, "pass"
         info["t0"] = now
+        focus = getattr(g, "illum_focus", None)
+        if focus is not None and info["mode"] == "scan" and info.get("rect") is not None:
+            # ring sweep: lit from the focus point outward (game x, y, px per unit x, px per unit y, max radius units)
+            info["focus"] = tuple(float(v) for v in focus)
         scan_s = getattr(g, "illum_scan_s", None)          # a game may sweep slower (more lit frames per pixel)
         info["scan_s"] = float(scan_s) if scan_s else SCAN_S
         info["duration"] = info["scan_s"] + 0.1 if info["mode"] == "scan" else 2 * CIRCLE_FADE_S + CIRCLE_HOLD_S
@@ -223,6 +227,8 @@ class IllumAssist:
         t = now - self.t0
         info = self.pass_info
         ox, oy, w, h = vp
+        if info["mode"] == "scan" and info.get("focus") is not None and info.get("surface") is not None:
+            return self._draw_ring(screen, info, ox, oy, t)
         if info["mode"] == "scan":
             rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, w, h)
             top, left = oy + ry, int(round(ox + rx))
@@ -266,6 +272,33 @@ class IllumAssist:
             for x, y in info["discs"]:
                 screen.blit(disc, (int(x) - r, int(y) - r))
 
+    def _draw_ring(self, screen, info, ox, oy, t) -> None:
+        """Expanding ring of the game's lit surface around the focus point (soft edges, no flashing)."""
+        import pygame
+        rx, ry, rw, rh = info["rect"]
+        surf = info["surface"]
+        if info.get("_dist") is None:
+            fx, fy, sx, sy, rmax = info["focus"]
+            yy, xx = np.mgrid[0:surf.get_height(), 0:surf.get_width()].astype(np.float32)
+            info["_dist"] = np.hypot((xx + rx - fx) / sx, (yy + ry - fy) / sy)       # (h, w) in focus units
+            info["_alpha"] = info["alpha"].astype(np.float32) if info.get("alpha") is not None else None
+        d = info["_dist"]
+        rmax = info["focus"][4]
+        band = SCAN_BAND * rmax
+        c = -band / 2 + (rmax + band) * min(1.0, t / info.get("scan_s", SCAN_S))
+        soft = SCAN_SOFT * band
+        inside = band / 2 - np.abs(d - c)
+        a = np.clip(inside / soft, 0.0, 1.0)
+        a = a * a * (3 - 2 * a)
+        if not (a > 0).any():
+            return
+        out = surf.copy()
+        al = pygame.surfarray.pixels_alpha(out)
+        base = info["_alpha"] if info["_alpha"] is not None else 255.0
+        al[...] = (a * base).T.astype(np.uint8)
+        del al
+        screen.blit(out, (int(round(ox + rx)), int(round(oy + ry))))
+
     # ------------------------------------------------------------------ frames
     def _collect(self, now) -> None:
         info = self.pass_info
@@ -291,6 +324,8 @@ class IllumAssist:
         out.pop("vp", None)
         out.pop("surface", None)
         out.pop("alpha", None)
+        out.pop("_dist", None)
+        out.pop("_alpha", None)
         try:
             crop = self.ref_crop or _viewport_crop(info["vp"], frames[0].frame_bgr.shape if frames else None)
             if crop is None or len(frames) < 3:
@@ -350,7 +385,9 @@ class IllumAssist:
             self.results.append(out)
             del self.results[:-500]
             self.seq += 1
-        print("[ILLUM-ASSIST] " + json.dumps(out), flush=True)
+        import sys as _sys
+        _sys.stdout.write("[ILLUM-ASSIST] " + json.dumps(out) + "\n")     # one write: lines from threads never interleave
+        _sys.stdout.flush()
 
 
 _GY: dict = {}
@@ -434,10 +471,18 @@ def _composite(info, frames, crop):
                 region = cv2.erode(ok.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
         acc = np.zeros(gy.shape, np.float32)
         cnt = np.zeros(gy.shape, np.float32)
+        coord = gy
+        if info.get("focus") is not None:
+            fx, fy, sx, sy, rmax = info["focus"]
+            gx2 = _game_x_map(crop)
+            coord = np.hypot((gx2 - fx) / sx, (gy - fy) / sy)                # distance from the focus, units
+            band = SCAN_BAND * rmax
+            flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rmax
+            centre = -band / 2 + (rmax + band) * np.clip(rt / scan_s, 0, 1)
         for k in range(len(frames)):
             if rt[k] < 0 or rt[k] > scan_s:
                 continue
-            sel = np.abs(gy - centre[k]) <= flat_half
+            sel = np.abs(coord - centre[k]) <= flat_half
             if region is not None:
                 sel &= region
             acc[sel] += stack[k][sel]

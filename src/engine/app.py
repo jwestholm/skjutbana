@@ -270,6 +270,33 @@ class App:
             command.reply_success({"mode": illum_mode(), "state": illum_assist.state,
                                    "has_reference": illum_assist.ref is not None, "results": res})
             return
+        if command.command == "cameraStats":
+            # Measurement only: frame rate and largest gap of the hit-detection camera over the last N seconds
+            # (e.g. to check that another USB device does not starve it).
+            import time as _t
+            from src.engine.camera.camera_manager import camera_manager
+            args = command.args if isinstance(command.args, dict) else {}
+            win = float(args.get("seconds", 5.0))
+            now = _t.time()
+            ts = sorted(f.timestamp for f in camera_manager.get_ring_snapshot() if f.timestamp >= now - win)
+            gaps = [b - a for a, b in zip(ts, ts[1:])]
+            command.reply_success({"frames": len(ts), "fps": round(len(ts) / win, 2),
+                                   "max_gap_ms": round(max(gaps) * 1000, 1) if gaps else None,
+                                   "gaps_over_80ms": sum(g > 0.08 for g in gaps)})
+            return
+        if command.command == "cameraSnapshot":
+            # Measurement only: save the newest hit-camera frame (orientation as the detector sees it) to a JPEG.
+            import cv2
+            from src.engine.camera.camera_manager import camera_manager
+            args = command.args if isinstance(command.args, dict) else {}
+            ring = camera_manager.get_ring_snapshot()
+            if not ring:
+                command.reply_error("no camera frame")
+                return
+            path = str(args.get("path") or "/tmp/skjutbana_camera_snapshot.jpg")
+            cv2.imwrite(path, ring[-1].frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            command.reply_success({"path": path, "timestamp": ring[-1].timestamp})
+            return
         if command.command == "colorCheck":
             # Colour patches (seed>=0) or white (seed<0) over the viewport -> camera green per patch (colour model).
             from src.engine.board_audit import board_audit

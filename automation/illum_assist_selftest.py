@@ -74,6 +74,51 @@ def rect_case():
     assert abs(h["x"] - 200) < 1 and abs(h["y"] - 140) < 1, r
 
 
+def ring_frames(rng, t0, rect, tex, alpha, focus, dots=(), fps=25, scan_s=2.0):
+    """Ring sweep: lit content where |dist(focus) - c(t)| <= band/2 inside rect; animated bright content elsewhere."""
+    rx, ry, rw, rh = rect
+    fx, fy, sx, sy, rmax = focus
+    band = ia.SCAN_BAND * rmax
+    yy, xx = np.mgrid[0:H, 0:W]
+    dist = np.hypot((xx - fx) / sx, (yy - fy) / sy)
+    sub = np.zeros((H, W), np.float32)
+    sub[ry:ry + rh, rx:rx + rw] = tex
+    al = np.zeros((H, W), np.float32)
+    al[ry:ry + rh, rx:rx + rw] = alpha
+    out = []
+    for k in range(int((scan_s + 0.1) * fps)):
+        rt = k / fps
+        c = -band / 2 + (rmax + band) * min(1.0, rt / scan_s)
+        g = rng.uniform(150, 240, (H, W)).astype(np.float32)
+        on = (np.abs(dist - c) <= band / 2) & (al > 250)
+        g = np.where(on, sub, g)
+        g = (g + rng.normal(0, 2, g.shape)).clip(0, 255).astype(np.uint8)
+        for d in dots:
+            cv2.circle(g, d, 2, 20, -1)
+        out.append(S(frame_bgr=np.dstack([g, g, g]), timestamp=t0 + rt + ia.LATENCY_S))
+    return out
+
+
+def ring_case():
+    rect = (100, 60, 200, 160)
+    rng = np.random.default_rng(6)
+    tex = rng.uniform(140, 230, (160, 200)).astype(np.float32)
+    yy, xx = np.mgrid[0:160, 0:200]
+    alpha = np.where(((xx - 100) / 100) ** 2 + ((yy - 80) / 80) ** 2 <= 1, 255, 0).astype(np.uint8)
+    focus = (230.0, 120.0, 1.0, 1.0, 230.0)          # off-centre focus, units = px
+    a = ia.IllumAssist()
+    a.ref_crop = (0, 0, W, H)
+    info = lambda kind, t0: dict(kind=kind, mode="scan", vp=VP, t0=t0, peak_ts=t0, rect=rect, alpha=alpha,
+                                 focus=focus, scan_s=2.0)
+    for kind, t0, dots in (("reference", 10.0, ()), ("reference_check", 20.0, ()),
+                           ("measure", 30.0, [(180, 160), (30, 30)])):
+        a._process(info(kind, t0), ring_frames(np.random.default_rng(int(t0)), t0, rect, tex, alpha, focus, dots))
+    r = a.results[-1]
+    assert a.ref_checked and r["n_holes"] == 1 and r["valid"], r
+    h = r["holes"][0]
+    assert abs(h["x"] - 180) < 1 and abs(h["y"] - 160) < 1, r
+
+
 def run(a, kind, t0, **kw):
     a._process(dict(kind=kind, mode="scan", vp=VP, t0=t0, peak_ts=t0), scan_frames(np.random.default_rng(int(t0)), t0, **kw))
     return a.results[-1]
@@ -84,6 +129,7 @@ def main():
     gx = np.repeat(np.arange(W, dtype=np.float32)[None, :], H, axis=0)
     with patch.object(ia, "_game_y_map", return_value=gy), patch.object(ia, "_game_x_map", return_value=gx):
         rect_case()
+        ring_case()
         for animated in (False, True):
             a = ia.IllumAssist()
             a.ref_crop = (0, 0, W, H)
