@@ -34,7 +34,7 @@ SESSIONS = Path("/data/skjutbana/source_sessions")
 SESSION_LOGS = Path("/data/skjutbana/real_session_logs")
 REAL_ROUNDS = Path("/data/skjutbana/evaluation_runs/real_rounds")
 CACHE = Path("/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_01")
-SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus rescue_shadow illum_assist
+SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus rescue_shadow illum_assist dart_rules dart_game
 real_fusion dense_feature dense_feature_fusion audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
 f2_flash_gate object_glow colorsafe object_highlight render_change_mask physical_render_history snowmen_charter
 menu_scroll light_targets object_dense_pair shot_critical_reliability bench_fidelity v240 v241 v242 v243 v244 v250

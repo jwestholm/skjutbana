@@ -459,6 +459,18 @@
             }
           },
           {
+            "id": "dart",
+            "title": "Dart",
+            "type": "game",
+            "description": "Riktig darttavla i skala 1:1. 1–6 spelare: 501/301/701 (rak/dubbel in, rak/dubbel/master ut), Cricket, Jorden runt, Högsta poäng. Automatisk poäng med två mätningar per pil, krittavla med tips och utgångsförslag. Utanför tavlan = miss.",
+            "preview": "",
+            "script": "content/games/dart/game.py",
+            "path": "",
+            "fit": "contain",
+            "bg_color": [0, 0, 0],
+            "led": {"enabled": true, "color": [255, 255, 255]}
+          },
+          {
             "id": "light_targets",
             "title": "PANG! – Vardagsrummet, luftgevär 20 m",
             "type": "game",

@@ -1,0 +1,186 @@
+"""Glue between DartGame state and the graphics modules (render_board / render_cabinet).
+
+Render discipline (detection): nothing in the picture may change between a shot and the end of the dense decision
+window.  The scoreboard model and the hint glow are therefore frozen while a dart is pending and its dense result is not
+in yet; hit labels are static (no fade) and are removed only together with a decision.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pygame
+
+_HERE = Path(__file__).resolve().parent
+
+
+def _load(name):
+    key = f"dart_{name}"
+    if key in sys.modules:
+        return sys.modules[key]
+    spec = importlib.util.spec_from_file_location(key, _HERE / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[key] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+RB = _load("render_board")
+RC = _load("render_cabinet")
+
+PALETTES = [("Klassisk ljus", "klassisk_ljus"), ("Kontrast", "tavla_kontrast"), ("Pastell", "pastell")]
+HINT_ALPHA = 150
+
+
+class Graphics:
+    def __init__(self, viewport: pygame.Rect, ppm):
+        self.vp = viewport.copy()
+        self.ppm = ppm
+        self.bg = RC.render_background(self.vp.size, seed=3)
+        self.board = None
+        self.board_key = None
+        self.cab = None
+        self.cab_key = None
+        self._frozen_model = None
+        self._hint_tgt = None
+        self._hint_surf = None
+
+    # ------------------------------------------------------------------ preparation (called at game start)
+    def prepare(self, game):
+        key = (game.palette, self.ppm)
+        if key != self.board_key:
+            self.board = RB.BoardRenderer(self.ppm, palette=game.palette)
+            self.board_key = key
+        c = self.center(game)
+        self.board.blit(pygame.Surface((1, 1)), c)          # builds the cached surfaces for this sub-pixel centre
+        lit, rect = self.board.lit_surface_for(c)
+        game.illum_assist_surface = lit
+        game.illum_assist_rect = (rect.x - self.vp.x, rect.y - self.vp.y, rect.w, rect.h)
+        side = game.cab_side
+        cab_rect = (pygame.Rect(self.vp.x, self.vp.y, game.CABINET_W, self.vp.h) if side == "left"
+                    else pygame.Rect(self.vp.right - game.CABINET_W, self.vp.y, game.CABINET_W, self.vp.h))
+        if (side, tuple(cab_rect)) != self.cab_key:
+            self.cab = RC.Cabinet(cab_rect, side=side, seed=5)
+            self.cab_key = (side, tuple(cab_rect))
+        self._frozen_model = None
+        self._hint_tgt = None
+
+    def center(self, game):
+        return (self.vp.x + game.board_c[0], self.vp.y + game.board_c[1])
+
+    # ------------------------------------------------------------------ frame
+    def draw(self, screen, game):
+        if game.phase == "setup":
+            return self._draw_setup(screen, game)
+        screen.blit(self.bg, self.vp.topleft)
+        if self.board is None:
+            self.prepare(game)
+        c = self.center(game)
+        self.board.blit(screen, c)
+        frozen = game.pending is not None and not game.pending.get("dense_done")
+        if not frozen:
+            self._frozen_model = game.scoreboard()
+            tgt = self._frozen_model.get("hint_target") if game.accepting() else self._hint_tgt
+            if game.pending is None and game.confirm is None:
+                self._hint_tgt = tgt
+        model = self._frozen_model or game.scoreboard()
+        if self._hint_tgt and game.confirm is None:
+            surf = self._hint(c, *self._hint_tgt)
+            if surf is not None:
+                rect = self.board.surface_rect(c)
+                screen.blit(surf[0], (rect.x + surf[1][0], rect.y + surf[1][1]))
+        for i, (gxy, label) in enumerate(game.turn_marks):
+            p = (self.vp.x + gxy[0], self.vp.y + gxy[1])
+            RB.draw_dart_marker(screen, p, kind="dart", seed=i + 1)
+        if game.turn_marks:
+            gxy, label = game.turn_marks[-1]
+            RB.draw_hit_label(screen, (self.vp.x + gxy[0], self.vp.y + gxy[1]), label, age_s=1.0, hold_s=1e9)
+        if self.cab is not None:
+            self.cab.draw(screen, self._cab_model(model))
+        if game.confirm is not None:
+            self._draw_confirm(screen, game)
+        elif game.show is not None:
+            self._banner(screen, game.show["text"], game.show.get("sub", ""))
+        if game.phase == "over":
+            self._banner(screen, model.get("message", ""), "Enter: ny omgång · Backspace: ångra sista pilen")
+
+    def _hint(self, c, number, mult):
+        key = (number, mult, round(c[0] * 8), round(c[1] * 8))
+        if self._hint_surf is None or self._hint_surf[0] != key:
+            surf, off = self.board.field_surface(number, mult, c)
+            if surf is None:
+                self._hint_surf = (key, None)
+            else:
+                s = surf.copy()
+                s.set_alpha(HINT_ALPHA)
+                self._hint_surf = (key, (s, off))
+        return self._hint_surf[1]
+
+    def _cab_model(self, m):
+        players = [dict(name=p["name"], score=p["score"], legs=p["legs"], active=p["active"],
+                        darts_this_turn=p["darts_this_turn"], avg=p["avg"]) for p in m["players"]]
+        return dict(title=m["title"], players=players, hint=m.get("hint", ""), message=m.get("message", ""))
+
+    # ------------------------------------------------------------------ overlays (drawn only after a decision)
+    def _panel(self, screen, w, h):
+        r = pygame.Rect(0, 0, w, h)
+        r.center = self.vp.center
+        s = pygame.Surface(r.size, pygame.SRCALPHA)
+        s.fill((20, 26, 22, 225))
+        pygame.draw.rect(s, (236, 226, 190), s.get_rect(), 2, border_radius=10)
+        screen.blit(s, r.topleft)
+        return r
+
+    def _font(self, size):
+        if not hasattr(self, "_fonts"):
+            self._fonts = {}
+        if size not in self._fonts:
+            path = RC.find_print_font() if hasattr(RC, "find_print_font") else None
+            self._fonts[size] = pygame.font.Font(path, size)
+        return self._fonts[size]
+
+    def _banner(self, screen, text, sub=""):
+        f, fs = self._font(40), self._font(20)
+        t = f.render(text, True, (252, 246, 222))
+        w = max(t.get_width(), fs.size(sub)[0] if sub else 0) + 48
+        r = self._panel(screen, w, 64 + (26 if sub else 0))
+        screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 12)))
+        if sub:
+            st = fs.render(sub, True, (220, 214, 190))
+            screen.blit(st, st.get_rect(midtop=(r.centerx, r.y + 58)))
+
+    def _draw_confirm(self, screen, game):
+        c = game.confirm
+        f, fs = self._font(30), self._font(19)
+        r = self._panel(screen, 420, 190)
+        title = f.render(f"Kontrollera pilen: {c['rec']['reason']}", True, (252, 246, 222))
+        if title.get_width() > r.w - 20:
+            title = fs.render(f"Kontrollera pilen: {c['rec']['reason']}", True, (252, 246, 222))
+        screen.blit(title, title.get_rect(midtop=(r.centerx, r.y + 12)))
+        x = r.x + 20
+        y = r.y + 64
+        for i, d in enumerate(c["cands"][:8]):
+            sel = c["idx"] == i
+            lab = f.render(d.label, True, (40, 34, 20) if sel else (252, 246, 222))
+            box = lab.get_rect(topleft=(x, y)).inflate(16, 8)
+            if sel:
+                pygame.draw.rect(screen, (246, 214, 92), box, border_radius=6)
+            else:
+                pygame.draw.rect(screen, (236, 226, 190), box, 1, border_radius=6)
+            screen.blit(lab, (x, y))
+            x = box.right + 10
+        for k, line in enumerate(["← → välj fält, Enter = räkna valt fält",
+                                  "M = miss   ·   R = räknas inte, skjut igen"]):
+            t = fs.render(line, True, (220, 214, 190))
+            screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 118 + 26 * k)))
+        if c.get("xy") is not None:
+            p = (self.vp.x + c["xy"][0], self.vp.y + c["xy"][1])
+            pygame.draw.circle(screen, (246, 214, 92), (round(p[0]), round(p[1])), 9, 2)
+
+    # ------------------------------------------------------------------ setup
+    def _draw_setup(self, screen, game):
+        rows = game.setup_rows()
+        sel = game.setup_row % len(rows)
+        RC.draw_setup(screen, self.vp, "Dart", [(a, b, i == sel) for i, (a, b, _k) in enumerate(rows)],
+                      footer="Upp/ner: välj · Vänster/höger: ändra · Enter: starta · Esc: meny")

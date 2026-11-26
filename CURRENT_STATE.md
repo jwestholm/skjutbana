@@ -1,3 +1,34 @@
+## 2026-11-26 — Dart game (new, `content/games/dart/`)
+
+- 1–6 players (default 2); 301/501/701 (straight/double in; straight/double/master out; legs), Cricket, Around the
+  clock, High score; checkout hints plus a softly lit suggested field (setting, default on); chalkboard scoreboard
+  on an open cabinet door that alternates sides; the board is placed differently each game (wear history in
+  `~/.local/state/skjutbana/dart_board_recent.json`); setup saved between games.  Graphics are in `render_board.py` /
+  `render_cabinet.py` / `palettes.py`: 4.5 mm wires (pellet diameter, so a hole never touches two fields) and the
+  default palette "Färgstark".
+- Physical scale: projected 451 mm board measured 430 x 330 mm on the wall, so the projector stretches x/y and the
+  global `viewport_physical_*` settings (90 x 70 cm) are wrong vertically.  Darts uses its own measured scale
+  `~/.local/state/skjutbana/dart_scale.json` (px/mm x 0.886, y 1.129 after a second check).  Global settings are
+  NOT changed yet (other games use them), but this should be decided.
+- Detection (design agreed with Codex): one dart at a time, two witnesses.
+  - The dense whole-viewport rule path gives the XY (`hit_precision="HIT"`, no flash).
+  - The scan sweep over the board rect only, showing the board's own lit surface (engine opt-in: `illum_assist`,
+    `illum_assist_rect`, `illum_assist_surface`, `illum_scan_s=2.2`, `illum_settle_s=1.5`).
+  - Automatic score only when both agree within 3 mm AND the centre is >= U = 2.5 mm from every wire.
+  - Valid scan + no hole on the board from either witness counts as a miss (Jimmy: off the board = miss).
+  - Everything else goes to an explicit operator choice (no default; M = miss, R = re-shoot), and the operator can
+    undo (Backspace).
+  - Stray shots during a measurement are detected from audio peaks.  `[DART]` log lines carry every decision.
+- Engine changes (`illum_assist`): game opt-in and results polling (`results_since`), `reset()` with a generation
+  check, reference_check valid only with no blobs, enough lit frames and noise_mad <= 0.03.
+- Projected test holes (truth = drawn position; `/data/skjutbana/evaluation_runs/dart_projected_20261126`):
+  - Run 5 (final palette and scale): 30 shots, 22 automatic all correct, 8 operator (5 near a wire, 3 new dot on an
+    old dot at the bull), 0 wrong.
+  - Scan XY error n=83: median 0.53 / p90 1.03 / max 2.16 mm, so U was raised 1.5 -> 2.5 mm.
+  - Across all runs: 0 wrong automatic scores.
+  - NOT validated with real pellet holes: next is a real round with board-audit truth (start_real_session.sh).
+- Selftests `dart_rules` (3117 checks) and `dart_game` (13 flow cases), both in nightly.
+
 ## 2026-11-26 — Gentle illumination assist (no flash; SHADOW research, default off)
 
 - `src/engine/illum_assist.py`, `SKJUTBANA_ILLUM_ASSIST=scan|circles` (Jimmy's idea instead of a white flash; no
