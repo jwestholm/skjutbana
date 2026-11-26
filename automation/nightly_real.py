@@ -1,0 +1,213 @@
+"""Nightly that measures what matters (replaces the synthetic bench nightly, Jimmy 2026-11-26).
+
+    python3 -m automation.nightly_real            # full run (cron)
+    python3 -m automation.nightly_real --quick    # reuse cached real-shot measurements (fast check of the pipeline)
+
+1. selftests  - every engine/measurement selftest suite (pass/fail per suite)
+2. real       - replay of every board-verified REAL session on the CURRENT code (automation.loss_taxonomy, fresh
+                extraction): correct / wrong object / coordinate error / false on verified misses; REGRESSION if
+                correct drops versus the previous night or any wrong/false appears
+3. rounds     - every new board audit (round_end / after / manual) with a covering source recording gets automatic
+                per-shot truth (automation/audit_truth.py), written into this night's directory (never into the session)
+Output: /data/skjutbana/nightly_real/<night>/, LATEST.md, history.jsonl.  Small disk footprint (no synthetic matrices).
+Refuses to start while the game (main.py) runs.  Never deletes data.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("SKJUTBANA_NIGHTLY_REAL_ROOT", "/data/skjutbana/nightly_real"))
+AUDITS = Path("/data/skjutbana/board_audits")
+SESSIONS = Path("/data/skjutbana/source_sessions")
+CACHE = Path("/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_01")
+SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus
+audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
+f2_flash_gate object_glow colorsafe object_highlight render_change_mask physical_render_history snowmen_charter
+menu_scroll light_targets object_dense_pair shot_critical_reliability bench_fidelity v240 v241 v242 v243 v244 v250
+v251 v252 v253""".split()
+ENV = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+
+
+def _game_running() -> bool:
+    for p in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            if any(Path(a.decode(errors="replace")).name == "main.py" for a in p.read_bytes().split(b"\0")):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def _run(cmd, log: Path, timeout: int) -> int:
+    with log.open("w") as f:
+        try:
+            return subprocess.run(cmd, cwd=REPO, env=ENV, stdout=f, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            f.write(f"\nTIMEOUT after {timeout} s\n")
+            return 124
+
+
+def stage_selftests(night: Path) -> dict:
+    out = {}
+    for name in SELFTESTS:
+        mod = f"automation.{name}_selftest"
+        if not (REPO / "automation" / f"{name}_selftest.py").exists():
+            out[name] = "missing"
+            continue
+        code = _run([sys.executable, "-m", mod], night / "logs" / f"selftest_{name}.log", 900)
+        out[name] = "pass" if code == 0 else f"FAIL({code})"
+    return out
+
+
+def stage_real(night: Path, quick: bool, previous: dict | None) -> dict:
+    out_dir = night / "loss_taxonomy"
+    cmd = [sys.executable, "-m", "automation.loss_taxonomy", "--output", str(out_dir)]
+    if quick and CACHE.exists():
+        cmd += ["--reuse", str(CACHE)]
+    code = _run(cmd, night / "logs" / "loss_taxonomy.log", 5400)
+    if code != 0:
+        return dict(status=f"ERROR({code})")
+    _run([sys.executable, "-m", "automation.loss_taxonomy_report", str(out_dir)], night / "logs" / "loss_report.log", 900)
+    try:
+        report = json.loads((out_dir / "report.json").read_text())
+    except Exception as exc:
+        return dict(status=f"ERROR(report: {type(exc).__name__})")
+    totals = {}
+    for row in report if isinstance(report, list) else report.get("sessions", []):
+        for arm, counts in (row.get("counts") or {}).items():
+            t = totals.setdefault(arm, {})
+            for k, v in counts.items():
+                t[k] = t.get(k, 0) + int(v)
+    live = totals.get("0.1") or totals.get("0.10") or {}
+    res = dict(status="OK", live=live, totals=totals, sessions=len(report) if isinstance(report, list) else None)
+    if live.get("wrong_object", 0) or live.get("false", 0):
+        res["status"] = "REGRESSION: wrong/false award on real shots"
+    prev = ((previous or {}).get("real") or {}).get("live") or {}
+    if prev and live.get("correct", 0) < prev.get("correct", 0):
+        res["status"] = f"REGRESSION: correct {prev.get('correct')} -> {live.get('correct')}"
+    return res
+
+
+def _covering_session(t: float) -> Path | None:
+    best = None
+    for s in SESSIONS.glob("*/session.json"):
+        try:
+            start = float(json.loads(s.read_text())["created_wall"])
+            end_file = s.parent / "session_end.json"
+            end = float(json.loads(end_file.read_text())["stopped_wall"]) if end_file.exists() else time.time()
+        except Exception:
+            continue
+        if start <= t <= end and (best is None or start > best[0]):
+            best = (start, s.parent)
+    return None if best is None else best[1]
+
+
+def stage_rounds(night: Path) -> dict:
+    state_file = ROOT / "processed_audits.json"
+    done = set(json.loads(state_file.read_text())) if state_file.exists() else set()
+    out = {}
+    for audit in sorted(AUDITS.glob("*/*/audit.json")):
+        d = audit.parent
+        if str(d) in done or not any(k in d.name for k in ("round_end", "after", "manual")):
+            continue
+        try:
+            a = json.loads(audit.read_text())
+        except Exception:
+            continue
+        if a.get("summary", {}).get("baseline") or not a.get("frame_ts"):
+            done.add(str(d)); continue
+        session = _covering_session(min(a["frame_ts"]))
+        if session is None:
+            out[d.name] = "no covering source recording"
+            done.add(str(d)); continue
+        target = night / "audit_truth" / f"{d.parent.name}_{d.name}.jsonl"
+        target.parent.mkdir(exist_ok=True)
+        code = _run([sys.executable, "automation/audit_truth.py", str(session), str(d), "--out", str(target)],
+                    night / "logs" / f"audit_truth_{d.name}.log", 1800)
+        summary = None
+        try:
+            summary = json.loads((night / "logs" / f"audit_truth_{d.name}.log").read_text().strip().splitlines()[-1])
+        except Exception:
+            pass
+        out[d.name] = dict(session=session.name, exit=code, summary=summary)
+        done.add(str(d))
+    state_file.write_text(json.dumps(sorted(done), indent=1))
+    return out
+
+
+def report_md(s: dict) -> str:
+    st = s.get("selftests") or {}
+    fails = [k for k, v in st.items() if v != "pass"]
+    real = s.get("real") or {}
+    live = real.get("live") or {}
+    lines = [f"# Nightly real {s['night']}", "", f"Status: {s['status']}", "",
+             f"## Selftests: {len(st) - len(fails)}/{len(st)} pass" + (f" - FAILING: {', '.join(fails)}" if fails else ""),
+             "", f"## Real board-verified shots (current code, live MIN_CORE): {real.get('status')}",
+             f"correct {live.get('correct')} / wrong object {live.get('wrong_object')} / coordinate error "
+             f"{live.get('coordinate_error')} / false {live.get('false')} / uncertain {live.get('uncertain')} "
+             f"/ unknown {live.get('unknown')}", "", "## New rounds with automatic truth"]
+    for k, v in (s.get("rounds") or {}).items():
+        lines.append(f"- {k}: {v}")
+    if not s.get("rounds"):
+        lines.append("- none")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--quick", action="store_true", help="reuse cached real-shot measurements")
+    ap.add_argument("--skip-selftests", action="store_true")
+    a = ap.parse_args(argv)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with (ROOT / ".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        night = ROOT / dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        (night / "logs").mkdir(parents=True)
+        s = dict(night=night.name, status="RUNNING", started=time.time())
+        hist = ROOT / "history.jsonl"
+        previous = None
+        if hist.exists():
+            for line in hist.read_text().splitlines():
+                try:
+                    r = json.loads(line)
+                    if (r.get("real") or {}).get("status", "").startswith(("OK", "REGRESSION")):
+                        previous = r
+                except Exception:
+                    pass
+        try:
+            if _game_running():
+                raise RuntimeError("Game/main.py is running")
+            if shutil.disk_usage(ROOT).free < 3e9:
+                raise RuntimeError("less than 3 GB free on /data")
+            if not a.skip_selftests:
+                s["selftests"] = stage_selftests(night)
+            s["real"] = stage_real(night, a.quick, previous)
+            s["rounds"] = stage_rounds(night)
+            bad = [k for k, v in (s.get("selftests") or {}).items() if v != "pass"]
+            s["status"] = ("ATTENTION" if bad or not str(s["real"].get("status", "")).startswith("OK") else "OK")
+        except Exception as exc:
+            s["status"] = f"ERROR: {exc}"
+        s["finished"] = time.time()
+        (night / "summary.json").write_text(json.dumps(s, indent=1, default=str))
+        (ROOT / "LATEST.md").write_text(report_md(s))
+        with hist.open("a") as f:
+            f.write(json.dumps(s, default=str) + "\n")
+        print(report_md(s))
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
