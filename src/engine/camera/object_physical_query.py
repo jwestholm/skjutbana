@@ -165,7 +165,8 @@ class ObjectPhysicalQuery:
             return
         try:
             from src.engine.camera.dense_peak_model import live_model, tile_bounds, feature_crop
-            if live_model() is None:
+            from src.engine.camera import rescue_shadow
+            if live_model() is None and not rescue_shadow.enabled():
                 return
             for r in self.regions:
                 x0, y0, x1, y1 = tile_bounds([r.x, r.y, r.width, r.height])
@@ -644,6 +645,8 @@ class ObjectPhysicalQuery:
         try:
             from src.engine.camera.dense_peak_model import live_model, feature_tiles
             model = live_model()
+            if model is None:
+                return
             rows = feature_tiles(tiles, bright_candidates=model.uses_bright)
             if not rows:
                 self.dense_model = dict(state='no_candidates')
@@ -682,6 +685,36 @@ class ObjectPhysicalQuery:
         _sys.stdout.write(f"[OBJECT-DENSE-MODEL] shot={self.shot_id} state={dm.get('state')} would_award={dm.get('would_award')} "
                           f"reason={dm.get('reason')} best_p={b.get('p')} best_inside={b.get('inside')} "
                           f"best_game_xy={b.get('game_xy')} ms={dm.get('ms')}\n")
+        _sys.stdout.flush()
+
+    def _rescue_shadow(self, tiles):
+        """SHADOW (src/engine/camera/rescue_shadow.py): log what each rescue evidence WOULD award. Never decides."""
+        try:
+            from src.engine.camera import rescue_shadow
+            if not rescue_shadow.enabled():
+                return
+            from src.engine.camera.dense_peak_model import feature_tiles
+            t0 = time.perf_counter()
+            cands = rescue_shadow.candidates_from_rows(feature_tiles(tiles))
+            base, weak, rescued = rescue_shadow.decide(cands)
+
+            def obj(c):
+                if c is None:
+                    return None
+                ins = self._inside_objects(self._dense_game(c['cx'], c['cy']))
+                return ins[0] if len(ins) == 1 else ('AMBIG' if ins else 'outside')
+            w = None if weak is None else {k: round(v, 3) for k, v in weak.items()}
+            line = dict(shot=self.shot_id, base=obj(base), weak=w, weak_object=obj(weak),
+                        would={f: obj(c) for f, c in rescued.items()},
+                        live_status=(getattr(self, 'result', None) or {}).get('status'),
+                        live_reason=(getattr(self, 'result', None) or {}).get('reason'),
+                        ms=round((time.perf_counter() - t0) * 1000.0, 1))
+            self.rescue_shadow = line
+        except Exception as exc:   # shadow must never affect the query
+            line = dict(shot=getattr(self, 'shot_id', None), error=type(exc).__name__)
+        import json as _json
+        import sys as _sys
+        _sys.stdout.write(f"[OBJECT-RESCUE-SHADOW] {_json.dumps(line)}\n")
         _sys.stdout.flush()
 
     def _inside_objects(self, game_xy):
@@ -803,7 +836,10 @@ class ObjectPhysicalQuery:
             # SHADOW off the main thread: never delays the gameplay decision
             import threading
             tiles, self.model_tiles = self.model_tiles, []
-            threading.Thread(target=self._model_shadow, args=(tiles,), name='dense-model-shadow', daemon=True).start()
+            def _shadows(tiles=tiles):
+                self._model_shadow(tiles)      # sleeps first so the rule decision is published/rendered
+                self._rescue_shadow(tiles)
+            threading.Thread(target=_shadows, name='dense-model-shadow', daemon=True).start()
         s_min = _denv("SKJUTBANA_OBJECT_DENSE_MIN_S", 11.0)
         r_min = _denv("SKJUTBANA_OBJECT_DENSE_MIN_RATIO", 1.15)
         # A peak "looks like a hole" when its darkening core is clear; bipolar (bright+dark edge)
