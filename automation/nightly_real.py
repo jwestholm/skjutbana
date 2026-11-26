@@ -29,6 +29,8 @@ REPO = Path(__file__).resolve().parents[1]
 ROOT = Path(os.environ.get("SKJUTBANA_NIGHTLY_REAL_ROOT", "/data/skjutbana/nightly_real"))
 AUDITS = Path("/data/skjutbana/board_audits")
 SESSIONS = Path("/data/skjutbana/source_sessions")
+SESSION_LOGS = Path("/data/skjutbana/real_session_logs")
+REAL_ROUNDS = Path("/data/skjutbana/evaluation_runs/real_rounds")
 CACHE = Path("/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_01")
 SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus
 audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
@@ -112,6 +114,17 @@ def _covering_session(t: float) -> Path | None:
     return None if best is None else best[1]
 
 
+def _session_log(session: Path) -> Path | None:
+    """The start_real_session.sh log that recorded this session (engine decisions with scanner shot ids)."""
+    for log in sorted(SESSION_LOGS.glob("*.log"), reverse=True):
+        try:
+            if f"recording to {session}" in log.read_text(errors="replace"):
+                return log
+        except OSError:
+            pass
+    return None
+
+
 def stage_rounds(night: Path) -> dict:
     state_file = ROOT / "processed_audits.json"
     done = set(json.loads(state_file.read_text())) if state_file.exists() else set()
@@ -132,8 +145,17 @@ def stage_rounds(night: Path) -> dict:
             done.add(str(d)); continue
         target = night / "audit_truth" / f"{d.parent.name}_{d.name}.jsonl"
         target.parent.mkdir(exist_ok=True)
-        code = _run([sys.executable, "automation/audit_truth.py", str(session), str(d), "--out", str(target)],
-                    night / "logs" / f"audit_truth_{d.name}.log", 1800)
+        log = _session_log(session)
+        cmd = [sys.executable, "automation/audit_truth.py", str(session), str(d), "--out", str(target)]
+        if log is not None:
+            cmd += ["--shot-log", str(log)]
+        code = _run(cmd, night / "logs" / f"audit_truth_{d.name}.log", 1800)
+        if code == 0 and log is not None and target.exists():
+            # becomes part of the real-shot replay set (automation/loss_taxonomy discovers real_rounds/)
+            dest = REAL_ROUNDS / session.name
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(log, dest / "app.log")
+            shutil.copy2(target, dest / f"audit_truth_{d.parent.name}_{d.name}.jsonl")
         summary = None
         try:
             summary = json.loads((night / "logs" / f"audit_truth_{d.name}.log").read_text().strip().splitlines()[-1])

@@ -11,6 +11,7 @@ from automation.can_peak_dataset import shot_rows
 from automation.can_peak_compare import outcome_obj
 from src.engine.game_objects.geometry import shape_contains
 from src.engine.shot_dense_h15 import _core_bipolar
+from src.engine.camera.dense_peak_model import feature_frame_indices
 from src.engine.winner_selection_flags import h11_kernel
 
 
@@ -65,6 +66,18 @@ def discover():
             session=Path(matches[0]); key=session.name
             if key in entries: entries[key]['object_truth']=str(truth)
             else: entries[key]=dict(session=str(session), log=str(log), truth=str(session/'ground_truth.jsonl'),object_truth=str(truth), session_metadata=str(session/'session.json'))
+    # Real rounds labelled automatically from board audits (automation/nightly_real.py, audit_truth): truth XY per
+    # assigned shot; the object label follows from the frozen shapes (outside every shape = verified miss).
+    for directory in sorted((base/'real_rounds').glob('*/')):
+        log=directory/'app.log'; truths=sorted(directory.glob('audit_truth_*.jsonl'))
+        if not log.exists() or not truths: continue
+        matches=re.findall(r'\[SOURCE-RECORD\] recording to (\S+)',log.read_text(errors='replace'))
+        if not matches: continue
+        session=Path(matches[0]); merged=directory/'truth_merged.jsonl'
+        rows_out=[]
+        for t in truths: rows_out.extend(l for l in t.read_text().splitlines() if l.strip())
+        merged.write_text('\n'.join(rows_out)+'\n')
+        entries[session.name]=dict(session=str(session), log=str(log), truth=str(merged), session_metadata=str(session/'session.json'))
     return list(entries.values())
 
 
@@ -106,8 +119,7 @@ def run(output):
                 arms[str(threshold)]=dict(pick=p,object=obj,outcome=outcome,distance_camera_px=distance)
             result=dict(sid=sid,peak_ts=shot['peak_ts'],truth=ot or t,label=label,truth_xy=xy,live_object=shot.get('object_id'),arms=arms,candidates=rows)
             if xy:
-                pre_i=[int(np.argmin(abs(frames.ts-v))) for v in shot.get('pre_frame_ts',[]) if np.min(abs(frames.ts-v))<=.002]
-                post_i=np.where((frames.ts>=shot['peak_ts']+.35)&(frames.ts<min(shot['peak_ts']+1.2,nxt)))[0][:3]
+                pre_i,post_i=feature_frame_indices(frames.ts,shot['peak_ts'],shot.get('pre_frame_ts',[]),next_peak=nxt)
                 if pre_i and len(post_i)==3:
                     pre=np.median([crop(frames.gray(i),xy) for i in pre_i],axis=0).astype(np.float32)
                     post=np.median([crop(frames.gray(i),xy) for i in post_i],axis=0).astype(np.float32)
