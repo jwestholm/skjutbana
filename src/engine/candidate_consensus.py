@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Sequence
 
-MIN_CORE = 0.06     # same floor as the isolated arm
+MIN_CORE = 0.08     # 0.06 produced wrong/false awards on synthetic VAL/TEST (2026-11-26); 0.08: none
 MIN_S = 11.0
 FRAC = 0.6          # a candidate is plausible if its score >= FRAC * strongest
 TOP_K = 3

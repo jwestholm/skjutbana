@@ -844,8 +844,11 @@ class ObjectPhysicalQuery:
                     self.render_motion_check = f"error:{type(exc).__name__}"
         self.per_object = []
         # Candidate set as evidence (always recorded; awards unchanged unless the opt-in below accepts).
-        self.zone_candidates = self._zone_candidates(peaks, min_core=iso_floor_core(), s_min=s_min)
-        if not ok and not self.dense_shot and os.environ.get('SKJUTBANA_OBJECT_ZONE_CONSENSUS') == '1':
+        self.zone_candidates = self._zone_candidates(peaks, min_core=_denv("SKJUTBANA_ZONE_CONSENSUS_MIN_CORE", 0.08),
+                                                     s_min=s_min)
+        # Default ON since 2026-11-26 with core floor 0.08: synthetic VAL 596->600, TEST 180->180, real Can 12->13,
+        # full real set +2 correct; 0 new wrong/false anywhere (at 0.06 VAL gained 2 wrong + 1 false -> rejected).
+        if not ok and not self.dense_shot and os.environ.get('SKJUTBANA_OBJECT_ZONE_CONSENSUS', '1') == '1':
             # Zone consensus (Jimmy 2026-11-25): the strongest peak is itself hole-like and inside exactly one
             # object, and every other plausible hole-like candidate among the top-3 lies in that same object ->
             # the game outcome does not depend on which candidate is the hole.  Offline on 10 real sessions
