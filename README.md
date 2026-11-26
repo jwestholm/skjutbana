@@ -12,6 +12,9 @@ Digital skjutbana med projektor, kamera och ljuddetektion. Systemet projicerar b
 - **LED-feedback** — Deltaco SH-LS3M styrs via Tuya-protokoll
 - **Ljuddetektion** — peak-detektor (PulseAudio `parec` med 10 ms block i första hand, ffmpeg som reserv) triggar bildanalys
 - **Automation/API** — lokal TCP/JSON-styrning och event-stream för externa test- och AI-skript
+- **Dart** — riktig tavla i skala 1:1, 1–6 spelare, automatisk poäng med två mätningar per pil (`content/games/dart/`)
+- **Kinect / PoseWithGuns** — under uppbyggnad: Kinect v1 i taket följer skytten (kroppsställning, gester).
+  Fristående från träffdetekteringen, se `posewithguns/README.md` och `HARDWARE.md`
 
 ## Snabbstart
 

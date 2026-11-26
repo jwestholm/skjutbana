@@ -1,5 +1,14 @@
 # Architecture
 
+## PoseWithGuns / Kinect boundary — 2026-11-26
+
+`posewithguns/` is a standalone package. It runs in its own venv (`~/.venvs/posewithguns`) and owns the Kinect v1
+through libfreenect. It never touches the hit camera, the audio peak path or any hit decision. Planned integration:
+- pose and gesture events as JSON over the existing TCP/event stream;
+- games opt in per game, the same way they opt in to `illum_assist`;
+- during a shot the hit detection keeps priority (pose analysis may drop to a low rate; Kinect frames stay buffered).
+The Kinect and the 4K hit camera share the only USB2 bus; `cameraStats` verifies that the hit camera keeps its frame rate.
+
 ## From an audio event to a game hit
 
 `main.py` installs the runtime extensions before invoking `App.run`. The installed loop calls

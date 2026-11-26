@@ -64,6 +64,14 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <div class="kpi"><span>Fel / falska tilldelningar</span><b>0 / 0</b><span class="was">din omgång idag: 16 av 20 tilldelade, alla äkta</span></div>
     <div class="kpi"><span>Recall, sökvägen</span><b>H15 157/335</b><span class="was">för en vecka sen (11-19): kedjan 121/330</span></div>
   </div>
+  <h3>Träffsäkerhet 2026-11-26 kväll</h3>
+  <div class="kpis">
+    <div class="kpi"><span>Dart, projicerat: automatiska beslut rätt</span><b>88/88 · 100 %</b><span class="was">0 fel; 52 % automatiskt i trådtunga test, ≈ 70 % väntat i riktigt spel</span></div>
+    <div class="kpi"><span>Dart, mätfel (projicerat)</span><b>median 0,5 mm</b><span class="was">max 2,2 mm; kalibreringsförskjutning 0,2–0,9 mm per uppstart</span></div>
+    <div class="kpi"><span>Mätrand, projicerat</span><b>48/50 · 96 %</b><span class="was">regeln ensam 30/50 · 60 %; tillsammans 50/50</span></div>
+    <div class="kpi"><span>Burkspelet, riktiga idag</span><b>5/8 · 63 %</b><span class="was">0 fel, 3 avstått</span></div>
+    <div class="kpi"><span>Ballonger, riktiga idag</span><b>0/10 · 0 %</b><span class="was">0 fel; orsak: rörliga glansprickar. Beslut: frys bilden vid skott</span></div>
+  </div>
 </section>
 
 <section>
@@ -168,6 +176,17 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Burkspelet</td><td class="n">8</td><td class="n">5 rätt, 0 fel</td><td class="n">4/8</td><td class="n"><b>14</b> (burkar som flyger iväg ändrar bilden)</td></tr>
   </table></div>
   <p class="note">Ballonger: randen ser hålen exakt där regeln inte ser något (regeln: dense_no_accepted_dot på alla 10, toppkandidatens kärna under golvet). Burkspelet: randen är inte användbar där spelets bild ändras mellan referens och mätning. Skytten upplevde randen som störande, särskilt i Ballonger, och den kommer efter att spelet redan avgjort skottet. Poäng från randen kräver att spelets objektpositioner vid skottögonblicket används (de sparas redan per skott), och poängen skulle komma cirka 2,5 s sent. Skuggloggningen av de tre måtten: 22 skott loggade, ingen räddning (inget svagt kandidat-fall). Data: <code>/data/skjutbana/real_session_logs/20261126T153530.log</code>, <code>/data/skjutbana/board_audits/20261126/153940_round_end</code>, <code>154343_round_end</code>.</p>
+</section>
+
+<section>
+  <h2>Kinect v1 <small>ny sensor 2026-11-26, PoseWithGuns, påverkar inte träffar</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Test</th><th>Resultat</th></tr>
+    <tr><td class="name">Djup + färg</td><td>640×480, 30 bilder/s vardera (libfreenect, egen ctypes-koppling), djup inpassat mot färg i mm</td></tr>
+    <tr><td class="name">4K-träffkameran samtidigt</td><td>24,75 → 24,4 bilder/s, inga extra luckor (delad USB2-buss, en enda USB-styrkrets)</td></tr>
+    <tr><td class="name">Skelett (MediaPipe Pose)</td><td>17–35 ms per bild på processorn, egen Python-miljö</td></tr>
+    <tr><td class="name">Takmonterad, upp och ned</td><td>Accelerometern känner av det (y ≈ −10 m/s²), bilden vänds automatiskt. Cirka 4 m till dörren: stående och huk spåras bra, knä delvis, liggande inte. Djupbilden visar personen även när skelettet tappas.</td></tr>
+  </table></div>
 </section>
 
 <section>

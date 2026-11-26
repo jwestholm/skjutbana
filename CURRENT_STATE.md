@@ -1,3 +1,15 @@
+## 2026-11-26 — Kinect v1 / PoseWithGuns, step 1: sensor verified (standalone, no gameplay change)
+
+- Xbox 360 Kinect on libfreenect. The ctypes binding `posewithguns/kinect.py` gives colour and depth at 640x480, 30 fps each.
+  It also gives registered depth in mm and reads the accelerometer, so upside-down mounting is detected and the images rotated.
+- Shares the only USB2 bus with the 4K hit camera: 24.75 vs 24.4 fps with both, no extra gaps (new
+  measurement-only app command `cameraStats`).
+- MediaPipe Pose runs in its own venv `~/.venvs/posewithguns` (the app's numpy and OpenCV are untouched): 17–35 ms per frame on CPU.
+- Ceiling-mounted recording (`/data/skjutbana/kinect_recordings/20261126_poses2_ceiling`): standing and crouching
+  tracked, kneeling partly, lying not. A person partly hidden by the door frame was missed. Depth shows people the
+  skeleton misses.
+- Details: `posewithguns/README.md`, `HARDWARE.md`.
+
 ## 2026-11-26 — Dart game (new, `content/games/dart/`)
 
 - 1–6 players (default 2); 301/501/701 (straight/double in; straight/double/master out; legs), Cricket, Around the
