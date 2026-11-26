@@ -43,9 +43,24 @@ TOP_K = 3
 # residue at earlier holes after a reference update <= 0.7 (area 2-6 px) -> 15/20 audio-only controls "found" a hole
 # without it.  Chosen on scan2, validated on later runs.  Real pellet holes still need physical validation.
 MIN_MASS = float(os.environ.get("SKJUTBANA_ILLUM_MIN_MASS", "1.5"))
+MAX_NOISE_MAD = 0.03        # lit/ref relative noise; ~0.007 normal, 0.07 = reference of different content -> invalid
+MIN_LIT_FRAMES = 3          # a pass with fewer fully lit frames for some pixel is not a valid measurement
 
 
-def mode() -> str | None:
+def _game(scene):
+    try:
+        from src.engine.test_shots import _inner
+        return getattr(_inner(scene), "game", None) if scene is not None else None
+    except Exception:
+        return None
+
+
+def mode(scene=None) -> str | None:
+    """A game may opt in with attribute `illum_assist = "scan" | "circles" | "off"` (wins over the env)."""
+    g = getattr(_game(scene), "illum_assist", None)
+    if isinstance(g, str) and g.strip().lower() in ("scan", "circles", "off"):
+        m = g.strip().lower()
+        return None if m == "off" else m
     m = os.environ.get("SKJUTBANA_ILLUM_ASSIST", "").strip().lower()
     return m if m in ("scan", "circles") else None
 
@@ -64,6 +79,9 @@ class IllumAssist:
         self.candidates: dict = {}        # peak_ts -> camera xy list
         self.results: list[dict] = []
         self.last_peak = 0.0
+        self.seq = 0                      # number of results recorded so far (results_since)
+        self.gen = 0                      # bumped by reset(); a pass of an older generation is discarded
+        self._scene = None
         self._subscribed = False
         self._lock = threading.Lock()
 
@@ -104,11 +122,30 @@ class IllumAssist:
                 self.candidates.setdefault(round(float(peak), 3), pts)
 
     # ------------------------------------------------------------------ main-thread driver (last step before flip)
+    def results_since(self, seq: int) -> tuple[int, list[dict]]:
+        """For games (main thread): results recorded after sequence number `seq` -> (new seq, results)."""
+        with self._lock:
+            n, k = self.seq, min(max(0, self.seq - seq), len(self.results))
+            return n, [dict(r) for r in self.results[len(self.results) - k:]]
+
+    def reset(self) -> None:
+        """Forget the reference (a game moved its board / started a new leg): next pass is a fresh reference."""
+        # also while a pass is running: that pass belongs to the old board and is discarded (generation check)
+        self.gen += 1
+        self.ref, self.ref_crop, self.ref_checked = None, None, False
+        self.pending.clear()
+        if self.state == "pass":
+            self.state, self.frames = "idle", []
+        _GY.clear()          # camera->game maps are rebuilt from the current calibration
+
     def render(self, screen, scene=None) -> None:
-        m = mode()
+        m = mode(scene)
         if m is None or screen is None:
+            if m is None and self.state == "idle":
+                self.ref, self.ref_crop, self.ref_checked = None, None, False
             return
         self._subscribe()
+        self._scene = scene
         vp = _viewport(scene)
         if vp is None:
             if self.state == "idle":
@@ -136,7 +173,8 @@ class IllumAssist:
                 kind = "reference" if self.ref is None else "reference_check"
                 self._start(dict(kind=kind, mode="scan", vp=vp), now)
             return
-        if not self.pending or now - self.pending[0]["peak_ts"] < SETTLE_AFTER_PEAK_S:
+        settle = getattr(_game(self._scene), "illum_settle_s", None) or SETTLE_AFTER_PEAK_S
+        if not self.pending or now - self.pending[0]["peak_ts"] < settle:
             return
         shot = self.pending.pop(0)
         self.pending.clear()                                       # one measurement per burst
@@ -158,9 +196,26 @@ class IllumAssist:
         self._start(info, now)
 
     def _start(self, info, now) -> None:
+        # A game may restrict the sweep to its play area (game-local x, y, w, h) and give the band content: a surface of
+        # exactly that size (per-pixel alpha; only fully opaque pixels are measured).  It must be identical every pass.
+        g = _game(self._scene)
+        rect = getattr(g, "illum_assist_rect", None)
+        if rect is not None and info["mode"] == "scan":
+            info["rect"] = tuple(float(v) for v in rect)
+            surf = getattr(g, "illum_assist_surface", None)
+            if surf is not None:
+                try:
+                    import pygame
+                    info["surface"] = surf
+                    info["alpha"] = pygame.surfarray.array_alpha(surf).T.copy()     # (h, w)
+                except Exception:
+                    info.pop("surface", None)
+        info["gen"] = self.gen
         self.pass_info, self.frames, self.t0, self.state = info, [], now, "pass"
         info["t0"] = now
-        info["duration"] = SCAN_S + 0.1 if info["mode"] == "scan" else 2 * CIRCLE_FADE_S + CIRCLE_HOLD_S
+        scan_s = getattr(g, "illum_scan_s", None)          # a game may sweep slower (more lit frames per pixel)
+        info["scan_s"] = float(scan_s) if scan_s else SCAN_S
+        info["duration"] = info["scan_s"] + 0.1 if info["mode"] == "scan" else 2 * CIRCLE_FADE_S + CIRCLE_HOLD_S
 
     # ------------------------------------------------------------------ drawing
     def _draw(self, screen, vp, now) -> None:
@@ -169,24 +224,37 @@ class IllumAssist:
         info = self.pass_info
         ox, oy, w, h = vp
         if info["mode"] == "scan":
-            band = SCAN_BAND * h
-            centre = oy - band / 2 + (h + band) * min(1.0, t / SCAN_S)
+            rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, w, h)
+            top, left = oy + ry, int(round(ox + rx))
+            surf = info.get("surface")
+            band = SCAN_BAND * rh
+            centre = top - band / 2 + (rh + band) * min(1.0, t / info.get("scan_s", SCAN_S))
             soft = SCAN_SOFT * band
-            y0, y1 = int(max(oy, centre - band / 2)), int(min(oy + h, centre + band / 2))
+            y0, y1 = int(max(top, centre - band / 2)), int(min(top + rh, centre + band / 2))
             for y in range(y0, y1):
                 d = band / 2 - abs(y + 0.5 - centre)           # distance inside the band edge
                 a = 1.0 if d >= soft else max(0.0, d / soft)
                 a = a * a * (3 - 2 * a)                          # smoothstep
                 if a <= 0:
                     continue
+                if surf is not None:
+                    sy = int(round(y - top))
+                    if not 0 <= sy < surf.get_height():
+                        continue
+                    row = surf.subsurface((0, sy, surf.get_width(), 1))
+                    if a < 0.999:
+                        row = row.copy()
+                        row.set_alpha(int(255 * a))
+                    screen.blit(row, (left, y))
+                    continue
                 lv = int(LEVEL * a)
                 if a >= 0.999:
-                    pygame.draw.line(screen, (lv, lv, lv), (int(ox), y), (int(ox + w) - 1, y))
+                    pygame.draw.line(screen, (lv, lv, lv), (left, y), (left + int(rw) - 1, y))
                 else:
                     # soft edge: blend toward the band level over the current content
-                    s = _row_surface(int(w))
+                    s = _row_surface(int(rw))
                     s.set_alpha(int(255 * a))
-                    screen.blit(s, (int(ox), y))
+                    screen.blit(s, (left, y))
         else:
             f, hold = CIRCLE_FADE_S, CIRCLE_HOLD_S
             env = min(1.0, t / f) if t < f else (1.0 if t < f + hold else max(0.0, 1 - (t - f - hold) / f))
@@ -221,11 +289,15 @@ class IllumAssist:
         t = time.perf_counter()
         out = dict(info)
         out.pop("vp", None)
+        out.pop("surface", None)
+        out.pop("alpha", None)
         try:
             crop = self.ref_crop or _viewport_crop(info["vp"], frames[0].frame_bgr.shape if frames else None)
             if crop is None or len(frames) < 3:
                 raise RuntimeError(f"no crop or too few frames ({len(frames)})")
             x0, y0, x1, y1 = crop
+            if info.get("gen", self.gen) != self.gen:
+                raise RuntimeError("discarded: reset during the pass")
             comp, n_used = _composite(info, frames, crop)
             out["frames"] = len(frames)
             out["min_lit_frames"] = n_used
@@ -249,7 +321,10 @@ class IllumAssist:
                 scope = lit if mask is None else (lit & mask)
                 holes, diag = find_new_holes(self.ref, comp, FlashConfig(), max_holes=8, valid_mask=scope)
                 out["weak_blobs"] = sum(1 for hh in holes if hh["mass"] < MIN_MASS)
-                holes = [hh for hh in holes if hh["mass"] >= MIN_MASS][:3]
+                holes = [hh for hh in holes if hh["mass"] >= MIN_MASS]
+                out["n_holes"] = len(holes)                      # complete count (the list below is capped)
+                out["valid"] = bool(n_used >= MIN_LIT_FRAMES and diag.get("noise_mad", 0) <= MAX_NOISE_MAD)
+                holes = holes[:3]
                 for hh in holes:
                     cx, cy = hh["x"] + x0, hh["y"] + y0
                     g = _camera_to_game(cx, cy)
@@ -258,7 +333,8 @@ class IllumAssist:
                 out.update(holes=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in hh.items()} for hh in holes],
                            threshold=round(diag.get("threshold", 0), 4), noise_mad=round(diag.get("noise_mad", 0), 4))
                 if info["kind"] == "reference_check":
-                    self.ref_checked = True
+                    # the null control (no shot) must find nothing with enough light, otherwise check again
+                    self.ref_checked = bool(out["valid"] and not out["n_holes"])
                 upd = lit if mask is None else (lit & mask)
                 self.ref = np.where(upd > 0, comp, self.ref).astype(np.float32)
         except Exception as exc:
@@ -270,8 +346,10 @@ class IllumAssist:
     def _record(self, out) -> None:
         out = {k: v for k, v in out.items() if k != "vp"}
         out["ts"] = round(time.time(), 3)
-        self.results.append(out)
-        del self.results[:-500]
+        with self._lock:
+            self.results.append(out)
+            del self.results[:-500]
+            self.seq += 1
         print("[ILLUM-ASSIST] " + json.dumps(out), flush=True)
 
 
@@ -298,7 +376,31 @@ def _game_y_map(crop):
     grid = np.where(np.isnan(grid), np.nanmedian(grid), grid)
     full = cv2.resize(grid, (len(xs) * step, len(ys) * step), interpolation=cv2.INTER_LINEAR)
     out = full[:y1 - y0, :x1 - x0]
-    _GY.clear()
+    for k in [k for k in _GY if k[0] != crop and k != ("x", crop)]:
+        _GY.pop(k, None)
+    _GY[key] = out
+    return out
+
+
+def _game_x_map(crop):
+    """Game x for every camera pixel of the crop (same scheme as _game_y_map)."""
+    import cv2
+    key = ("x", crop)
+    if key in _GY:
+        return _GY[key]
+    x0, y0, x1, y1 = crop
+    step = 24
+    xs, ys = np.arange(x0, x1 + step, step), np.arange(y0, y1 + step, step)
+    grid = np.full((len(ys), len(xs)), np.nan, np.float32)
+    for j, cy in enumerate(ys):
+        for i, cx in enumerate(xs):
+            g = _camera_to_game(cx, cy)
+            if g is not None:
+                grid[j, i] = g[0]
+    if np.isnan(grid).all():
+        raise RuntimeError("no camera->game mapping")
+    grid = np.where(np.isnan(grid), np.nanmedian(grid), grid)
+    out = cv2.resize(grid, (len(xs) * step, len(ys) * step), interpolation=cv2.INTER_LINEAR)[:y1 - y0, :x1 - x0]
     _GY[key] = out
     return out
 
@@ -312,17 +414,32 @@ def _composite(info, frames, crop):
     stack = np.stack([f.frame_bgr[y0:y1, x0:x1, 1] for f in frames]).astype(np.float32)
     rt = np.array([f.timestamp - LATENCY_S for f in frames]) - t0          # render time of each frame
     if info["mode"] == "scan":
-        h = info["vp"][3]
-        band = SCAN_BAND * h
-        flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * h
-        centre = -band / 2 + (h + band) * np.clip(rt / SCAN_S, 0, 1)        # game y of the band centre
+        rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, info["vp"][2], info["vp"][3])
+        band = SCAN_BAND * rh
+        flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rh
+        scan_s = info.get("scan_s", SCAN_S)
+        centre = ry - band / 2 + (rh + band) * np.clip(rt / scan_s, 0, 1)   # game y of the band centre
         gy = _game_y_map(crop)
+        region = None
+        if info.get("rect") is not None:
+            gx = _game_x_map(crop)
+            ix, iy = np.floor(gx - rx).astype(np.int32), np.floor(gy - ry).astype(np.int32)
+            region = (ix >= 1) & (iy >= 1) & (ix < int(rw) - 1) & (iy < int(rh) - 1)
+            alpha = info.get("alpha")
+            if alpha is not None:
+                ok = np.zeros(gy.shape, bool)
+                ok[region] = alpha[iy[region], ix[region]] >= 250
+                # erode by ~2 game px so a blended rim never counts as lit
+                import cv2
+                region = cv2.erode(ok.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
         acc = np.zeros(gy.shape, np.float32)
         cnt = np.zeros(gy.shape, np.float32)
         for k in range(len(frames)):
-            if rt[k] < 0 or rt[k] > SCAN_S:
+            if rt[k] < 0 or rt[k] > scan_s:
                 continue
             sel = np.abs(gy - centre[k]) <= flat_half
+            if region is not None:
+                sel &= region
             acc[sel] += stack[k][sel]
             cnt[sel] += 1
         comp = np.where(cnt > 0, acc / np.maximum(cnt, 1), 0).astype(np.float32)

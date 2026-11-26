@@ -33,6 +33,47 @@ def scan_frames(rng, t0, dots=(), animated=False, fps=25):
     return out
 
 
+def rect_frames(rng, t0, rect, tex, alpha, dots=(), fps=25):
+    """Band shows the game's own lit surface (tex) only inside rect; everything else is bright animated content."""
+    rx, ry, rw, rh = rect
+    band = ia.SCAN_BAND * rh
+    out = []
+    for k in range(int((ia.SCAN_S + 0.1) * fps)):
+        rt = k / fps
+        c = ry - band / 2 + (rh + band) * min(1.0, rt / ia.SCAN_S)
+        g = rng.uniform(150, 240, (H, W)).astype(np.float32)
+        yy, xx = np.mgrid[0:H, 0:W]
+        inside = (xx >= rx) & (xx < rx + rw) & (yy >= ry) & (yy < ry + rh) & (np.abs(yy - c) <= band / 2)
+        sub = np.zeros((H, W), np.float32)
+        sub[ry:ry + rh, rx:rx + rw] = tex
+        al = np.zeros((H, W), np.float32)
+        al[ry:ry + rh, rx:rx + rw] = alpha
+        g = np.where(inside & (al > 250), sub, g)
+        g = (g + rng.normal(0, 2, g.shape)).clip(0, 255).astype(np.uint8)
+        for d in dots:
+            cv2.circle(g, d, 2, 20, -1)
+        out.append(S(frame_bgr=np.dstack([g, g, g]), timestamp=t0 + rt + ia.LATENCY_S))
+    return out
+
+
+def rect_case():
+    rect = (100, 60, 200, 160)
+    rng = np.random.default_rng(5)
+    tex = rng.uniform(140, 230, (160, 200)).astype(np.float32)        # fixed textured "board"
+    yy, xx = np.mgrid[0:160, 0:200]
+    alpha = np.where(((xx - 100) / 100) ** 2 + ((yy - 80) / 80) ** 2 <= 1, 255, 0).astype(np.uint8)
+    a = ia.IllumAssist()
+    a.ref_crop = (0, 0, W, H)
+    info = lambda kind, t0: dict(kind=kind, mode="scan", vp=VP, t0=t0, peak_ts=t0, rect=rect, alpha=alpha)
+    for kind, t0, dots in (("reference", 10.0, ()), ("reference_check", 20.0, ()),
+                           ("measure", 30.0, [(200, 140), (30, 30)])):      # one inside the board, one outside the rect
+        a._process(info(kind, t0), rect_frames(np.random.default_rng(int(t0)), t0, rect, tex, alpha, dots))
+    r = a.results[-1]
+    assert a.ref_checked and r["n_holes"] == 1 and r["valid"], r
+    h = r["holes"][0]
+    assert abs(h["x"] - 200) < 1 and abs(h["y"] - 140) < 1, r
+
+
 def run(a, kind, t0, **kw):
     a._process(dict(kind=kind, mode="scan", vp=VP, t0=t0, peak_ts=t0), scan_frames(np.random.default_rng(int(t0)), t0, **kw))
     return a.results[-1]
@@ -40,7 +81,9 @@ def run(a, kind, t0, **kw):
 
 def main():
     gy = np.repeat(np.arange(H, dtype=np.float32)[:, None], W, axis=1)
-    with patch.object(ia, "_game_y_map", return_value=gy):
+    gx = np.repeat(np.arange(W, dtype=np.float32)[None, :], H, axis=0)
+    with patch.object(ia, "_game_y_map", return_value=gy), patch.object(ia, "_game_x_map", return_value=gx):
+        rect_case()
         for animated in (False, True):
             a = ia.IllumAssist()
             a.ref_crop = (0, 0, W, H)
@@ -53,6 +96,14 @@ def main():
             assert len(h) == 1 and abs(h[0]["x"] - 250) < 1 and abs(h[0]["y"] - 180) < 1, (animated, r)
             r = run(a, "measure", 40.0, dots=[(250, 180)], animated=animated)
             assert not r["holes"], (animated, r)                             # reference updated
+        # a null control that finds a new blob must NOT validate the reference (Codex 2026-11-26)
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        run(a, "reference", 50.0)
+        r = run(a, "reference_check", 60.0, dots=[(200, 150)])
+        assert r["n_holes"] == 1 and not a.ref_checked, r
+        r = run(a, "reference_check", 70.0, dots=[(200, 150)])
+        assert r["n_holes"] == 0 and a.ref_checked and r["valid"], r
         # too few frames -> error, never a hole
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)
