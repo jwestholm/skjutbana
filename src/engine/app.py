@@ -318,6 +318,27 @@ class App:
 
         command.reply_error(f"Unknown command: {command.command}")
 
+    def _auto_board_audit(self, old_scene, new_scene) -> None:
+        """Real-session mode (SKJUTBANA_BOARD_AUDIT=1): white board photo when a game starts and when it is left,
+        so every game's real round labels itself.  Games that run their own audits (board_audit_managed) are skipped."""
+        try:
+            from src.engine.board_audit import board_audit, enabled
+            if not enabled():
+                return
+            def game_of(scene):
+                inner = getattr(scene, "inner", None) or scene
+                return getattr(inner, "game", None)
+            from src.engine.settings import load_viewport_rect
+            vp = load_viewport_rect()
+            size = (float(vp.w), float(vp.h))
+            old_game, new_game = game_of(old_scene), game_of(new_scene)
+            if old_game is not None and not getattr(old_game, "board_audit_managed", False):
+                board_audit.request_when_ready("round_end", size)
+            elif new_game is not None and not getattr(new_game, "board_audit_managed", False):
+                board_audit.request_when_ready("round_start", size)
+        except Exception as exc:
+            print(f"[BOARD-AUDIT] auto audit skipped: {exc}", flush=True)
+
     def _handle_start_game(self, command):
         """Queued main-thread start of a registered menu game."""
         try:
@@ -569,9 +590,11 @@ class App:
         pygame.display.set_caption(caption)
 
     def _switch_to(self, new_scene) -> None:
+        old_scene = self.scene
         self.scene.on_exit()
         self.scene = new_scene
         self.scene.on_enter()
+        self._auto_board_audit(old_scene, new_scene)
         self._sync_runtime_services(force=True)
         self._apply_scene_led()
         self._update_window_caption()

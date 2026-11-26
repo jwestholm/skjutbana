@@ -85,6 +85,20 @@ class BoardAudit:
         print(f"[BOARD-AUDIT] start label={self.label}", flush=True)
         return {"started": True, "label": self.label}
 
+    def request_when_ready(self, label: str, viewport=None) -> None:
+        """Queue an audit; retried every frame until the engine has no open shot (e.g. ESC right after a shot)."""
+        self.pending = (label, viewport, time.time())
+
+    def _try_pending(self) -> None:
+        p = getattr(self, "pending", None)
+        if p is None or self.state != "idle":
+            return
+        if time.time() - p[2] > 30.0:          # give up quietly after 30 s
+            self.pending = None
+            return
+        if self.request(p[0], viewport=p[1]).get("started"):
+            self.pending = None
+
     @property
     def active(self) -> bool:
         return self.state == "white"
@@ -103,6 +117,8 @@ class BoardAudit:
 
     # ------------------------------------------------------------------ render (last step before flip)
     def render(self, screen) -> None:
+        if self.state != "white":
+            self._try_pending()
         if self.state != "white":
             return
         screen.fill(WHITE)

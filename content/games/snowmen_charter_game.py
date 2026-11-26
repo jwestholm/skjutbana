@@ -169,6 +169,7 @@ def build_sounds():
 class SnowmenCharterGame:
     owns_hit_presentation = True
     colorsafe = "off"          # own pale palette (docs/COLORSAFE.md)
+    board_audit_managed = True # audits before the first and after the last shot (not on scene enter/exit)
 
     def __init__(self, game_root: str, viewport: pygame.Rect) -> None:
         del game_root
