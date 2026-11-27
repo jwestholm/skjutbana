@@ -132,12 +132,20 @@ class Graphics:
             self.cab.draw(screen, self._cab_model(model))
         if game.phase == "between":
             nm = getattr(game, "between_text", "")
-            self._banner(screen, nm.split(". ")[0] if ". " in nm else nm,
-                         nm.split(". ", 1)[1] + "  (Enter = klar)" if ". " in nm else "Enter = vidare", over_board=True, big=True)
+            if getattr(game, "_mark_required", False):
+                self._banner(screen, "Markera tavlan", nm.split(". ", 1)[1] if ". " in nm else "",
+                             over_board=True, big=True)
+            else:
+                self._banner(screen, nm.split(". ")[0] if ". " in nm else nm,
+                             nm.split(". ", 1)[1] + "  (Enter = klar)" if ". " in nm else "Enter = vidare",
+                             over_board=True, big=True)
+        elif game.confirm is not None:
+            self._draw_confirm(screen, game)              # K / Backspace also work while the board re-references
         elif game.phase == "prepare":
             # on the chalkboard (top), never over the board: the reference sweep is drawn over the board
             why = getattr(game, "prepare_reason", "")
-            self._banner(screen, "Vänta", (f"Sedan: {game.game.player.name}" if game.game else
+            self._banner(screen, "Markera" if why == "markera" else "Vänta",
+                         (f"Sedan: {game.game.player.name}" if game.game else
                                            ("tavlan flyttas" if why == "flytt" else "tavlan förbereds")), at_top=True)
             if game.show is not None:
                 self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
@@ -162,8 +170,10 @@ class Graphics:
 
     def _cab_model(self, m):
         players = [dict(name=p["name"], score=p["score"], legs=p["legs"], active=p["active"],
-                        darts_this_turn=p["darts_this_turn"], avg=p["avg"]) for p in m["players"]]
-        return dict(title=m["title"], players=players, hint=m.get("hint", ""), message=m.get("message", ""))
+                        darts_this_turn=p["darts_this_turn"], avg=p["avg"], marks=p.get("marks"))
+                   for p in m["players"]]
+        return dict(title=m["title"], players=players, hint=m.get("hint", ""), message=m.get("message", ""),
+                    mode=m.get("mode"), legs_to_win=m.get("legs_to_win", 0))
 
     # ------------------------------------------------------------------ overlays (drawn only after a decision)
     def _panel(self, screen, w, h, center=None):
@@ -215,9 +225,11 @@ class Graphics:
         c = game.confirm
         f, fs = self._font(30), self._font(19)
         r = self._panel(screen, 420, 190)
-        title = f.render(f"Kontrollera pilen: {c['rec']['reason']}", True, (252, 246, 222))
+        rec = c.get("rec") or {}
+        head = rec.get("title") or (f"Kontrollera pilen: {rec.get('reason')}" if rec.get("reason") else "Kontrollera pilen")
+        title = f.render(head, True, (252, 246, 222))
         if title.get_width() > r.w - 20:
-            title = fs.render(f"Kontrollera pilen: {c['rec']['reason']}", True, (252, 246, 222))
+            title = fs.render(head, True, (252, 246, 222))
         screen.blit(title, title.get_rect(midtop=(r.centerx, r.y + 12)))
         x = r.x + 20
         y = r.y + 64
@@ -231,7 +243,7 @@ class Graphics:
                 pygame.draw.rect(screen, (236, 226, 190), box, 1, border_radius=6)
             screen.blit(lab, (x, y))
             x = box.right + 10
-        for k, line in enumerate(["← → välj fält, Enter = räkna valt fält",
+        for k, line in enumerate(["Vänster/höger: välj fält · Enter: räkna valt fält",
                                   "M = miss   ·   R = räknas inte, skjut igen"]):
             t = fs.render(line, True, (220, 214, 190))
             screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 118 + 26 * k)))
@@ -243,5 +255,6 @@ class Graphics:
     def _draw_setup(self, screen, game):
         rows = game.setup_rows()
         sel = game.setup_row % len(rows)
-        RC.draw_setup(screen, self.vp, "Dart", [(a, b, i == sel) for i, (a, b, _k) in enumerate(rows)],
-                      footer="Upp/ner: välj · Vänster/höger: ändra · Enter: starta · Esc: meny")
+        title = "Dart" if getattr(game, "setup_page", 0) == 0 else "Dart – mätning och tavla"
+        RC.draw_setup(screen, self.vp, title, [(a, b if b != "" else None, i == sel) for i, (a, b, _k) in enumerate(rows)],
+                      footer="Upp/ner: välj · Vänster/höger: ändra · Enter: starta · Tab: fler val · Esc: meny")

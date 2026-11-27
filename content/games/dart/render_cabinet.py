@@ -577,9 +577,19 @@ class Cabinet:
         msg = model.get("message")
         bottom = H - 24  # keep clear of the chalk/eraser on the tray (text was cut on the wall, 2026-11-26)
         if msg:
-            ms = L.fit_size(str(msg), 24, W - 2 * pad, 14)
-            r = L.text(str(msg), (W // 2, bottom), ms, CHALK_PINK, anchor="midbottom")
-            bottom = r.top - 2
+            # all text must be visible (Jimmy 2026-11-27): a message too wide even at the minimum size wraps to
+            # two lines instead of being cut at the chalkboard edges ("Markera tavlan. Därefter Spelare 1")
+            msg, mw = str(msg), W - 2 * pad - 8
+            lines = [msg]
+            if L.text_size(msg, 16)[0] > mw and " " in msg:
+                words = msg.split(" ")
+                cut = min(range(1, len(words)), key=lambda i: max(L.text_size(" ".join(words[:i]), 16)[0],
+                                                                  L.text_size(" ".join(words[i:]), 16)[0]))
+                lines = [" ".join(words[:cut]), " ".join(words[cut:])]
+            ms = min(L.fit_size(ln, 24, mw, 11) for ln in lines)
+            for ln in reversed(lines):
+                r = L.text(ln, (W // 2, bottom), ms, CHALK_PINK, anchor="midbottom")
+                bottom = r.top - 2
         if hint:
             lines = _wrap_hint(str(hint))
             hs = min(L.fit_size(ln, 25, W - 2 * pad - 10, 14) for ln in lines)
@@ -592,6 +602,8 @@ class Cabinet:
             bottom = box.top - 8
 
         players = list(model.get("players", []))[:6]
+        if model.get("mode") == "cricket" and players and players[0].get("marks") is not None:
+            bottom = self._draw_cricket(L, players, pad, W, bottom)
         n = max(1, len(players))
         avail = bottom - y
         row_h = avail / n
@@ -603,6 +615,43 @@ class Cabinet:
                 yy = int(top + row_h) - 1
                 L.stroke([(pad + 4, yy), (W - pad - 4, yy + 0.5)], 1.5, CHALK_WHITE, alpha=0.30, seed=40 + i)
         return L.finish(self._grain)
+
+    def _draw_cricket(self, L: ChalkLayer, players, pad: int, W: int, bottom: int) -> int:
+        """Cricket marks table (2026-11-27: the marks were scored but never shown): rows 20..15 and B, one column
+        per player, chalk / X and circled X; the active player's column in yellow, numbers closed by all dimmed."""
+        nums = (20, 19, 18, 17, 16, 15, 25)
+        n = len(players)
+        lab_w = 34
+        col_w = min(40.0, (W - 2 * pad - lab_w) / n)
+        rh = 19 if n <= 4 else 17
+        top = bottom - rh * (len(nums) + 1) - 4
+        x_lab = pad + 4
+        x_col0 = pad + lab_w + (W - 2 * pad - lab_w - col_w * n) / 2
+        for j, p in enumerate(players):
+            cx = x_col0 + (j + 0.5) * col_w
+            act = bool(p.get("active"))
+            L.text(str(j + 1), (cx, top + rh / 2), 17, CHALK_YELLOW if act else CHALK_DIM, anchor="center")
+        for i, num in enumerate(nums):
+            cy = top + (i + 1.5) * rh
+            marks = [min(3, int((p.get("marks") or {}).get(num, (p.get("marks") or {}).get(str(num), 0)) or 0))
+                     for p in players]
+            closed_all = all(m >= 3 for m in marks)
+            L.text("B" if num == 25 else str(num), (x_lab, cy), 18, CHALK_DIM if closed_all else CHALK_WHITE,
+                   anchor="midleft", alpha=0.5 if closed_all else 0.95)
+            for j, (p, m) in enumerate(zip(players, marks)):
+                cx = x_col0 + (j + 0.5) * col_w
+                col = CHALK_YELLOW if p.get("active") else CHALK_WHITE
+                a = 0.5 if closed_all else 0.95
+                cell = min(rh, col_w)
+                h = cell * 0.30
+                if m >= 1:
+                    L.stroke([(cx - h, cy + h), (cx + h, cy - h)], 2.2, col, a, seed=200 + i * 7 + j)
+                if m >= 2:
+                    L.stroke([(cx - h, cy - h), (cx + h, cy + h)], 2.2, col, a, seed=300 + i * 7 + j)
+                if m >= 3:
+                    L.dot((cx, cy), cell * 0.46, col, filled=False, alpha=a)
+        L.stroke([(pad + 4, top - 3), (W - pad - 4, top - 2.5)], 1.5, CHALK_WHITE, alpha=0.30, seed=99)
+        return int(top - 8)
 
     def _draw_player(self, L: ChalkLayer, p: dict, row: pygame.Rect, pad: int, legs_to_win, n: int, idx: int):
         """One scoreboard row.  Text sprites are ink-cropped, so anchors are optical."""
@@ -783,26 +832,32 @@ def draw_setup(screen: pygame.Surface, rect, title: str, rows: Sequence[Tuple[st
         top = r.bottom + 26
         bottom = H - (44 if footer else 16)
         n = max(1, len(rows))
-        rh = min(64, (bottom - top) / n)
-        fs = int(max(18, min(30, rh * 0.52)))
+        rh = min(66, (bottom - top) / n)
+        fs = int(max(20, min(36, rh * 0.62)))          # 2026-11-27: readable on the wall (was 18-30)
         lx, rx = 70, W - 70
+        # one label size for the whole page (the largest that fits every label) - even, calm rows
+        lab_w, val_w = int((rx - lx) * 0.58), int((rx - lx) * 0.42)
+        lab_fs = min([fs] + [L.fit_size(str(r[0]), fs, lab_w - 10, 14) for r in rows])
+        val_fs = min([fs] + [L.fit_size(str(r[1]), fs, val_w - 50, 14) for r in rows if r[1] is not None])
         for i, (label, value, sel) in enumerate(rows):
             cy = top + rh * i + rh / 2
             col = CHALK_YELLOW if sel else CHALK_WHITE
-            a = 1.0 if sel else 0.82
+            a = 1.0 if sel else 0.95
             if sel:
                 L.box(pygame.Rect(lx - 30, int(cy - rh / 2 + 5), rx - lx + 60, int(rh - 10)), CHALK_YELLOW, 2, 0.75, seed=20 + i)
                 L.arrow((lx - 12, cy), 18, CHALK_YELLOW, 3, seed=30 + i)
-            L.text(str(label), (lx, cy), fs, col, anchor="midleft", alpha=a, max_w=(rx - lx) // 2)
+            half = (rx - lx) // 2
+            L.text(str(label), (lx, cy), lab_fs, col, anchor="midleft", alpha=a, max_w=lab_w - 10)
             if value is not None:
                 vs = str(value)
-                vw = L.text_size(vs, fs)[0]
+                vfs = val_fs                                      # the value never runs into the label
+                vw = L.text_size(vs, vfs)[0]
                 vx = rx - 22
-                L.text(vs, (vx - 4, cy), fs, col, anchor="midright", alpha=a)
-                L.triangle((vx + 8, cy), fs * 0.5, +1, col, alpha=0.9 * a, seed=40 + i)
-                L.triangle((vx - vw - 20, cy), fs * 0.5, -1, col, alpha=0.9 * a, seed=50 + i)
+                L.text(vs, (vx - 4, cy), vfs, col, anchor="midright", alpha=a)
+                L.triangle((vx + 8, cy), vfs * 0.5, +1, col, alpha=0.9 * a, seed=40 + i)
+                L.triangle((vx - vw - 20, cy), vfs * 0.5, -1, col, alpha=0.9 * a, seed=50 + i)
         if footer:
-            L.text(str(footer), (W // 2, H - 12), 17, CHALK_DIM, anchor="midbottom", max_w=W - 40)
+            L.text(str(footer), (W // 2, H - 12), 22, CHALK_WHITE, anchor="midbottom", max_w=W - 40, alpha=0.85)
         bg.blit(L.finish(), inner.topleft)
         surf = bg
         _setup_cache[key] = surf

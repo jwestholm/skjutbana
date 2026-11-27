@@ -13,6 +13,8 @@ export SKJUTBANA_SOURCE_RECORD_WINDOW=1
 # Idle heartbeat frame every 10 s (default 2 s cost ~4 GB/hour while waiting); shot windows are unchanged.
 export SKJUTBANA_SOURCE_RECORD_WINDOW_HEARTBEAT_S=${SKJUTBANA_SOURCE_RECORD_WINDOW_HEARTBEAT_S:-10}
 export SKJUTBANA_BOARD_AUDIT=1
+# Lit composites of every illumination pass (scan/ring/objects) for later verification (tape folds etc.); small PNGs.
+export SKJUTBANA_ILLUM_SAVE_DIR=${SKJUTBANA_ILLUM_SAVE_DIR:-/data/skjutbana/illum_composites/$(date +%Y%m%dT%H%M%S)}
 # The engine's decision log is kept with the recordings (automatic real-shot truth needs it; see automation/nightly_real.py).
 mkdir -p /data/skjutbana/real_session_logs
 LOG=/data/skjutbana/real_session_logs/$(date +%Y%m%dT%H%M%S).log

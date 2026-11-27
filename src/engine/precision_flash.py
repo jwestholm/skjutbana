@@ -258,6 +258,12 @@ def find_new_holes(reference: np.ndarray, post: np.ndarray, cfg: FlashConfig, *,
             continue
         holes.append(dict(x=float((xs * weights).sum() / total), y=float((ys * weights).sum() / total),
                           peak=float(weights.max()), mass=total, area=area))
+        # darkest core: centroid of the pixels >= 70 % of the blob's peak darkening (2026-11-27, tape-fold shot:
+        # the change centroid was pulled ~12 camera px along the lifted tape; the core matched the hole)
+        core = weights >= 0.7 * float(weights.max())
+        cw = weights[core]
+        holes[-1]['core_x'] = float((xs[core] * cw).sum() / cw.sum())
+        holes[-1]['core_y'] = float((ys[core] * cw).sum() / cw.sum())
         if valid_mask is not None:
             radius=max(4,int(stats[label,cv2.CC_STAT_WIDTH]),int(stats[label,cv2.CC_STAT_HEIGHT]))
             patch=dark[max(0,int(ys.min())-radius):int(ys.max())+radius+1,

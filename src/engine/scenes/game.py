@@ -90,6 +90,8 @@ class GameScene(Scene):
                 f"{self.script_path} must define create_game(game_root, viewport)"
             )
         self.game = module.create_game(self.game_root, self.viewport)
+        from src.engine.hit_freeze import hit_freeze
+        hit_freeze.reset()
         if hasattr(self.game, "on_enter"):
             self.game.on_enter()
 
@@ -128,6 +130,11 @@ class GameScene(Scene):
         return None
 
     def update(self, dt: float):
+        if self.game is not None:
+            from src.engine.hit_freeze import hit_freeze
+            hit_freeze.poll(self.game)
+            if hit_freeze.active:
+                return None                       # opt-in hit-stop: game time stands still while frozen
         if self.game and hasattr(self.game, "update"):
             result = self.game.update(dt)
             if result is not None:
@@ -141,6 +148,8 @@ class GameScene(Scene):
 
         old_clip = screen.get_clip()
         screen.set_clip(self.viewport)
-        if hasattr(self.game, "render"):
+        from src.engine.hit_freeze import hit_freeze
+        if not hit_freeze.draw(screen, self.viewport) and hasattr(self.game, "render"):
             self.game.render(screen)
+            hit_freeze.capture(screen, self.viewport, self.game)
         screen.set_clip(old_clip)

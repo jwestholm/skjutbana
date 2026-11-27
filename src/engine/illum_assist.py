@@ -44,6 +44,8 @@ TOP_K = 3
 # without it.  Chosen on scan2, validated on later runs.  Real pellet holes still need physical validation.
 MIN_MASS = float(os.environ.get("SKJUTBANA_ILLUM_MIN_MASS", "1.5"))
 MAX_NOISE_MAD = 0.03        # lit/ref relative noise; ~0.007 normal, 0.07 = reference of different content -> invalid
+OBJECT_SETTLE_S = 1.3      # objects mode: light only after the dense decision window (POST up to 1.2 s)
+OBJECT_MARGIN = 3          # game px lit around each object outline (holes on the edge stay measurable)
 MIN_LIT_FRAMES = 3          # a pass with fewer fully lit frames for some pixel is not a valid measurement
 
 
@@ -55,14 +57,40 @@ def _game(scene):
         return None
 
 
+def object_light_settings() -> dict:
+    """content/settings.json "object_light": {"enabled": bool, "precision": [levels], "authority": "shadow"}.
+    Engine-wide (Jimmy 2026-11-27): the precision level of a game decides, the game does nothing."""
+    try:
+        from src.engine.settings import _load_settings_dict
+        d = dict(_load_settings_dict().get("object_light") or {})
+    except Exception:
+        d = {}
+    env = os.environ.get("SKJUTBANA_OBJECT_LIGHT")
+    if env is not None:
+        d["enabled"] = env.strip() not in ("0", "off", "")
+    d.setdefault("enabled", False)
+    d.setdefault("precision", ["OBJECT", "ZONE"])
+    d.setdefault("authority", "shadow")
+    return d
+
+
 def mode(scene=None) -> str | None:
-    """A game may opt in with attribute `illum_assist = "scan" | "circles" | "off"` (wins over the env)."""
-    g = getattr(_game(scene), "illum_assist", None)
-    if isinstance(g, str) and g.strip().lower() in ("scan", "circles", "off"):
+    """A game may opt in with attribute `illum_assist = "scan" | "circles" | "off"` (wins over everything).
+    Otherwise the engine setting object_light lights the shot objects for the configured precision levels."""
+    game = _game(scene)
+    g = getattr(game, "illum_assist", None)
+    if isinstance(g, str) and g.strip().lower() in ("scan", "circles", "objects", "off"):
         m = g.strip().lower()
         return None if m == "off" else m
     m = os.environ.get("SKJUTBANA_ILLUM_ASSIST", "").strip().lower()
-    return m if m in ("scan", "circles") else None
+    if m in ("scan", "circles", "objects"):
+        return m
+    if game is not None:
+        ol = object_light_settings()
+        level = str(getattr(game, "hit_precision", None) or "OBJECT").upper()
+        if ol["enabled"] and level in [str(x).upper() for x in ol["precision"]]:
+            return "objects"
+    return None
 
 
 class IllumAssist:
@@ -77,6 +105,7 @@ class IllumAssist:
         self.t_end = 0.0
         self.pending: list[dict] = []     # shots waiting for a measurement
         self.candidates: dict = {}        # peak_ts -> camera xy list
+        self.objects: dict = {}           # peak_ts -> {shapes, status, object_id} from physical.object_result
         self.results: list[dict] = []
         self.last_peak = 0.0
         self.seq = 0                      # number of results recorded so far (results_since)
@@ -121,6 +150,16 @@ class IllumAssist:
         if pts and peak:
             with self._lock:
                 self.candidates.setdefault(round(float(peak), 3), pts)
+        if ev == "physical.object_result" and peak and not d.get("paired_follower_of"):
+            shapes = []
+            for o in d.get("per_object") or []:
+                oid = o.get("object_id")
+                if not oid or oid == "__dense_shot_viewport__" or not o.get("game_aabb"):
+                    continue
+                shapes.append(dict(object_id=oid, aabb=list(o["game_aabb"]), shape=o.get("shape")))
+            with self._lock:
+                self.objects[round(float(peak), 3)] = dict(shapes=shapes, status=d.get("status"),
+                                                            object_id=d.get("object_id"), shot_id=d.get("shot_id"))
 
     # ------------------------------------------------------------------ main-thread driver (last step before flip)
     def results_since(self, seq: int) -> tuple[int, list[dict]]:
@@ -177,12 +216,24 @@ class IllumAssist:
                 kind = "reference" if self.ref is None else "reference_check"
                 self._start(dict(kind=kind, mode="scan", vp=vp), now)
             return
-        settle = getattr(_game(self._scene), "illum_settle_s", None) or SETTLE_AFTER_PEAK_S
+        settle = getattr(_game(self._scene), "illum_settle_s", None) or (OBJECT_SETTLE_S if m == "objects" else SETTLE_AFTER_PEAK_S)
         if not self.pending or now - self.pending[0]["peak_ts"] < settle:
             return
         shot = self.pending.pop(0)
         self.pending.clear()                                       # one measurement per burst
         info = dict(kind="measure", mode=m, vp=vp, peak_ts=shot["peak_ts"])
+        if m == "objects":
+            with self._lock:
+                key = min(self.objects, key=lambda k: abs(k - shot["peak_ts"]), default=None)
+                obj = self.objects.get(key) if key is not None and abs(key - shot["peak_ts"]) < 0.5 else None
+                self.objects = {k: v for k, v in self.objects.items() if k > now - 30}
+            info["rule"] = None if obj is None else {k: obj.get(k) for k in ("status", "object_id", "shot_id")}
+            if obj and obj["shapes"]:
+                info["shapes"] = obj["shapes"]              # light the game's own objects (frozen at the shot)
+            else:
+                m = "circles"                               # region-less game: light the strongest candidates
+                info["mode"] = "objects"
+                info["fallback"] = "candidates"
         if m == "circles":
             with self._lock:
                 key = min(self.candidates, key=lambda k: abs(k - shot["peak_ts"]), default=None)
@@ -217,6 +268,9 @@ class IllumAssist:
         info["gen"] = self.gen
         self.pass_info, self.frames, self.t0, self.state = info, [], now, "pass"
         info["t0"] = now
+        watch = getattr(g, "illum_watch_points", None)
+        if watch:
+            info["watch"] = [tuple(float(v) for v in w) for w in watch][:60]    # game xy of known holes
         focus = getattr(g, "illum_focus", None)
         if focus is not None and info["mode"] == "scan" and info.get("rect") is not None:
             # ring sweep: lit from the focus point outward (game x, y, px per unit x, px per unit y, max radius units)
@@ -269,6 +323,13 @@ class IllumAssist:
             f, hold = CIRCLE_FADE_S, CIRCLE_HOLD_S
             env = min(1.0, t / f) if t < f else (1.0 if t < f + hold else max(0.0, 1 - (t - f - hold) / f))
             if env <= 0:
+                return
+            if info.get("shapes"):
+                if info.get("_shape_surf") is None:
+                    info["_shape_surf"] = _shapes_surface(info["shapes"], (int(vp[2]), int(vp[3])))
+                ss = info["_shape_surf"]
+                ss.set_alpha(int(255 * env))
+                screen.blit(ss, (int(ox), int(oy)))
                 return
             disc = _disc_surface()
             disc.set_alpha(int(255 * env))
@@ -330,6 +391,7 @@ class IllumAssist:
         out.pop("alpha", None)
         out.pop("_dist", None)
         out.pop("_alpha", None)
+        out.pop("_shape_surf", None)
         try:
             crop = self.ref_crop or _viewport_crop(info["vp"], frames[0].frame_bgr.shape if frames else None)
             if crop is None or len(frames) < 3:
@@ -351,7 +413,14 @@ class IllumAssist:
                 from src.engine.precision_flash import FlashConfig, find_new_holes
                 lit = ((comp > 0) & (self.ref > 25)).astype(np.uint8)     # lit in this pass (0 = never fully lit) and in the reference
                 mask = None
-                if info["mode"] == "circles":
+                if info.get("shapes"):
+                    gxm, gym = _game_x_map(crop), _game_y_map(crop)
+                    gm = _shapes_mask(info["shapes"], (int(info["vp"][2]), int(info["vp"][3])), OBJECT_MARGIN - 1)
+                    ix = np.clip(np.floor(gxm).astype(np.int32), 0, gm.shape[1] - 1)
+                    iy = np.clip(np.floor(gym).astype(np.int32), 0, gm.shape[0] - 1)
+                    inside = (gxm >= 0) & (gym >= 0) & (gxm < gm.shape[1]) & (gym < gm.shape[0])
+                    mask = (gm[iy, ix] & inside).astype(np.uint8)
+                elif info.get("discs"):
                     mask = np.zeros(comp.shape, np.uint8)
                     for x, y in info["discs"]:
                         g = (x - info["vp"][0], y - info["vp"][1])
@@ -372,12 +441,29 @@ class IllumAssist:
                 out["valid"] = bool(n_used >= MIN_LIT_FRAMES and diag.get("noise_mad", 0) <= MAX_NOISE_MAD)
                 holes = holes[:3]
                 for hh in holes:
+                    if hh.get("bipolar_change") and "core_x" in hh:
+                        # moved tape/paper flap next to the hole: the hole is the darkest core, not the centroid
+                        hh["centroid_xy"] = [round(hh["x"] + x0, 2), round(hh["y"] + y0, 2)]
+                        hh["x"], hh["y"] = hh["core_x"], hh["core_y"]
+                        hh["refined"] = "core"
                     cx, cy = hh["x"] + x0, hh["y"] + y0
                     g = _camera_to_game(cx, cy)
                     hh.update(camera_xy=[round(cx, 2), round(cy, 2)],
                               game_xy=None if g is None else [round(g[0], 2), round(g[1], 2)])
                 out.update(holes=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in hh.items()} for hh in holes],
                            threshold=round(diag.get("threshold", 0), 4), noise_mad=round(diag.get("noise_mad", 0), 4))
+                if info.get("watch") and info["kind"] in ("measure", "reference_check"):
+                    out["watch"] = _watch_points(info, comp, self.ref, crop)
+                if info["kind"] == "measure" and info.get("peak_ts") and (
+                        out.get("n_holes", 0) >= 2 or any(hh.get("bipolar_change") for hh in out.get("holes") or [])):
+                    out["onset"] = _onset_witness(info["peak_ts"], crop)
+                elif info["kind"] == "measure" and info.get("peak_ts") and out.get("n_holes", 0) == 0:
+                    # no new hole on the whole lit area: small changes in the ordinary camera frames (an old hole
+                    # that got bigger = hole in hole; 2026-11-27 real darts: 2 of 4 "Miss?" showed one at the bull,
+                    # null windows without a shot 0/15)
+                    out["quiet_change"] = _quiet_changes(info["peak_ts"], crop)
+                if info["kind"] == "measure" and info.get("mode") == "objects":
+                    _log_object_light(info, out)
                 if info["kind"] == "reference_check":
                     # the null control (no shot) must find nothing with enough light, otherwise check again
                     self.ref_checked = bool(out["valid"] and not out["n_holes"])
@@ -579,6 +665,211 @@ def _last_peak_ts() -> float:
 _DISC = {}
 
 
+def _shape_pixels(sh, size, grow=0):
+    """Boolean mask (h, w) in game px of one frozen object (shape snapshot, else its aabb), grown by `grow` px."""
+    from src.engine.game_objects.geometry import shape_contains
+    w, h = size
+    x, y, bw, bh = sh["aabb"]
+    x0, y0 = max(0, int(np.floor(x)) - grow - 1), max(0, int(np.floor(y)) - grow - 1)
+    x1, y1 = min(w, int(np.ceil(x + bw)) + grow + 2), min(h, int(np.ceil(y + bh)) + grow + 2)
+    m = np.zeros((h, w), bool)
+    if x1 <= x0 or y1 <= y0:
+        return m
+    shape = sh.get("shape")
+    if shape:
+        fast = _raster(shape, (w, h))
+        if fast is not None:
+            m |= fast
+        else:                                            # unknown kind: exact but slow point test
+            for yy in range(y0, y1):
+                for xx in range(x0, x1):
+                    if shape_contains(shape, xx + 0.5, yy + 0.5):
+                        m[yy, xx] = True
+    else:
+        m[max(0, int(y)):min(h, int(y + bh)), max(0, int(x)):min(w, int(x + bw))] = True
+    if grow > 0:
+        import cv2
+        m = cv2.dilate(m.astype(np.uint8), np.ones((2 * grow + 1, 2 * grow + 1), np.uint8)) > 0
+    return m
+
+
+def _raster(shape, size):
+    """Vectorised rasterisation of rect / ellipse / circle / polygon / union snapshots (pixel centres), or None."""
+    import cv2
+    w, h = size
+    kind = str(shape.get("kind", "rect")).lower()
+    if kind == "union":
+        out = np.zeros((h, w), bool)
+        for part in shape.get("parts") or []:
+            r = _raster(part, size)
+            if r is None:
+                return None
+            out |= r
+        return out
+    if kind == "polygon":
+        pts = np.round(np.array(shape.get("points") or [], np.float64) * 16 - 8).astype(np.int32)
+        out = np.zeros((h, w), np.uint8)
+        if len(pts) >= 3:
+            cv2.fillPoly(out, [pts], 1, lineType=cv2.LINE_8, shift=4)
+        return out > 0
+    if kind in ("rect", "ellipse", "circle"):
+        x, y, bw, bh = (float(shape.get(k, 0)) for k in ("x", "y", "width", "height"))
+        x0, y0 = max(0, int(np.floor(x))), max(0, int(np.floor(y)))
+        x1, y1 = min(w, int(np.ceil(x + bw)) + 1), min(h, int(np.ceil(y + bh)) + 1)
+        out = np.zeros((h, w), bool)
+        if x1 <= x0 or y1 <= y0:
+            return out
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float64)
+        px, py = xx + 0.5, yy + 0.5
+        if kind == "rect":
+            inside = (px >= x) & (px < x + bw) & (py >= y) & (py < y + bh)
+        else:
+            if kind == "circle":
+                r = min(bw, bh) / 2.0
+                rx = ry = max(r, 1e-6)
+            else:
+                rx, ry = max(bw / 2.0, 1e-6), max(bh / 2.0, 1e-6)
+            inside = ((px - (x + bw / 2.0)) / rx) ** 2 + ((py - (y + bh / 2.0)) / ry) ** 2 <= 1.0
+        out[y0:y1, x0:x1] = inside
+        return out
+    return None
+
+
+def _shapes_mask(shapes, size, grow=0):
+    m = None
+    for sh in shapes:
+        k = _shape_pixels(sh, size, grow)
+        m = k if m is None else (m | k)
+    return m if m is not None else np.zeros((size[1], size[0]), bool)
+
+
+def _shapes_surface(shapes, size):
+    """Viewport-size surface: flat LEVEL grey over every object (+ margin), transparent elsewhere."""
+    import pygame
+    m = _shapes_mask(shapes, size, OBJECT_MARGIN)
+    surf = pygame.Surface(size, pygame.SRCALPHA)
+    px = pygame.surfarray.pixels3d(surf)
+    px[...] = LEVEL
+    del px
+    al = pygame.surfarray.pixels_alpha(surf)
+    al[...] = (m.T * 255).astype(np.uint8)
+    del al
+    return surf
+
+
+def _onset_witness(peak_ts, crop) -> dict:
+    """One shot, several new dark spots (or a bipolar change): which spot darkened FIRST in the ordinary camera
+    frames around the shot (src/engine/onset_core).  Only reported with >= 2 spots; the earliest spot's core is the
+    pellet, the rest is tape/paper moving (2026-11-27)."""
+    try:
+        from src.engine.camera.camera_manager import camera_manager
+        from src.engine.onset_core import onset_core
+        x0, y0, x1, y1 = crop
+        ring = camera_manager.get_ring_snapshot()
+        pre = [f.frame_bgr[y0:y1, x0:x1, 1].astype(np.float32) for f in ring if peak_ts - 0.4 <= f.timestamp < peak_ts - 0.05]
+        post = [(f.timestamp, f.frame_bgr[y0:y1, x0:x1, 1].astype(np.float32)) for f in ring
+                if peak_ts <= f.timestamp <= peak_ts + 1.1]
+        r = onset_core(pre, post, peak_ts)
+        if len(r.get("blobs") or []) < 2 or r.get("shot") is None:
+            return dict(blobs=len(r.get("blobs") or []), used=False)
+        sh = r["shot"]
+        cx, cy = sh["core_x"] + x0, sh["core_y"] + y0
+        g = _camera_to_game(cx, cy)
+        return dict(blobs=len(r["blobs"]), used=True, onset_s=sh["onset_s"], camera_xy=[round(cx, 2), round(cy, 2)],
+                    game_xy=None if g is None else [round(g[0], 2), round(g[1], 2)],
+                    others=[b["onset_s"] for b in r["blobs"] if b is not sh])
+    except Exception as exc:
+        return dict(error=f"{type(exc).__name__}: {exc}")
+
+
+WATCH_R = 9                 # camera px window around a known hole
+
+
+def _watch_points(info, comp, ref, crop) -> list:
+    """Lit 'photos' of known holes: darkening between the lit reference and this pass inside a small window around
+    every watched point (game xy).  A pellet through an old hole enlarges/darkens it.  Saved as before/after PNG
+    pairs under SKJUTBANA_ILLUM_SAVE_DIR/holes when set."""
+    import cv2
+    x0, y0, x1, y1 = crop
+    out = []
+    root = os.environ.get("SKJUTBANA_ILLUM_SAVE_DIR")
+    for k, (gx, gy) in enumerate(info.get("watch") or []):
+        c = _game_to_camera(gx, gy)
+        if c is None:
+            continue
+        cx, cy = int(round(c[0] - x0)), int(round(c[1] - y0))
+        r = WATCH_R
+        if not (r <= cx < comp.shape[1] - r and r <= cy < comp.shape[0] - r):
+            continue
+        a = comp[cy - r:cy + r + 1, cx - r:cx + r + 1].astype(np.float32)
+        b = ref[cy - r:cy + r + 1, cx - r:cx + r + 1].astype(np.float32)
+        if (a <= 0).any() or float(np.median(b)) <= 25:
+            continue                                  # not fully lit in this pass / not lit in the reference
+        rel = a / np.maximum(b, 1.0)
+        rel = rel / max(float(np.median(rel)), 1e-3)  # local gain: only the hole's own change counts
+        d = 1.0 - rel
+        out.append(dict(game_xy=[round(gx, 2), round(gy, 2)], peak=round(float(d.max()), 4),
+                        mass=round(float(np.clip(d - 0.03, 0, None).sum()), 3),
+                        grown_px=int((d >= 0.08).sum())))
+        if root:
+            try:
+                hd = os.path.join(root, "holes")
+                os.makedirs(hd, exist_ok=True)
+                pair = np.hstack([b, a, np.clip(128 + 400 * d, 0, 255)])
+                cv2.imwrite(os.path.join(hd, f"{time.strftime('%H%M%S')}_{info['kind']}_{k:02d}.png"),
+                            cv2.resize(np.clip(pair, 0, 255).astype(np.uint8), None, fx=6, fy=6,
+                                       interpolation=cv2.INTER_NEAREST))
+            except Exception:
+                pass
+    return out
+
+
+def _quiet_changes(peak_ts, crop) -> list:
+    try:
+        from src.engine.camera.camera_manager import camera_manager
+        from src.engine.onset_core import onset_core
+        x0, y0, x1, y1 = crop
+        ring = camera_manager.get_ring_snapshot()
+        pre = [f.frame_bgr[y0:y1, x0:x1, 1].astype(np.float32) for f in ring if peak_ts - 0.4 <= f.timestamp < peak_ts - 0.05]
+        post = [(f.timestamp, f.frame_bgr[y0:y1, x0:x1, 1].astype(np.float32)) for f in ring
+                if peak_ts <= f.timestamp <= peak_ts + 1.1]
+        out = []
+        for b in onset_core(pre, post, peak_ts).get("blobs", [])[:5]:
+            cx, cy = b["core_x"] + x0, b["core_y"] + y0
+            g = _camera_to_game(cx, cy)
+            out.append(dict(camera_xy=[round(cx, 2), round(cy, 2)], game_xy=None if g is None else [round(g[0], 2), round(g[1], 2)],
+                            peak=round(b["peak"], 4), area=b["area"], onset_s=b["onset_s"]))
+        return out
+    except Exception as exc:
+        return [dict(error=f"{type(exc).__name__}: {exc}")]
+
+
+def _log_object_light(info, out) -> None:
+    """SHADOW: which object the lit measurement would award, next to the rule's decision."""
+    from src.engine.game_objects.geometry import shape_contains
+    holes = []
+    for h in out.get("holes") or []:
+        g = h.get("game_xy")
+        objs = []
+        if g:
+            for sh in info.get("shapes") or []:
+                shape = sh.get("shape")
+                x, y, bw, bh = sh["aabb"]
+                inside = shape_contains(shape, g[0], g[1]) if shape else (x <= g[0] < x + bw and y <= g[1] < y + bh)
+                if inside:
+                    objs.append(sh["object_id"])
+        holes.append(dict(game_xy=g, objects=objs, mass=h.get("mass")))
+    would = None
+    if out.get("valid") and len(holes) == 1 and len(holes[0]["objects"]) == 1:
+        would = holes[0]["objects"][0]
+    line = dict(peak_ts=info.get("peak_ts"), rule=info.get("rule"), lit=("shapes" if info.get("shapes") else "candidates"),
+                objects=[sh["object_id"] for sh in info.get("shapes") or []], holes=holes, n_holes=out.get("n_holes"),
+                valid=out.get("valid"), would_award=would)
+    import sys as _sys
+    _sys.stdout.write("[OBJECT-LIGHT] " + json.dumps(line) + "\n")
+    _sys.stdout.flush()
+
+
 def _disc_surface():
     """Soft grey disc (radius CIRCLE_R game px ~ client px), flat core, smooth edge."""
     import pygame
@@ -607,7 +898,8 @@ def _save(comp, label) -> None:
     try:
         import cv2
         os.makedirs(root, exist_ok=True)
-        cv2.imwrite(os.path.join(root, f"{time.strftime('%H%M%S')}_{label}.png"), np.clip(comp, 0, 255).astype(np.uint8))
+        cv2.imwrite(os.path.join(root, f"{time.strftime('%H%M%S')}_{int(time.time() * 1000) % 1000:03d}_{label}.png"),
+                    np.clip(comp, 0, 255).astype(np.uint8))
     except Exception:
         pass
 

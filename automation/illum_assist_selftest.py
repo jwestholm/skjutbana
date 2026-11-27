@@ -119,6 +119,42 @@ def ring_case():
     assert abs(h["x"] - 180) < 1 and abs(h["y"] - 160) < 1, r
 
 
+def object_frames(rng, t0, lit_mask, dots=(), fps=25):
+    """Objects mode: flat LEVEL grey inside the lit object mask during the hold, bright animation elsewhere."""
+    f, hold = ia.CIRCLE_FADE_S, ia.CIRCLE_HOLD_S
+    out = []
+    for k in range(int((2 * f + hold + 0.1) * fps)):
+        rt = k / fps
+        g = rng.uniform(150, 240, (H, W)).astype(np.float32)
+        if f <= rt <= f + hold:
+            g = np.where(lit_mask, float(ia.LEVEL), g)
+        g = (g + rng.normal(0, 2, g.shape)).clip(0, 255).astype(np.uint8)
+        for d in dots:
+            cv2.circle(g, d, 2, 20, -1)
+        out.append(S(frame_bgr=np.dstack([g, g, g]), timestamp=t0 + rt + ia.LATENCY_S))
+    return out
+
+
+def objects_case():
+    import contextlib, io, json as _json
+    a = ia.IllumAssist()
+    a.ref_crop = (0, 0, W, H)
+    run(a, "reference", 10.0)                                   # full scan reference (static dark game)
+    run(a, "reference_check", 20.0)
+    shapes = [dict(object_id="can", aabb=[200, 120, 40, 60], shape=None),
+              dict(object_id="duck", aabb=[300, 120, 50, 40], shape=None)]
+    lit = ia._shapes_mask(shapes, (W, H), ia.OBJECT_MARGIN)
+    info = dict(kind="measure", mode="objects", vp=VP, t0=30.0, peak_ts=30.0, shapes=shapes,
+                rule=dict(status="UNCERTAIN", object_id=None, shot_id=7))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), patch.object(ia, "_camera_to_game", lambda x, y: (x, y)):
+        a._process(info, object_frames(np.random.default_rng(30), 30.0, lit, dots=[(220, 150), (60, 60)]))
+    line = [l for l in buf.getvalue().splitlines() if l.startswith("[OBJECT-LIGHT]")]
+    assert line, buf.getvalue()
+    d = _json.loads(line[0].split(" ", 1)[1])
+    assert d["would_award"] == "can" and d["valid"] and d["n_holes"] == 1, d     # the dot outside both objects is ignored
+
+
 def run(a, kind, t0, **kw):
     a._process(dict(kind=kind, mode="scan", vp=VP, t0=t0, peak_ts=t0), scan_frames(np.random.default_rng(int(t0)), t0, **kw))
     return a.results[-1]
@@ -130,6 +166,7 @@ def main():
     with patch.object(ia, "_game_y_map", return_value=gy), patch.object(ia, "_game_x_map", return_value=gx):
         rect_case()
         ring_case()
+        objects_case()
         for animated in (False, True):
             a = ia.IllumAssist()
             a.ref_crop = (0, 0, W, H)
@@ -150,6 +187,50 @@ def main():
         assert r["n_holes"] == 1 and not a.ref_checked, r
         r = run(a, "reference_check", 70.0, dots=[(200, 150)])
         assert r["n_holes"] == 0 and a.ref_checked and r["valid"], r
+        # tape fold: a dark pellet core with a darkened flap streak and a bright lifted lobe beside it -> the
+        # reported position is the darkest core (2026-11-27 real dart: centroid 10 mm off, core in the right field)
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        run(a, "reference", 80.0)
+        run(a, "reference_check", 90.0)
+        def fold_frames(rng, t0):
+            fr = scan_frames(rng, t0, dots=[])
+            for f in fr:
+                g = f.frame_bgr[:, :, 0].copy()
+                lit = g > 100
+                cv2.line(g, (200, 150), (216, 150), 95, 3)           # darkened flap streak (shadow of the fold)
+                cv2.circle(g, (212, 158), 4, 255, -1)               # bright lifted tape
+                cv2.circle(g, (200, 150), 2, 15, -1)                # the pellet hole (darkest)
+                g = np.where(lit, g, f.frame_bgr[:, :, 0])
+                f.frame_bgr = np.dstack([g, g, g])
+            return fr
+        a._process(dict(kind="measure", mode="scan", vp=VP, t0=100.0, peak_ts=100.0), fold_frames(np.random.default_rng(100), 100.0))
+        r = a.results[-1]
+        hh = r["holes"][0]
+        assert hh.get("bipolar_change") and hh.get("refined") == "core", r
+        assert abs(hh["x"] - 200) <= 1.5 and abs(hh["y"] - 150) <= 1.5, hh
+        # lit photos of known holes: an old hole that got bigger (pellet through it) vs one that did not change
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        def holes_frames(rng, t0, big):
+            fr = scan_frames(rng, t0, dots=[])
+            for f in fr:
+                g = f.frame_bgr[:, :, 0].copy()
+                lit = g > 100
+                cv2.circle(g, (150, 150), 2, 20, -1)                    # old hole A
+                cv2.circle(g, (250, 150), 4 if big else 2, 20, -1)      # old hole B: enlarged by the new shot
+                g = np.where(lit, g, f.frame_bgr[:, :, 0])
+                f.frame_bgr = np.dstack([g, g, g])
+            return fr
+        watch = [(150.0, 150.0), (250.0, 150.0)]
+        with patch.object(ia, "_game_to_camera", lambda x, y: (x, y)):
+            for kind, t0, big in (("reference", 200.0, False), ("reference_check", 210.0, False), ("measure", 220.0, True)):
+                a._process(dict(kind=kind, mode="scan", vp=VP, t0=t0, peak_ts=t0, watch=watch), holes_frames(np.random.default_rng(int(t0)), t0, big))
+        wm = {tuple(w["game_xy"]): w for w in a.results[-1]["watch"]}
+        assert wm[(250.0, 150.0)]["mass"] > 5 * max(wm[(150.0, 150.0)]["mass"], 0.05), wm
+        assert wm[(150.0, 150.0)]["peak"] < 0.1 <= wm[(250.0, 150.0)]["peak"], wm
+        nul = {tuple(w["game_xy"]): w for w in a.results[-2]["watch"]}          # the null control (no shot)
+        assert all(w["peak"] < 0.1 for w in nul.values()), nul
         # too few frames -> error, never a hole
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)

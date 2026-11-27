@@ -148,6 +148,10 @@ class OverlayMessage:
 # ---------------------------------------------------------------------------
 
 class PopTheBalloonGame:
+    # Engine hit-stop with rewind (src/engine/hit_freeze.py, Jimmy 2026-11-27): moving balloons and their shine
+    # spots defeated hole detection (real round 0/10); the picture freezes on the pre-shot frame at every shot.
+    hit_freeze = dict(hold_s=1.4, rewind_s=0.28)
+
     def __init__(self, game_root: str, viewport: pygame.Rect) -> None:
         del game_root  # No external assets required.
         self.viewport = viewport.copy()

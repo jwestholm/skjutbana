@@ -812,7 +812,13 @@ class ObjectPhysicalQuery:
                 peaks.append(dict(s=float(sc), core=float(core), bipolar=float(bip), cx=float(cx), cy=float(cy),
                                   game_xy=None if g is None else [float(g[0]), float(g[1])]))
         peaks.sort(key=lambda d: -d['s'])
-        if self.dense_shot and os.environ.get("SKJUTBANA_RENDER_MOTION", "1") != "0":
+        try:
+            from src.engine.hit_freeze import hit_freeze
+            frozen = hit_freeze.covers(float(self.peak_ts))
+        except Exception:
+            frozen = False
+        self.hit_frozen = frozen
+        if self.dense_shot and os.environ.get("SKJUTBANA_RENDER_MOTION", "1") != "0" and not frozen:
             # Drop candidates lying on projected motion BEFORE ranking (2026-11-26): in an animated scene every moving
             # edge looks like a hole, so the real dot never stood out (balloons: 10/12 abstained on equal peaks).
             try:

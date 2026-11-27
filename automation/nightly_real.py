@@ -34,7 +34,7 @@ SESSIONS = Path("/data/skjutbana/source_sessions")
 SESSION_LOGS = Path("/data/skjutbana/real_session_logs")
 REAL_ROUNDS = Path("/data/skjutbana/evaluation_runs/real_rounds")
 CACHE = Path("/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_01")
-SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus rescue_shadow illum_assist dart_rules dart_game dart_combo
+SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus rescue_shadow illum_assist dart_rules dart_game dart_combo dart_real_eval hit_freeze onset_core
 real_fusion dense_feature dense_feature_fusion audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
 f2_flash_gate object_glow colorsafe object_highlight render_change_mask physical_render_history snowmen_charter
 menu_scroll light_targets object_dense_pair shot_critical_reliability bench_fidelity v240 v241 v242 v243 v244 v250
@@ -188,6 +188,17 @@ def stage_rounds(night: Path) -> dict:
     return out
 
 
+def stage_dart(night: Path) -> dict:
+    """Real-shot dart scoreboard: every dart decision vs the board-audit holes of its round."""
+    out = night / "dart_real.json"
+    code = _run([sys.executable, "-m", "automation.dart_real_eval", "--out", str(out)], night / "logs" / "dart_real.log", 900)
+    if code != 0 or not out.exists():
+        return dict(status=f"ERROR({code})")
+    summ = json.loads(out.read_text())["summary"]
+    status = "OK" if not summ.get("auto_wrong") else "REGRESSION: wrong automatic dart score on real shots"
+    return dict(status=status, **summ)
+
+
 def stage_model(night: Path) -> dict:
     from automation.real_fusion import run
     return run(night / "model")
@@ -208,6 +219,15 @@ def report_md(s: dict) -> str:
         lines.append(f"- {k}: {v}")
     if not s.get("rounds"):
         lines.append("- none")
+    dart = s.get("dart") or {}
+    if dart:
+        em = dart.get("err_mm") or {}
+        lines += ["", f"## Dart on real shots (board-audit truth): {dart.get('status')}",
+                  f"darts {dart.get('darts')} / correct {dart.get('correct')} / WRONG {dart.get('wrong')} / no truth "
+                  f"{dart.get('no_truth')} / undecided {dart.get('undecided')}",
+                  f"automatic: {dart.get('auto')} ({dart.get('auto_wrong')} wrong) / marked '?': {dart.get('uncertain')} "
+                  f"({dart.get('uncertain_wrong')} wrong)",
+                  f"XY error vs audit hole (mm): median {em.get('median')} p90 {em.get('p90')} max {em.get('max')} (n={em.get('n')})"]
     model = s.get("model") or {}
     lines += ["", "## REAL fusion (SHADOW only)",
               f"recommend_live={str(model.get('recommend_live', False)).lower()}",
@@ -260,9 +280,11 @@ def main(argv=None) -> int:
                 s["selftests"] = stage_selftests(night)
             s["rounds"] = stage_rounds(night)
             s["real"] = stage_real(night, a.quick, previous)
+            s["dart"] = stage_dart(night)
             s["model"] = stage_model(night)
             bad = [k for k, v in (s.get("selftests") or {}).items() if v != "pass"]
-            s["status"] = ("ATTENTION" if bad or not str(s["real"].get("status", "")).startswith("OK") else "OK")
+            s["status"] = ("ATTENTION" if bad or not str(s["real"].get("status", "")).startswith("OK")
+                           or not str((s.get("dart") or {}).get("status", "OK")).startswith("OK") else "OK")
         except Exception as exc:
             s["status"] = f"ERROR: {exc}"
         s["finished"] = time.time()

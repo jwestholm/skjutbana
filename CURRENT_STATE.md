@@ -1,3 +1,82 @@
+## 2026-11-27 (afternoon) — Dart verified for play tonight; cricket table; Balloons freeze checked
+
+- Projected verification (dark room). The test driver now "marks" too: on a turn end that requires marking it removes
+  the old projected holes during the pause (Jimmy).
+  - 501, 2 players, mark "every player", board moved every turn: 18/18 correct (10 auto, 8 "?" near wires).
+  - 501, 3 players, mark "every round", board moved every dart: 20/21. The wrong one was a "?" (0.22 mm from the
+    wire, error 0.24 mm, both candidates offered).
+  - Cricket, 1 player, optional marking, board fixed: 15/15.
+  - Cricket, 2 players: 12/12 and 12/12.
+  - All marking pauses worked: known holes forgotten, nudge/reference, next player ready in about 14 s.
+- With the room lights on (11:00) the dense witness found only 7/18 projected dots, against about 85 % in the dark;
+  the scan still found them. Not tuned: projected tests need a dark room.
+- Fixes found through the camera:
+  - Cricket marks were scored but never shown: `gfx._cab_model` dropped `marks` and `mode`. The chalkboard now draws
+    a marks table (20..15, B; /, X, circled X per player; active player yellow; 1-6 players).
+  - The legs target is passed through to the chalkboard.
+  - A long chalkboard message wraps to two lines instead of being cut at the edges.
+- Balloons hit-stop: `[HIT-FREEZE] start` is logged. It starts on 6/6 shots, about 0.12 s after the peak.
+  - Camera snapshots: the frozen picture equals the picture before the shot (0.3 % pixels differ, the noise level;
+    3.5 % once the game runs again).
+  - Projected dots are still 4/12, because weak test dots (about 10 % darkening) lose the dense top-6 to noise peaks
+    (s ~19). This is the known H15 dark-noise limit, not the freeze. Real shots decide.
+
+## 2026-11-27 — Hole in hole (dart): lit photos of known holes + quiet camera changes
+
+- No new hole anywhere on the lit board, but a known hole changed: scored at the old hole's field, always "?".
+  A faint change away from old holes is scored there, "?". No change at all stays "Miss?".
+- Lit photos: the game exposes its known holes (`illum_watch_points`).
+  - The scan measures each one's darkening between the lit reference and this pass (local gain removed). It logs
+    `watch` (peak/mass/grown_px), also on the no-shot null control.
+  - With SKJUTBANA_ILLUM_SAVE_DIR set (real sessions) it saves before/after PNGs under `holes/`.
+  - Floor WATCH_PEAK 0.10 / WATCH_MASS 0.6 is provisional and conservative; derive it from real hole-in-hole
+    shots against the null passes.
+- Quiet camera changes (onset_core over ordinary frames) when the scan finds nothing:
+  - Real 2026-11-26: 2 of the 4 "Miss?" darts showed a change at the bull.
+  - Null windows without a shot: 0/15 with any blob.
+- Selftests: illum_assist (enlarged old hole vs unchanged, null control), dart_game 11i.
+
+## 2026-11-27 — Onset witness: one shot, several new spots -> the first to darken is the pellet
+
+- `src/engine/onset_core.py` (pure, engine-wide): per-pixel onset in the ordinary camera frames around a shot. A
+  pixel "starts" at 30 % of its settled darkening; a blob's onset is its earliest pixel; the earliest blob is the shot.
+- Real tape fold (2026-11-26, truth Bull): the hole pixel started at +0.04 s and both flap blobs at +0.114 s.
+  Result: Bull, stable for any crop.
+- 16 real darts with a single spot: the onset point is noisier than the centroid (median 1.3 vs 0.65 camera px).
+  So it is used only with >= 2 spots.
+- The scan runs it when it sees >= 2 new spots or a bipolar change and reports `onset`. Dart then uses the earliest
+  spot's core as the best estimate; the dart stays "?" and is never automatic.
+- Assumes a static picture (darts, frozen games). Selftest `onset_core` (in nightly); dart_game case 11h.
+
+## 2026-11-27 — Tape fold: the hole is the darkest core
+
+- On the real tape-fold dart (Bull scored 25) the pellet core darkened in the first camera frame after the shot
+  (+0.04 s). The lifted tape lobe moved a frame later.
+- Field check: the core lies in Bull (r 3.3 mm), the same field as the board-audit hole. The scan's change centroid
+  (pulled along the flap) gave 25 at r 10 mm.
+- Fix: `find_new_holes` now also reports `core_x/core_y` (centroid of pixels >= 70 % of the blob's peak darkening).
+  The scan uses the core for bipolar changes and logs the old centroid (`centroid_xy`, `refined: core`), so real
+  cases can be checked by the nightly dart scoreboard and kept as training material.
+- Selftest: a synthetic fold with a dark hole, a darkened streak and a bright lobe is refined to the hole within 1.5 px.
+
+## 2026-11-27 — Real dart scoreboard, Balloons hit-stop, engine object lighting (SHADOW)
+
+- `automation/dart_real_eval.py` (nightly stage "dart"): every [DART] decision is checked against the board-audit
+  holes of its round; truth field from the board position at that dart; manual/K corrections followed. Dart rounds
+  are excluded from the object replay (loss_taxonomy).
+  - 2026-11-26 real darts: 9 automatic, 0 wrong (5 verifiable). 17 marked "?", 3 wrong (one was the tape fold).
+  - XY error vs audit hole: median 0.53, p90 2.79, max 7.41 mm. Real holes are worse than projected dots, so U stays 2.5 mm.
+- `src/engine/hit_freeze.py`: opt-in hit-stop with rewind (`hit_freeze = dict(hold_s, rewind_s)`).
+  - On a shot the game update pauses and the picture freezes on the frame rendered `rewind_s` (0.28 s) before the
+    shot, i.e. what the camera's PRE frames show. The dense render-motion drop is skipped for frozen shots.
+  - Balloons opts in. Selftest only so far; the projector was off. Needs a projected test, then real shots.
+- Engine object lighting (`illum_assist` mode "objects", content/settings.json `object_light`, default off):
+  - The precision level decides (OBJECT/ZONE); games do nothing.
+  - After the dense decision window the shot's frozen object shapes are lit flat grey for ~0.75 s (region-less
+    games: discs around the strongest candidates) and compared with a lit reference taken at game start.
+  - SHADOW only: `[OBJECT-LIGHT]` logs the rule decision next to "would_award". Selftest covers it; projector and
+    real verification pending.
+
 ## 2026-11-27 — Dart: autonomous test round (projected dots), new settings, fixes
 
 - New settings:

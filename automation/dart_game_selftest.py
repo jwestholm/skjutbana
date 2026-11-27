@@ -322,6 +322,79 @@ def main():
     xy = g14.last_dart["xy"]
     assert math.hypot(xy[0] - raw[0], xy[1] - raw[1]) < 1e-6, (xy, raw)
     n += 1
+    # 11h. one shot, two new scan spots (hole + tape moved): the onset witness picks the pellet for the best estimate
+    g15 = new_game(ask=False)
+    hole, flap = polar(4, 30), polar(10.3, 90)              # Bull hole; the flap lies in 25
+    g15._ready_at = 0
+    PEAK[0] += 10
+    pk = PEAK[0]
+    g15._last_peak = pk
+    g15._on_bus({"event": "physical.object_result", "data": dict(final=True, shot_id=130, peak_ts=pk, status="UNCERTAIN")})
+    g15.update(0.016)
+    g15.pending["scan"] = dict(kind="measure", peak_ts=pk, valid=True, n_holes=2,
+                               holes=[dict(game_xy=list(g15.to_game(*flap)), bipolar_change=True),
+                                      dict(game_xy=list(g15.to_game(*hole)))],
+                               onset=dict(used=True, blobs=2, onset_s=0.04, game_xy=list(g15.to_game(*hole))))
+    g15.pending["scan_done"] = True
+    g15.update(0.016)
+    assert g15.game.turn_darts[-1] == R.Dart(25, 2), g15.game.turn_darts
+    assert 0 in g15.turn_uncertain                          # still marked "?"
+    n += 1
+    # 11i. hole in hole: no new hole on the lit board, but a known hole changed -> its field, "?"; a faint change
+    #      away from old holes -> scored there, "?"; no change at all -> "Miss?"
+    g16 = new_game(ask=False)
+    old_bull = g16.to_game(*polar(3, 0))
+    g16.known_holes = [old_bull, g16.to_game(*polar(103, 0))]
+    def quiet_shot(g, watch=None, qc=None, sid=140):
+        g._ready_at = 0
+        PEAK[0] += 10
+        pk = PEAK[0]
+        g._last_peak = pk
+        g._on_bus({"event": "physical.object_result", "data": dict(final=True, shot_id=sid, peak_ts=pk, status="UNCERTAIN")})
+        g.update(0.016)
+        g.pending["scan"] = dict(kind="measure", peak_ts=pk, valid=True, n_holes=0, holes=[], watch=watch or [],
+                                 quiet_change=qc or [])
+        g.pending["scan_done"] = True
+        g.update(0.016)
+    quiet_shot(g16, watch=[dict(game_xy=list(old_bull), peak=0.3, mass=3.0), dict(game_xy=list(g16.known_holes[1]), peak=0.02, mass=0.0)])
+    assert g16.game.turn_darts[-1] == R.Dart(25, 2) and 0 in g16.turn_uncertain, g16.game.turn_darts
+    quiet_shot(g16, qc=[dict(game_xy=list(g16.to_game(*polar(130, 90))), peak=0.09, area=5)], sid=141)
+    assert g16.game.turn_darts[-1] == R.Dart(6, 1), g16.game.turn_darts            # faint new hole, scored there
+    quiet_shot(g16, watch=[dict(game_xy=list(old_bull), peak=0.03, mass=0.1)], sid=142)   # below the floor
+    assert g16.game.players[0].history and g16.game.players[0].history[-1][-1] == "Miss", g16.game.players[0].history
+    n += 1
+    # 11j. K works while the board re-references after a dart (move after every dart); required marking needs no
+    #      key: after MARK_MIN_S the known holes are forgotten and a full reference starts ("Markera" banner)
+    g17 = new_game(ask=False, move=0, mark=0)
+    shoot(g17, polar(60, 90), [polar(60, 90)], shot_id=150)
+    assert g17.phase == "prepare"
+    g17.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_k))
+    assert g17.confirm is not None and not g17.game.turn_darts
+    g17.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert g17.confirm is None and g17.game.turn_darts == [R.Dart(6, 1)]
+    shoot(g17, polar(60, 270), [polar(60, 270)], shot_id=151)
+    shoot(g17, polar(103, 0), [polar(103, 0)], shot_id=152, keep_known=True)
+    assert g17.phase == "between" and g17._mark_required and g17.known_holes
+    g17.between_until = 0.0                                   # time passes; nobody pressed anything
+    g17.update(0.016)
+    assert g17.phase == "prepare" and g17.prepare_reason == "markera" and g17.known_holes == []
+    # optional/off modes never require marking; mode 1 only at the end of a round
+    g18 = new_game(ask=False, move=2, mark=1)
+    for k in range(3):
+        shoot(g18, polar(60, 30 * k), [polar(60, 30 * k)], shot_id=160 + k)
+    assert g18.phase == "between" and not g18._mark_required          # player 1 done, round not complete
+    for k in range(3):
+        shoot(g18, polar(60, 200 + 30 * k), [polar(60, 200 + 30 * k)], shot_id=170 + k)
+    assert g18._mark_required                                          # round complete
+    # setup: two pages, Tab / the page row switch, Enter on the page row does not start the game
+    g19 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+    assert any(r[2] == "page" for r in g19.setup_rows()) and len(g19.setup_rows()) <= 8
+    g19.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_TAB))
+    assert g19.setup_page == 1 and any(r[2] == "mark" for r in g19.setup_rows())
+    g19.setup_row = len(g19.setup_rows()) - 1
+    g19.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert g19.phase == "setup" and g19.setup_page == 0
+    n += 1
     # 12. undo restores the score
     g4 = new_game()
     shoot(g4, polar(103, 0), [polar(103, 0)], shot_id=20)

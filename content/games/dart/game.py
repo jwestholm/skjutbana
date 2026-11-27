@@ -51,6 +51,9 @@ SCAN_TIMEOUT_S = 7.0
 DENSE_TIMEOUT_S = 3.0
 RESULT_SHOW_S = 1.2
 CALIB_GRID = (13, 9)                   # geometry dot grid over the viewport at game start (~35 dots on the board)
+WATCH_PEAK = 0.10                      # lit photo of a known hole: conservative "it changed" floor (to be
+WATCH_MASS = 0.6                       # re-derived from real hole-in-hole shots and no-shot null passes)
+HIH_MM = 6.0                           # a small change this close to a known hole = hole in hole
 NOISY_PX = 6.0                         # same wall spot (game px) for the recurring-false-scan-hole memory
 MARK_HOLD_S = 10.0                     # dart markers + label stay, then fade out (Jimmy: they cover the board)
 MARK_FADE_S = 1.0
@@ -64,9 +67,11 @@ IN_RULES = [("Rak", "straight"), ("Dubbel", "double")]
 OUT_RULES = [("Dubbel", "double"), ("Rak (rest 0)", "straight"), ("Master (D/T)", "master")]
 LEGS = [1, 2, 3, 5]
 ROUNDS = [5, 7, 10]
-MOVES = ["Efter varje pil", "Efter varje tur", "Aldrig"]     # Jimmy 2026-11-26: default after every dart (wear)
+MOVES = ["Varje pil", "Varje tur", "Aldrig"]     # Jimmy 2026-11-26: default after every dart (wear)
 MOVE_MAX_MM = 40.0                   # a nudge stays within this distance of the game's start position
-MARK_PAUSE_S = 6.0                   # "Markera. Därefter Spelare N" (Enter skips)
+MARK_MIN_S = 4.0                     # required marking: banner time before the (self-validating) new reference
+MARK_PAUSE_S = 6.0                   # optional marking: "Markera. Därefter Spelare N" (Enter skips)
+MARKS = ["Varje spelare", "Varje omgång", "Valfritt", "Av"]   # Jimmy 2026-11-27
 PALETTE_NAMES = [("Färgstark", "farg"), ("Klassisk ljus", "klassisk_ljus"), ("Kontrast", "tavla_kontrast"),
                  ("Pastell", "pastell")]
 
@@ -158,31 +163,47 @@ class DartGame:
             v = self.viewport.w / 900.0
         return (v, v)
 
+    def _mark_mode(self) -> int:
+        m = self.setup.get("mark", 0)
+        if isinstance(m, bool):                       # older saved setups: True/False
+            return 0 if m else 3
+        return int(m) % len(MARKS)
+
     def setup_rows(self):
+        """Two pages (2026-11-27: 13 rows made the chalk text too small to read on the wall)."""
         s = self.setup
         mode = MODES[s["mode"]][1]["mode"]
-        rows = [("Spel", MODES[s["mode"]][0], "mode"), ("Spelare", str(s["players"]), "players")]
-        if mode == "x01":
-            rows += [("In", IN_RULES[s["in_rule"]][0], "in_rule"), ("Ut", OUT_RULES[s["out_rule"]][0], "out_rule")]
-        if mode == "highscore":
-            rows.append(("Rundor", str(ROUNDS[s["rounds"]]), "rounds"))
-        else:
-            rows.append(("Legs (först till)", str(LEGS[s["legs"]]), "legs"))
-        rows += [("Tips", "På" if s["hints"] else "Av", "hints"),
-                 ("Färger", PALETTE_NAMES[s["palette"] % len(PALETTE_NAMES)][0], "palette"),
-                 ("Mätrand efter skott", "På" if s["scan"] else "Av", "scan"),
-                 ("Flytta tavlan", MOVES[s.get("move", 0) % len(MOVES)], "move"),
-                 ("Markera mellan turer", "På" if s.get("mark", True) else "Av", "mark"),
-                 ("Prickkontroll vid start", "På" if s.get("calib", True) else "Av", "calib"),
-                 ("Fråga vid osäker pil", "På" if s.get("ask") else "Av", "ask")]
-        return rows
+        if getattr(self, "setup_page", 0) == 0:
+            rows = [("Spel", MODES[s["mode"]][0], "mode"), ("Spelare", str(s["players"]), "players")]
+            if mode == "x01":
+                rows += [("In", IN_RULES[s["in_rule"]][0], "in_rule"), ("Ut", OUT_RULES[s["out_rule"]][0], "out_rule")]
+            if mode == "highscore":
+                rows.append(("Rundor", str(ROUNDS[s["rounds"]]), "rounds"))
+            else:
+                rows.append(("Legs (först till)", str(LEGS[s["legs"]]), "legs"))
+            rows += [("Tips", "På" if s["hints"] else "Av", "hints"),
+                     ("Färger", PALETTE_NAMES[s["palette"] % len(PALETTE_NAMES)][0], "palette"),
+                     ("Mätning och tavla", "fler val", "page")]
+            return rows
+        return [("Mätrand efter skott", "På" if s["scan"] else "Av", "scan"),
+                ("Flytta tavlan", MOVES[s.get("move", 0) % len(MOVES)], "move"),
+                ("Markera", MARKS[self._mark_mode()], "mark"),
+                ("Prickkontroll vid start", "På" if s.get("calib", True) else "Av", "calib"),
+                ("Fråga vid osäker pil", "På" if s.get("ask") else "Av", "ask"),
+                ("Tillbaka till spelet", "", "page")]
 
     def _change(self, key, step):
         s = self.setup
+        if key == "page":
+            self.setup_page = 1 - getattr(self, "setup_page", 0)
+            self.setup_row = 0
+            return
         sizes = dict(move=len(MOVES), palette=len(PALETTE_NAMES), mode=len(MODES), in_rule=len(IN_RULES), out_rule=len(OUT_RULES), legs=len(LEGS), rounds=len(ROUNDS))
         if key == "players":
             s["players"] = (s["players"] - 1 + step) % 6 + 1
-        elif key in ("hints", "scan", "ask", "mark", "calib"):
+        elif key == "mark":
+            s["mark"] = (self._mark_mode() + step) % len(MARKS)
+        elif key in ("hints", "scan", "ask", "calib"):
             s[key] = not s[key]
         else:
             s[key] = (s[key] + step) % sizes[key]
@@ -293,7 +314,7 @@ class DartGame:
     def to_game(self, x_mm, y_mm):
         return (self.board_c[0] + x_mm * self.ppm[0], self.board_c[1] + y_mm * self.ppm[1])
 
-    def _nudge_board(self, quick):
+    def _nudge_board(self, quick, reason="flytt"):
         """Move the board a few cm (whole game px: the pre-rendered sub-pixel surfaces are reused) to the spot whose
         bull is farthest from every bull position used in this game; then a fresh scan reference."""
         vw, vh = self.viewport.w, self.viewport.h
@@ -325,7 +346,7 @@ class DartGame:
             except Exception as exc:
                 _log("gfx_error", dict(error=f"{type(exc).__name__}: {exc}"))
         self.vis_changes.append(time.time())
-        self._start_prepare(quick=quick, reason="flytt")
+        self._start_prepare(quick=quick, reason=reason)
         _log("move", dict(board_c=self.board_c, min_dist_mm=round(best_d, 1), quick=quick))
         return True
 
@@ -464,11 +485,18 @@ class DartGame:
 
     def _end_between(self):
         self.show = None
+        marked = bool(getattr(self, "_mark_required", False))
+        if marked:
+            n = len(self.known_holes)
+            self.known_holes = []                    # the board was patched: no old holes to account for
+            self.review_marks = []
+            _log("marked", dict(forgot_known_holes=n))
+        self._mark_required = False
         move = self.setup.get("move", 0) % len(MOVES)
-        if move in (0, 1) and self._nudge_board(quick=False):
+        if move in (0, 1) and self._nudge_board(quick=False, reason="markera" if marked else "flytt"):
             return
         # no move: a new full reference anyway (hands may have been on the paper - patching)
-        self._start_prepare(quick=False, reason="markera" if self.setup.get("mark", True) else "")
+        self._start_prepare(quick=False, reason="markera" if marked else "")
 
     def _update_prepare(self, now):
         self._poll_calib()
@@ -494,7 +522,7 @@ class DartGame:
                 self._seq = illum_assist.seq
             except Exception:
                 pass
-        elif now - self._prepare_since > 45:
+        elif now - self._prepare_since > (180 if getattr(self, "prepare_reason", "") == "markera" else 45):
             # never switch the second witness off silently; the operator may choose to (S)
             self.message = "Mätranden blir inte klar – S = spela utan den"
 
@@ -616,6 +644,7 @@ class DartGame:
 
     # ------------------------------------------------------------------ decision
     def _decide(self, p):
+        self._cur_shot = (p.get("shot_id"), p.get("peak_ts"))
         if p.get("dense_xy") is not None and not p.get("sim") and not p.get("_corrected"):
             p["dense_raw"] = p["dense_xy"]
             p["dense_xy"] = self.corr(p["dense_xy"])
@@ -682,6 +711,8 @@ class DartGame:
             xy_mm = self.to_mm(*(holes[0] if holes else dense))
             reason = "Bara en mätning hittade hålet" if self.illum_assist == "scan" else None
             u = 2 * U_MM
+        elif scan_ok and self._hole_in_hole(p):
+            return
         elif scan_ok:
             # the whole lit board was measured and neither witness has a hole on it: the shot missed the board
             rec = dict(shot_id=p.get("shot_id"), peak_ts=p.get("peak_ts"), dense_status=p.get("dense_status"),
@@ -697,6 +728,11 @@ class DartGame:
             return
         else:
             reason = "Inget hål hittades"
+        on = (p.get("scan") or {}).get("onset") or {}
+        if on.get("used") and on.get("game_xy") and (reason is not None or xy_mm is None):
+            # one shot, several new spots: the one that darkened first is the pellet (tape/paper moved later)
+            xy_mm = self.to_mm(*self.corr(tuple(on["game_xy"])))
+            p["onset_used"] = True
         if xy_mm is None and (holes or dense):
             fm = getattr(self, "focus_mm", (0.0, 0.0))
             src = dense if dense else min(holes, key=lambda h: math.hypot(self.to_mm(*h)[0] - fm[0],
@@ -713,6 +749,7 @@ class DartGame:
             if reason is None and c.margin_mm < u:
                 reason = "Nära tråden"
         rec = dict(shot_id=p.get("shot_id"), peak_ts=p.get("peak_ts"), dense_xy=dense, dense_status=p.get("dense_status"),
+                   onset=on or None, onset_used=bool(p.get("onset_used")),
                    scan_holes=holes, scan_err=scan_err, xy_mm=xy_mm, u=u, reason=reason,
                    cands=[d.label for d in cands], player=self.game.current, turn_dart=len(self.game.turn_darts) + 1)
         if reason is None:
@@ -735,6 +772,47 @@ class DartGame:
             _log("uncertain", rec)
             self._apply(best, None if xy_mm is None else self.to_game(*xy_mm), auto=True, uncertain=True,
                         cands=cands + [R.MISS])
+
+    def _hole_in_hole(self, p) -> bool:
+        """No new hole anywhere on the lit board, but a small change at a known hole: the pellet went through the
+        old hole (Jimmy 2026-11-27).  Scored at the old hole's field, always "?".  A change away from every known
+        hole is a faint new hole, scored there, also "?".  Returns True when it decided the dart."""
+        scan = p.get("scan") or {}
+        # only changes ON the board (the camera crop also sees a margin around it: 2026-11-27 projected test found
+        # changes at the viewport edge that are no hole at all)
+        qc = [q for q in (scan.get("quiet_change") or []) if q.get("game_xy")
+              and math.hypot(*self.to_mm(*self.corr(tuple(q["game_xy"])))) <= R.DOUBLE_OUT_MM + 5.0]
+        # lit photos of the known holes: the clearest change wins (only above the conservative floor)
+        grown = [w for w in (scan.get("watch") or []) if w.get("peak", 0) >= WATCH_PEAK and w.get("mass", 0) >= WATCH_MASS]
+        if grown:
+            w = max(grown, key=lambda w: w["mass"])
+            qc = [dict(game_xy=w["game_xy"], via="lit_photo", peak=w["peak"], mass=w["mass"])] + qc
+        if not qc:
+            return False
+        fm = getattr(self, "focus_mm", (0.0, 0.0))
+        best = None
+        for q in qc:
+            g = self.corr(tuple(q["game_xy"]))
+            mm = self.to_mm(*g)
+            near = [(math.hypot(*(a - b for a, b in zip(mm, self.to_mm(*k)))), k) for k in self.known_holes]
+            near = [x for x in near if x[0] <= HIH_MM]
+            if near:
+                k = min(near)[1]
+                cand = ("hole_in_hole", self.to_mm(*k), k)
+            else:
+                cand = ("faint_new_hole", mm, g)
+            score = (0 if cand[0] == "hole_in_hole" else 1, math.hypot(cand[1][0] - fm[0], cand[1][1] - fm[1]))
+            if best is None or score < best[0]:
+                best = (score, cand)
+        kind, mm, gxy = best[1]
+        dart = R.classify(*mm).dart
+        rec = dict(shot_id=p.get("shot_id"), peak_ts=p.get("peak_ts"), kind=kind, quiet_change=qc, xy_mm=list(mm),
+                   dart=dart.label, player=self.game.current, turn_dart=len(self.game.turn_darts) + 1)
+        self.stats["uncertain"] += 1
+        _log("uncertain", dict(rec, reason="Hål i hål" if kind == "hole_in_hole" else "Svag ny fläck"))
+        self._apply(dart, tuple(gxy), auto=True, uncertain=True,
+                    cands=self._candidates(mm, 2 * U_MM) + [R.MISS])
+        return True
 
     # ------------------------------------------------------------------ recurring false scan spots (persistent)
     def _noisy_path(self):
@@ -778,8 +856,15 @@ class DartGame:
                 out.append(d)
         return out
 
+    @property
+    def illum_watch_points(self):
+        """Known holes for the engine's lit before/after 'photos' (hole-in-hole evidence)."""
+        return list(getattr(self, "known_holes", []))[-60:]
+
     def _apply(self, dart, game_xy, auto, uncertain=False, cands=None):
-        self.last_dart = dict(cands=list(cands or [dart]), xy=game_xy, dart=dart)
+        sid, pk = getattr(self, "_cur_shot", (None, None))
+        self.last_dart = dict(cands=list(cands or [dart]), xy=game_xy, dart=dart, shot_id=sid, peak_ts=pk)
+        self._cur_shot = (None, None)
         if game_xy is not None:
             self.known_holes.append(tuple(game_xy))
         g = self.game
@@ -819,11 +904,23 @@ class DartGame:
             _log("game_over", dict(winner=g.winner, stats=self.stats))
         elif turn_over:
             nxt = g.players[g.current].name
-            mark = self.setup.get("mark", True)
+            mm = self._mark_mode()
+            round_done = g.current == g.leg_starter or ev == "leg_won"
+            required = mm == 0 or (mm == 1 and round_done)
             self.phase = "between"
-            _log("turn_end", dict(next=nxt, ev=ev))
-            self.between_until = time.time() + (MARK_PAUSE_S if mark else 2.0)
-            self.between_text = (f"Markera. Därefter {nxt}" if mark else f"Därefter {nxt}")
+            self._mark_required = required
+            _log("turn_end", dict(next=nxt, ev=ev, mark_required=required))
+            if required:
+                # Jimmy 2026-11-27: mark (patch) before the next player - assumed done, no key press.  After a
+                # short pause the game forgets every known hole and takes a full new reference; the scan's null
+                # control only passes when two sweeps see the same board, i.e. when the patching is finished and
+                # nobody stands at the board any more.  Then "Spelare N - skjut".
+                self.between_until = time.time() + MARK_MIN_S
+                self.between_text = f"Markera tavlan. Därefter {nxt}"
+            else:
+                optional = mm == 2
+                self.between_until = time.time() + (MARK_PAUSE_S if optional else 2.0)
+                self.between_text = (f"Markera. Därefter {nxt}" if optional else f"Därefter {nxt}")
         elif self.setup.get("move", 0) % len(MOVES) == 0 and self.phase == "play":
             self._nudge_board(quick=True)
 
@@ -843,8 +940,13 @@ class DartGame:
                 self._change(rows[self.setup_row][2], -1 if k == pygame.K_LEFT else 1)
             elif pygame.K_1 <= k <= pygame.K_6:
                 self.setup["players"] = k - pygame.K_0
+            elif k == pygame.K_TAB:
+                self._change("page", 1)
             elif k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-                self._start_game()
+                if rows[self.setup_row][2] == "page":
+                    self._change("page", 1)
+                else:
+                    self._start_game()
             return None
         if self.phase == "over":
             if k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
@@ -883,7 +985,7 @@ class DartGame:
             self.message = "Spelar utan mätrand"
             _log("scan_off_by_operator", {})
             return None
-        if self.phase in ("play", "between"):
+        if self.phase in ("play", "between", "prepare"):
             if k in (pygame.K_BACKSPACE, pygame.K_k) and self.phase == "between":
                 self.phase = "play"                 # undo/correct during the marking pause reopens the turn
                 self.between_until = 0.0
@@ -912,7 +1014,8 @@ class DartGame:
                     for d in ld["cands"]:
                         if d not in cands:
                             cands.append(d)
-                    self.confirm = dict(rec=dict(reason="Korrigera pilen", shot_id=None), cands=cands,
+                    self.confirm = dict(rec=dict(reason="", title="Rätta pilen", shot_id=ld.get("shot_id"),
+                                                 peak_ts=ld.get("peak_ts"), was=ld["dart"].label), cands=cands,
                                         idx=0, xy=ld["xy"])
                     self.vis_changes.append(time.time())
                     _log("correct_open", dict(was=ld["dart"].label, cands=[d.label for d in cands]))
@@ -962,7 +1065,7 @@ class DartGame:
         # the suggested field glows softly while the game waits for the dart; it never changes during a measurement
         # updated at the decision (not when the next dart becomes allowed), so the glow never changes just before a shot
         tgt = g.hint_target() if (self.pending is None and self.confirm is None and self.phase == "play") else None
-        return dict(title=title, players=players, hint=g.hint() if not g.finished else "", message=msg, mode=o.mode,
+        return dict(title=title, players=players, hint=g.hint() if not g.finished else "", message=msg, mode=o.mode, legs_to_win=o.legs if o.legs > 1 else 0,
                     hint_target=None if tgt is None else (tgt.number, tgt.mult))
 
     # ------------------------------------------------------------------ render

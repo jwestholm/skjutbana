@@ -71,6 +71,8 @@ def discover():
     for directory in sorted((base/'real_rounds').glob('*/')):
         log=directory/'app.log'; truths=sorted(directory.glob('audit_truth_*.jsonl'))
         if not log.exists() or not truths: continue
+        if '[DART] start' in log.read_text(errors='replace'):
+            continue   # dart rounds are HIT/XY scoring, evaluated by automation/dart_real_eval (not object replay)
         matches=re.findall(r'\[SOURCE-RECORD\] recording to (\S+)',log.read_text(errors='replace'))
         if not matches: continue
         session=Path(matches[0]); merged=directory/'truth_merged.jsonl'
