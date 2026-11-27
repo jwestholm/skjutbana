@@ -13,6 +13,8 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ["SKJUTBANA_STATE_DIR"] = "/tmp/claude-dart-selftest-state"
+import shutil
+shutil.rmtree("/tmp/claude-dart-selftest-state", ignore_errors=True)   # fresh setup/wear/noisy-spot state every run
 
 import pygame  # noqa: E402
 
@@ -31,9 +33,9 @@ def polar(r, ang):
     return r * math.sin(a), -r * math.cos(a)
 
 
-def new_game(ask=True):
+def new_game(ask=True, move=2, mark=False):
     g = M.DartGame("", pygame.Rect(20, 10, 760, 580))
-    g.setup.update(mode=0, players=2, scan=True, ask=ask)
+    g.setup.update(mode=0, players=2, scan=True, ask=ask, move=move, mark=mark, calib=False)
     g._start_game()
     g.phase, g._ready_at = "play", 0
     return g
@@ -42,6 +44,10 @@ def new_game(ask=True):
 def shoot(g, dense_mm, scan_mm_list, valid=True, shot_id=1, follower=False, extra_peak=None, keep_known=False):
     if not keep_known:
         g.known_holes = []         # tests reuse positions; the known-hole filter has its own case
+    if g.phase == "between":       # the marking pause / move between turns has its own cases
+        g._end_between()
+    if g.phase == "prepare":
+        g.phase = "play"
     PEAK[0] += 10
     pk = PEAK[0]
     g._last_peak = pk          # the dart's own peak, seen by _watch_peaks
@@ -178,6 +184,9 @@ def main():
     g6.update(0.0)
     assert g6.vis_changes, "fade must be logged as a picture change"
     # a shot during that change: the dense witness is not trusted (scan alone -> uncertain, never auto)
+    if g6.phase == "between":
+        g6._end_between()
+    g6.phase = "play"
     g6._ready_at = 0
     PEAK[0] = time.time()
     g6.vis_changes = [PEAK[0] - 0.2]
@@ -226,12 +235,92 @@ def main():
     n += 1
     # 11c. one player: the turn still ends after three darts (review + summary)
     g8 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
-    g8.setup.update(mode=0, players=1, scan=True, ask=False)
+    g8.setup.update(mode=0, players=1, scan=True, ask=False, move=2, mark=False, calib=False)
     g8._start_game()
     g8.phase, g8._ready_at = "play", 0
     for k, a in enumerate((90, 270, 180)):
         shoot(g8, polar(60, a), [polar(60, a)], shot_id=60 + k)
     assert len(g8.review_marks) == 3 and g8.show and g8.show["text"].endswith("poäng") and not g8.turn_marks, g8.show
+    n += 1
+    # 11d. K corrects the last dart (2026-11-26 real: tape fold scored 25, it was Bull): candidate dialog, Enter
+    g9 = new_game(ask=False)
+    shoot(g9, None, [polar(10.3, 90)], shot_id=70)          # scan only, at the fold -> "25?"
+    assert g9.game.turn_darts[-1] == R.Dart(25, 1) and g9.show.get("big")
+    g9.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_k))
+    assert g9.confirm is not None and not g9.game.turn_darts
+    labels = [d.label for d in g9.confirm["cands"]]
+    assert "Bull" in labels, labels
+    while g9.confirm["cands"][g9.confirm["idx"]] != R.Dart(25, 2):
+        g9.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT))
+    g9.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert g9.confirm is None and g9.game.turn_darts == [R.Dart(25, 2)] and g9.game.player.score == 451
+    n += 1
+    # 11e. move after every dart: whole-pixel nudge (same sub-pixel phase), within MOVE_MAX_MM of the start, bulls
+    #      spread; classification follows the new centre; a known hole keeps its paper position
+    g10 = new_game(ask=False, move=0, mark=True)
+    c0 = g10.board_c
+    shoot(g10, polar(60, 90), [polar(60, 90)], shot_id=80)
+    assert g10.phase == "prepare" and g10.board_c != c0 and not g10.game.finished
+    whole = lambda d: abs(d - round(d)) < 1e-6                 # float-safe "whole pixels" (nightly 2026-11-27)
+    assert whole(g10.board_c[0] - c0[0]) and whole(g10.board_c[1] - c0[1])
+    assert math.hypot((g10.board_c[0] - c0[0]) / g10.ppm[0], (g10.board_c[1] - c0[1]) / g10.ppm[1]) <= M.MOVE_MAX_MM + 1e-6
+    shoot(g10, polar(60, 270), [polar(60, 270)], shot_id=81)    # mm relative to the NEW centre
+    assert g10.game.turn_darts[-1] == R.Dart(11, 1), g10.game.turn_darts
+    shoot(g10, polar(103, 0), [polar(103, 0)], shot_id=82)
+    assert g10.phase == "between" and "Markera" in g10.between_text and "Spelare 2" in g10.between_text
+    g10.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))   # Enter = done marking
+    g10.update(0.016)
+    assert g10.phase == "prepare" and len(g10.used_centres) == 4
+    for i, u in enumerate(g10.used_centres):
+        for v in g10.used_centres[:i]:
+            assert math.hypot(u[0] - v[0], u[1] - v[1]) >= 1
+    # move never: board stays for the whole game
+    g11 = new_game(ask=False, move=2, mark=False)
+    c1 = g11.board_c
+    for k in range(4):
+        shoot(g11, polar(60, 90 * k), [polar(60, 90 * k)], shot_id=90 + k)
+    assert g11.board_c == c1
+    # move after every turn: only at the turn boundary
+    g12 = new_game(ask=False, move=1, mark=False)
+    c2 = g12.board_c
+    shoot(g12, polar(60, 0), [polar(60, 0)], shot_id=95)
+    assert g12.board_c == c2 and g12.phase == "play"
+    shoot(g12, polar(60, 90), [polar(60, 90)], shot_id=96)
+    shoot(g12, polar(60, 180), [polar(60, 180)], shot_id=97)
+    g12._end_between()
+    assert g12.board_c != c2
+    n += 1
+    # 11f. a shot during the marking pause / preparation is announced, never silently lost
+    g13 = new_game(ask=False, move=2, mark=True)
+    for k in range(3):
+        shoot(g13, polar(60, 90 * k), [polar(60, 90 * k)], shot_id=100 + k)
+    assert g13.phase == "between"
+    PEAK[0] += 10
+    g13.update(0.016)
+    assert g13.stats["stray"] == 1 and g13.show["text"] == "Vänta!", g13.show
+    n += 1
+    # 11g. projected-dot correction: a uniform mapping error of (+1.0, -0.5) game px is removed from every witness
+    g14 = new_game(ask=False)
+    g14.calib_state = "done"
+    g14.calib_pts = [(x, y, 1.0, -0.5) for x in range(100, 700, 60) for y in range(40, 560, 60)]
+    c = g14.corr((300.0, 250.0))
+    assert abs(c[0] - 299.0) < 1e-6 and abs(c[1] - 250.5) < 1e-6, c
+    t = polar(103, 0)                                     # true T20; both witnesses see it shifted by the error
+    raw = g14.to_game(*t)
+    shifted = (raw[0] + 1.0, raw[1] - 0.5)
+    g14._ready_at = 0
+    PEAK[0] += 10
+    pk = PEAK[0]
+    g14._last_peak = pk
+    g14._on_hit(type("H", (), dict(game_x=shifted[0], game_y=shifted[1], shot_id=120, is_simulated=False, timestamp=pk))())
+    g14._on_bus({"event": "physical.object_result", "data": dict(final=True, shot_id=120, peak_ts=pk, status="PHYSICAL_HIT")})
+    g14.update(0.016)
+    g14.pending["scan"] = dict(kind="measure", peak_ts=pk, holes=[dict(game_xy=list(shifted))], n_holes=1, valid=True)
+    g14.pending["scan_done"] = True
+    g14.update(0.016)
+    assert g14.game.turn_darts[-1] == R.Dart(20, 3)
+    xy = g14.last_dart["xy"]
+    assert math.hypot(xy[0] - raw[0], xy[1] - raw[1]) < 1e-6, (xy, raw)
     n += 1
     # 12. undo restores the score
     g4 = new_game()

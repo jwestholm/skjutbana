@@ -1,3 +1,36 @@
+## 2026-11-27 — Dart: autonomous test round (projected dots), new settings, fixes
+
+- New settings:
+  - "Flytta tavlan" (after every dart = default / after every turn / never). Whole-pixel nudges up to 40 mm,
+    bulls spread; quick scan re-reference after a dart, full re-reference after a turn.
+  - "Markera mellan turer" (default on): "Markera. Därefter Spelare N", Enter skips.
+  - "Prickkontroll vid start" (default on): the engine geometry dot grid, local IDW correction of every dart XY.
+- UI:
+  - A big score per dart on the chalkboard.
+  - K corrects the last dart (candidate dialog).
+  - Darts and summary shown only after the turn.
+  - "Vänta!" when a shot comes during a pause (never lost silently).
+  - Menu preview image.
+- Fixes found by testing:
+  - The dense witness was dropped after chalkboard banners (off-board changes); the hint glow changed just before a shot.
+  - A misplaced "game_over" log after moves.
+  - Clipped prepare banner, an infinite font-shrink loop (caught headless), 3-player row overlap, truncated names.
+  - One-player turns never "ended".
+  - Projector board half-pixel convention: game c = centroid of a pygame circle drawn at c (pixel c-0.5), while the
+    renderer centred the board on pixel c. The board is now drawn -0.5 px (0.44-0.56 mm for real holes).
+    Camera check: offset moved by about -0.5/-0.6 px as expected. A residual of about +1 px in y with a photometric
+    ring-fit method is unresolved; check it with real holes against the board audit.
+  - Recurring false scan spots on the wall are remembered (`dart_noisy_spots.json`).
+- Projected-dot findings:
+  - Test dots give only 20-30 % darkening in the scan (T17/T19 ~17 %, just under MIN_MASS). This is a harness
+    limitation, so the threshold was not changed.
+  - With whole-pixel truth, error median 0.23 mm, p90 0.6-0.7, max 1.9 mm; U stays 2.5 mm.
+  - Automatic decisions across all runs today: 0 wrong. Wrong best estimates were all marked "?".
+- Selftests:
+  - `dart_combo` (72 setups: all modes, 1-6 players, move/mark/ask/palettes, undo/correct, rendering) is now in nightly.
+  - `dart_game` 22 cases.
+- App commands (measurement only): `cameraSnapshot`, `cameraToGame`.
+
 ## 2026-11-26 — Kinect v1 / PoseWithGuns, step 1: sensor verified (standalone, no gameplay change)
 
 - Xbox 360 Kinect on libfreenect. The ctypes binding `posewithguns/kinect.py` gives colour and depth at 640x480, 30 fps each.

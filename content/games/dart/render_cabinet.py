@@ -575,7 +575,7 @@ class Cabinet:
 
         hint = model.get("hint")
         msg = model.get("message")
-        bottom = H - 12  # keep clear of the chalk/eraser on the tray
+        bottom = H - 24  # keep clear of the chalk/eraser on the tray (text was cut on the wall, 2026-11-26)
         if msg:
             ms = L.fit_size(str(msg), 24, W - 2 * pad, 14)
             r = L.text(str(msg), (W // 2, bottom), ms, CHALK_PINK, anchor="midbottom")
@@ -618,7 +618,7 @@ class Cabinet:
         a = 1.0 if active else 0.80
         x0 = pad + 16                     # room for the active arrow
         x1 = W - pad
-        big = row.h >= 118
+        big = row.h >= 150          # 2026-11-26: 3 players (~133 px rows) overlapped "Snitt" with the next name
         ghosts = self._ghosts.get(name, [])
 
         def legs_dots(x_right, cy):
@@ -639,6 +639,7 @@ class Cabinet:
             if total_legs:
                 legs_dots(x1, nr.centery)
             ss = int(min(84, row.h * 0.46))
+            ss = L.fit_size(score, ss, x1 - x0 - 6, 28)          # 3-digit scores must not run into the frame
             sy = nr.bottom + 10
             for g in ghosts:
                 L.text(g, (x0 + 4, sy + 3), ss, CHALK_WHITE, alpha=0.09, tilt=False)
@@ -656,11 +657,11 @@ class Cabinet:
                     L.stroke([(box.left, box.bottom), (box.right, box.bottom + 0.5)], 1.6, CHALK_WHITE, 0.45,
                              seed=60 + si)
                     if si < len(darts):
-                        L.text(darts[si], (box.centerx, box.bottom - 4), 23, CHALK_BLUE, anchor="midbottom",
+                        L.text(darts[si], (box.centerx, box.bottom - 4), 27, CHALK_YELLOW, anchor="midbottom",
                                max_w=box.w)
                 ty += 36
             elif darts:
-                r = L.text("  ".join(darts), (x0, ty), 20, CHALK_BLUE, alpha=0.8)
+                r = L.text("  ".join(darts), (x0, ty), 24, CHALK_YELLOW, alpha=0.85)
                 ty = r.bottom + 6
             if avg:
                 L.text(avg, (x0, ty), 20, CHALK_WHITE, alpha=0.8 * a)
@@ -670,6 +671,9 @@ class Cabinet:
         #              darts / legs ........ avg
         ss = int(max(24, min(46, row.h * 0.50)))
         ns = int(max(15, min(22, row.h * 0.30)))
+        # the whole name must fit at a readable size: shrink the score first (3-4 players showed "Spelare..")
+        while ss > 26 and L.text_size(name, 17)[0] > (x1 - L.text_size(score, ss)[0]) - x0 - 10:
+            ss -= 2
         cy1 = row.top + row.h * 0.38
         sw = L.text_size(score, ss)[0]
         for g in ghosts:
@@ -683,12 +687,12 @@ class Cabinet:
             L.arrow((x0 - 5, nr.centery), 11, CHALK_YELLOW, 3, seed=idx * 7)
             L.underline(x0, nr.right, nr.bottom + 3, CHALK_YELLOW, 2, 0.85, seed=idx * 3 + 1)
         cy2 = row.top + row.h * 0.80
-        small = max(12, min(15, int(row.h * 0.22)))
+        small = max(16, min(20, int(row.h * 0.26)))
         x = x0
         if active:
             slots = (darts + ["–"] * 3)[:3]
             for d in slots:
-                r = L.text(d, (x, cy2), small, CHALK_BLUE if d != "–" else CHALK_DIM, anchor="midleft")
+                r = L.text(d, (x, cy2), small, CHALK_YELLOW if d != "–" else CHALK_DIM, anchor="midleft")
                 x = r.right + 7
         elif darts:
             r = L.text(" ".join(darts), (x, cy2), small, CHALK_BLUE, anchor="midleft", alpha=0.7)

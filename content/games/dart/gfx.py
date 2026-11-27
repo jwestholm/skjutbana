@@ -7,6 +7,7 @@ in yet; hit labels are static (no fade) and are removed only together with a dec
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -66,8 +67,14 @@ class Graphics:
         self._frozen_model = None
         self._hint_tgt = None
 
+    # Game coordinates follow the calibration convention: game c = the centroid of a pygame circle drawn at pixel c,
+    # which lies at pixel-index position c - 0.5 (pygame circles cover c-r .. c+r-1).  The board renderer puts its
+    # centre exactly on pixel-index position c, so it is drawn half a pixel up-left to sit on game board_c
+    # (2026-11-26: otherwise every real hole would be scored 0.5 px = 0.44-0.56 mm off).
+    PIXEL_CONVENTION = -0.5
+
     def center(self, game):
-        return (self.vp.x + game.board_c[0], self.vp.y + game.board_c[1])
+        return (self.vp.x + game.board_c[0] + self.PIXEL_CONVENTION, self.vp.y + game.board_c[1] + self.PIXEL_CONVENTION)
 
     # ------------------------------------------------------------------ frame
     def draw(self, screen, game):
@@ -81,7 +88,7 @@ class Graphics:
         frozen = game.pending is not None and not game.pending.get("dense_done")
         if not frozen:
             self._frozen_model = game.scoreboard()
-            tgt = self._frozen_model.get("hint_target") if game.accepting() else self._hint_tgt
+            tgt = self._frozen_model.get("hint_target") if (game.pending is None and game.confirm is None) else self._hint_tgt
             if game.pending is None and game.confirm is None:
                 self._hint_tgt = tgt
         model = self._frozen_model or game.scoreboard()
@@ -97,7 +104,7 @@ class Graphics:
             a = 1.0 if age < hold else max(0.0, 1.0 - (age - hold) / fade)
             if a <= 0:
                 continue
-            p = (self.vp.x + gxy[0], self.vp.y + gxy[1])
+            p = (self.vp.x + gxy[0] + self.PIXEL_CONVENTION, self.vp.y + gxy[1] + self.PIXEL_CONVENTION)
             last = False      # no labels on the board: close darts made labels look attached to the wrong dart
             if a >= 1.0:
                 RB.draw_dart_marker(screen, p, kind="dart", seed=i + 1)
@@ -111,14 +118,33 @@ class Graphics:
                 RB.draw_hit_label(tmp, q, label, age_s=1.0, hold_s=1e9)
             tmp.set_alpha(int(255 * a))
             screen.blit(tmp, (int(p[0]) - 120, int(p[1]) - 120))
+        ref = os.environ.get("SKJUTBANA_DART_REF_RING")          # diagnostics: pygame ring at board offset (mm)
+        if ref and game.phase == "play":
+            dx, dy = (float(v) for v in ref.split(","))
+            gx = game.board_c[0] + dx * game.ppm[0]
+            gy = game.board_c[1] + dy * game.ppm[1]
+            rx, ry = 15.9 * game.ppm[0], 15.9 * game.ppm[1]
+            cx, cy = int(round(self.vp.x + gx)), int(round(self.vp.y + gy))
+            for rr, col in ((1.0, (34, 150, 76)), (0.6, (238, 224, 190))):
+                w, h = 2 * int(round(rx * rr)), 2 * int(round(ry * rr))      # even: centroid at pixel c-0.5 = game c
+                pygame.draw.ellipse(screen, col, pygame.Rect(cx - w // 2, cy - h // 2, w, h))
         if self.cab is not None:
             self.cab.draw(screen, self._cab_model(model))
-        if game.phase == "prepare":
-            self._banner(screen, "Vänta – tavlan förbereds", "Skjut när krittavlan visar \"pil 1 av 3\"", over_board=True)
+        if game.phase == "between":
+            nm = getattr(game, "between_text", "")
+            self._banner(screen, nm.split(". ")[0] if ". " in nm else nm,
+                         nm.split(". ", 1)[1] + "  (Enter = klar)" if ". " in nm else "Enter = vidare", over_board=True, big=True)
+        elif game.phase == "prepare":
+            # on the chalkboard (top), never over the board: the reference sweep is drawn over the board
+            why = getattr(game, "prepare_reason", "")
+            self._banner(screen, "Vänta", (f"Sedan: {game.game.player.name}" if game.game else
+                                           ("tavlan flyttas" if why == "flytt" else "tavlan förbereds")), at_top=True)
+            if game.show is not None:
+                self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
         elif game.confirm is not None:
             self._draw_confirm(screen, game)
         elif game.show is not None:
-            self._banner(screen, game.show["text"], game.show.get("sub", ""))
+            self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
         if game.phase == "over":
             self._banner(screen, model.get("message", ""), "Enter: ny omgång · Backspace: ångra sista pilen")
 
@@ -157,19 +183,33 @@ class Graphics:
             self._fonts[size] = pygame.font.Font(path, size)
         return self._fonts[size]
 
-    def _banner(self, screen, text, sub="", over_board=False):
-        f, fs = self._font(40), self._font(20)
+    def _banner(self, screen, text, sub="", over_board=False, big=False, at_top=False):
+        f, fs = self._font(96 if big else 40), self._font(26 if big else 20)
         t = f.render(text, True, (252, 246, 222))
-        if self.cab is not None and not over_board and fs.size(sub)[0] > self.cab.rect.w - 30:
-            fs = self._font(15)
+        if self.cab is not None and not over_board:
+            room = self.cab.rect.w - 36
+            size = 26 if big else 20
+            while size > 12 and fs.size(sub)[0] > room:        # shrink the sub line until it fits the chalkboard
+                size -= 1
+                fs = self._font(size)
+            tsize = 96 if big else 40
+            while t.get_width() > room and tsize > 18:      # explicit size: font height != font size
+                tsize = int(tsize * 0.9)
+                f = self._font(tsize)
+                t = f.render(text, True, (252, 246, 222))
         w = max(t.get_width(), fs.size(sub)[0] if sub else 0) + 48
         if self.cab is not None and not over_board:
             w = min(w, self.cab.rect.w - 8)
-        r = self._panel(screen, w, 64 + (26 if sub else 0), None if over_board or self.cab is None else self.cab.rect.center)
-        screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 12)))
+        th = t.get_height()
+        h = th + 24 + (fs.get_height() + 4 if sub else 0)
+        centre = None if over_board or self.cab is None else self.cab.rect.center
+        if at_top and self.cab is not None:
+            centre = (self.cab.rect.centerx, self.cab.rect.top + 16 + h // 2)
+        r = self._panel(screen, w, h, centre)
+        screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 10)))
         if sub:
             st = fs.render(sub, True, (220, 214, 190))
-            screen.blit(st, st.get_rect(midtop=(r.centerx, r.y + 58)))
+            screen.blit(st, st.get_rect(midtop=(r.centerx, r.y + 14 + th)))
 
     def _draw_confirm(self, screen, game):
         c = game.confirm
