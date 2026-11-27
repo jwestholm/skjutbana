@@ -445,6 +445,14 @@ class LightTargetsGame:
             else:self._arm_shot()
         return None
 
+    @property
+    def voice_commands(self):
+        commands = {"växla spelljud": "m"}
+        if self.phase in ("intro", "finished", "unsupported"):
+            commands.update({"starta": "return", "en spelare": "1", "två spelare": "2",
+                             "fem skott": "5", "tio skott": "0"})
+        return commands
+
     def handle_event(self, event):
         if event.type != pygame.KEYDOWN:return None
         # The mode is chosen in the intro.  Toggling it during settling used

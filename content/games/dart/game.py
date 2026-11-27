@@ -1026,6 +1026,33 @@ class DartGame:
             self._nudge_board(quick=True)
 
     # ------------------------------------------------------------------ keys
+    @property
+    def voice_commands(self):
+        """Voice opts into navigation only; physical decisions remain keyboard-only."""
+        if self.confirm is not None or self.pending is not None:
+            return {}
+        if getattr(self, "show_rules", False):
+            return {"fortsätt": "return", "tillbaka": "return"}
+        if self.phase == "setup":
+            key = self.setup_rows()[self.setup_row % len(self.setup_rows())][2]
+            commands = {"upp": "up", "ner": "down", "nästa sida": "tab", "regler": "r"}
+            if getattr(self, "setup_page", 0):
+                commands["tillbaka"] = "previous_page"
+                commands["föregående sida"] = "previous_page"
+            if key not in ("scan", "calib", "ask"):
+                commands.update({"vänster": "left", "höger": "right", "starta": "return", "välj": "return"})
+            commands.update({name + " spelare": str(i) for i, name in enumerate(
+                ("en", "två", "tre", "fyra", "fem", "sex"), 1)})
+            return commands
+        if self.phase == "over":
+            return {"nytt spel": "return", "regler": "r"}
+        # No pause-skipping: marking and physical settling must finish normally.
+        return {}
+
+    def voice_previous_page(self):
+        if self.phase == "setup" and getattr(self, "setup_page", 0) and not getattr(self, "show_rules", False):
+            self._change("page", -1)
+
     def handle_event(self, event):
         if event.type != pygame.KEYDOWN:
             return None

@@ -78,6 +78,10 @@ class App:
         self._apply_scene_led()
         self._update_window_caption()
 
+        if not optical:
+            from src.engine.voice_control import VoiceController
+            self.voice = VoiceController(self)
+
     def _init_led_runtime(self) -> None:
         led_data = load_led_settings()
         config = LedConnectionConfig(
@@ -118,10 +122,14 @@ class App:
             pass
 
     def quit(self) -> None:
+        if hasattr(self, "voice"):
+            self.voice.close()
         self.running = False
 
     def close_for_exit(self) -> None:
         """Stop inputs and save buffered data within the supervisor's deadline."""
+        if hasattr(self, "voice"):
+            self.voice.close()
         from src.engine.shot_async_v2224 import _shutdown_workers
 
         def attempt(name, function):
@@ -211,6 +219,8 @@ class App:
 
     def _post_automation_events(self) -> None:
         """Move queued TCP commands into Pygame's main-thread event queue."""
+        if hasattr(self, "voice"):
+            self.voice.tick()
         for command in self.communication_server.poll_commands():
             pygame.event.post(
                 pygame.event.Event(
@@ -235,6 +245,19 @@ class App:
 
         if command.command == "setWindowPos":
             self._handle_set_window_pos(command)
+            return
+
+        if command.command in ("voiceStatus", "voiceConfig", "voiceTest"):
+            try:
+                if not hasattr(self, "voice"):
+                    raise ValueError("Voice unavailable in this process")
+                if command.command == "voiceConfig":
+                    self.voice.configure(command.args)
+                elif command.command == "voiceTest":
+                    self.voice.test_text(command.args["text"])
+                command.reply_success(self.voice.status())
+            except (ValueError, TypeError, KeyError) as exc:
+                command.reply_error(str(exc))
             return
 
         if command.command == "startGame":
@@ -657,6 +680,8 @@ class App:
         self.scene = new_scene
         self.scene.on_enter()
         self._auto_board_audit(old_scene, new_scene)
+        if hasattr(self, "voice"):
+            self.voice.bind(self.scene)
         self._sync_runtime_services(force=True)
         self._apply_scene_led()
         self._update_window_caption()

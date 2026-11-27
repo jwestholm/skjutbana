@@ -459,6 +459,12 @@ class SnowmenCharterGame:
         self.message = ""
 
     # ------------------------------------------------------------------ loop
+    @property
+    def voice_commands(self):
+        if self.phase in ("intro", "game_over"):
+            return {"starta": "return", "en spelare": "1", "två spelare": "2"}
+        return {"börja om": "restart:n"}
+
     def handle_event(self, event):
         if event.type != pygame.KEYDOWN:
             return None

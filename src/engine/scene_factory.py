@@ -46,6 +46,10 @@ def build_scene_from_item(item: MenuItem, return_menu_state: dict | None = None)
         from src.engine.scenes.calibrate import CalibrateViewportScene
         return _wrap(CalibrateViewportScene(), item, return_menu_state)
 
+    if item.type == "voice_settings":
+        from src.engine.scenes.voice_settings import VoiceSettingsScene
+        return _wrap(VoiceSettingsScene(), item, return_menu_state)
+
     if item.type == "camera_viewport_calibration":
         from src.engine.scenes.calibrate_camera_viewport import CameraViewportCalibrationScene
         return _wrap(CameraViewportCalibrationScene(bg_color=item.bg_color), item, return_menu_state)

@@ -125,6 +125,10 @@ class PhysicalCaptureTarget:
         return [(int(w * (col + 0.5 + ox) / 4), int(h * (row + 0.5 + oy) / 3))
                 for row in range(3) for col in range(4)]
 
+    @property
+    def voice_commands(self):
+        return {"växla träffvisning": "h"}
+
     def handle_event(self, event: pygame.event.Event):
         if event.type != pygame.KEYDOWN:
             return None

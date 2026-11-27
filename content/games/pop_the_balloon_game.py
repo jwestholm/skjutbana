@@ -411,6 +411,10 @@ class PopTheBalloonGame:
     # Input
     # ------------------------------------------------------------------
 
+    @property
+    def voice_commands(self):
+        return {"börja om": "restart:r"}
+
     def handle_event(self, event: pygame.event.Event):
         # OverlayScene already converts left mouse clicks to HitEvents.
         # R is intentionally useful while prototyping on a PC.

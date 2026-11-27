@@ -200,6 +200,11 @@ class RangeTargetGame:
     # Input
     # ------------------------------------------------------------
 
+    @property
+    def voice_commands(self):
+        # Movement remains exclusively on the existing physical/keyboard path.
+        return {"växla information": "space", "börja om": "restart:r"}
+
     def handle_event(self, event: pygame.event.Event):
         if event.type != pygame.KEYDOWN:
             return None

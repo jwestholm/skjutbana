@@ -1,3 +1,29 @@
+## 2026-11-27 — Local voice control, default off pending Jimmy's spoken test
+
+- Separate `voice/` worker uses explicit Kinect Pulse input, Vosk wake word **Spelet**, then
+  CPU/int8 Whisper Small on cut utterances. Nice +10, two inference threads, bounded queue,
+  whole-utterance matching and a 30-second window extended only by accepted commands.
+  Camera microphone remains the Pulse default; optional fallback never changes it.
+- `src/engine/voice_control.py` validates current scene/phase/selection revision, age and
+  pending measurement before dispatch through existing scene keys. No score correction,
+  undo, hit creation or manual confirmation commands. Exit always asks Ja/Nej; Back never
+  exits a game/root menu. Games explicitly opt in. Operator privilege requires keyboard.
+- Settings → Röststyrning contains toggles and eight short rehearsal pages within 800×600.
+  Dart feedback stays in the cabinet, freezes during measurement; rules feedback occupies
+  space beside the title. Help is paginated. Other live games still need reserved feedback
+  regions (currently intro/end feedback only); lab/AI/3D IPC/text entry remain unsupported.
+- All eight existing regressions pass, including dart_combo: 144 setups, 682 seconds.
+  `automation.voice_selftest`: 14 tests, including real dart score invariance and noisy-mic
+  segmentation. Small/base/tiny and full-stream segmentation replay were measured separately.
+  No false commands in recorded traps, but weak/quiet speech remains unreliable. Recordings
+  contain no wake word or ja/nej samples; no acoustic positive validation is claimed.
+- Named menu commands stay disabled until genuine positive spoken samples exist. Small
+  remains the default after the model comparison. Feature remains off pending live rehearsal.
+- Swedish report: `codex_voice_report.md` in Claude's scratchpad. Reproducible logs, images,
+  recordings evaluation, performance and isolated patch: `/tmp/codex_voice_20261127/`.
+  No detector/measurement changes, no default source change, no AI-settings change by Codex,
+  no staging/commit/push. See report for CPU/fps/peak numbers and remaining limits.
+
 ## 2026-11-27 (evening) — Dart: computer players, play the round to the end, draws, 3 setup pages, rules page
 
 - **Computer players** (engine `src/engine/virtual_shooter.py`, opt-in).

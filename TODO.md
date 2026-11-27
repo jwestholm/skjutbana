@@ -3,7 +3,22 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
-## Röststyrning (undersökt 2026-11-27, inget byggt)
+## Röststyrning (första implementation 2026-11-27, av som standard)
+
+**Byggt av Codex:** separat Kinect-/Vosk-/Whisper-process; väckord Spelet och 30 s;
+kontextbundna spellistor; skyddat avslut Ja/Nej; spärrade poängvägar; röstinställningar
+med provmanus inom appens 800×600-yta. `voice/README.md` beskriver användning och gränser.
+Kommandolistor är sidindelade och Dart-feedback ligger utanför den fysiska tavlan.
+
+**Kvar före normalt bruk:** Jimmy behöver prova Spelet, ja/nej och kommandona med nytt tal.
+De gamla inspelningarna saknar väckord; första tre uppmaningarna lästes inte upp.
+Small gav bäst igenkänning, men tyst tal är svagt och CPU-svarstiden är flera sekunder.
+Spelnamn är spärrade tills nya positiva prov finns. Labbstyrning, textfält och 3D-IPC ingår inte.
+Andra spel än Dart behöver en reserverad yta för röstfeedback under aktivt spel; tills dess
+ritas feedback bara i deras start-/slutlägen. Poängdialoger förblir helt tangentbordsstyrda.
+Rapport: `codex_voice_report.md` i Claudes scratchpad; underlag `/tmp/codex_voice_20261127/`.
+
+**Historisk undersökning nedan (beslut i VOICE_MATRIX avsnitt 0 gäller före äldre förslag):**
 
 **Önskemål (Jimmy):**
 - Kinect-mikrofonen lyssnar och förstår svenska.
@@ -68,6 +83,36 @@ Status: **undersökt** = researched, nothing built; **idé** = only written down
 - Den slutar lyssna efter cirka **30 s** utan kommando.
 - Billigt läge: ett litet ordspotter-filter för "Spelet" (röstfilter plus en liten modell) körs hela tiden. Whisper startar bara i det aktiva fönstret.
 - Mät processorlasten och skottdetekteringen med och utan röststyrning innan alltid-på-läget väljs.
+
+**Matris godkänd 2026-11-27:** `docs/VOICE_MATRIX.md`, där avsnitt 0 innehåller Jimmys beslut:
+- inget fusk eller rättning av poäng med rösten;
+- "avsluta" följs av frågan "Vill du avsluta? Ja/Nej";
+- "tillbaka" lämnar aldrig ett spel;
+- operatörsläge är en egen inställning;
+- spelnamn används där de känns igen säkert;
+- ingen rörelsestyrning med rösten, det ska Kinect göra;
+- inga textfält;
+- väckordet "Spelet" ger 30 s aktivt läge.
+
+Byggpaket till Codex: `codex_voice_build.md` i Claudes scratchpad.
+
+**Byggt av Codex och verifierat av Claude 2026-11-27, avstängt som standard** (Inställningar → Röststyrning):
+- Testat med inskrivna fraser (voiceTest) och kamerabilder:
+  - "upp" i vila ignoreras;
+  - "Spelet" väcker;
+  - kommandolistan visas;
+  - "ner" flyttar i menyn;
+  - fällmeningen ignoreras;
+  - "avsluta" ger Ja/Nej och "nej" fortsätter;
+  - i Dart fungerar inställningar, "regler" och "starta";
+  - "tillbaka" ignoreras under spel;
+  - "avsluta" + "ja" leder till menyn.
+- Kvar att göra:
+  - **Riktigt tal med Jimmy:** väckordet, ja/nej och spelnamnen saknar talprov.
+  - **Röstrutan i Dart täcker delvis aktiv spelares namn** på griffeltavlan. Den behöver en egen yta.
+  - **Igenkänningen är svag** i offlineprovet: kb-whisper-small gav 8/12 tydliga kommandon på kameramikrofonen och 5/12 på Kinect, med svarstiden 2,5 s. Aktiv tolkning tar cirka 1,8 kärnor, och kamerans största lucka blev 147 ms.
+  - Andra spel saknar röstpanel under aktivt spel.
+- Rapport: `codex_voice_report.md` i Claudes scratchpad. Underlag: `/tmp/codex_voice_20261127/`.
 
 **Förslag:**
 1. **Igenkänning med låst ordlista.**

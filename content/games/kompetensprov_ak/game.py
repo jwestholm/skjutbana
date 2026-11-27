@@ -433,6 +433,17 @@ class KompetensprovAKGame:
     # ------------------------------------------------------------------
     # Input / shot capture
     # ------------------------------------------------------------------
+    @property
+    def voice_commands(self):
+        if self.state == "setup":
+            return {"starta": "return", "föregående profil": "up", "nästa profil": "down",
+                    "profil ett": "1", "profil två": "2"}
+        if self.state == "results":
+            return {"nytt prov": "return", "visa zoner": "tab"}
+        if self.state == "firing" and self.physical_test:
+            return {"avsluta serien": "return"}
+        return {}
+
     def handle_event(self, event: pygame.event.Event):
         if self.state == "review" and event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1:

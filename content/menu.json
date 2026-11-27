@@ -593,6 +593,15 @@
         "children": [
           {
             "kind": "item",
+            "id": "voice_settings",
+            "type": "voice_settings",
+            "title": "Röststyrning",
+            "description": "Väckord Spelet, 30 s lyssning. Röstprov och operatörsläge.",
+            "path": "",
+            "preview": "assets/thumbs/settings_icon.png"
+          },
+          {
+            "kind": "item",
             "id": "calibrate_viewport",
             "type": "settings",
             "title": "Justera skjutgränser",
