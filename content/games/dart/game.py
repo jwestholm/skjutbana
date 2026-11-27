@@ -25,6 +25,7 @@ from pathlib import Path
 import pygame
 
 from src.engine.input.hit_input import hit_input
+from src.engine import virtual_shooter as VS
 
 _HERE = Path(__file__).resolve().parent
 
@@ -71,6 +72,9 @@ MOVES = ["Varje pil", "Varje tur", "Aldrig"]     # Jimmy 2026-11-26: default aft
 MOVE_MAX_MM = 40.0                   # a nudge stays within this distance of the game's start position
 MARK_MIN_S = 4.0                     # required marking: banner time before the (self-validating) new reference
 MARK_PAUSE_S = 6.0                   # optional marking: "Markera. Därefter Spelare N" (Enter skips)
+CPU_LEVELS = [lv[0] for lv in VS.LEVELS] + ["Jämn match"]   # 2026-11-27: computer opponents (honest scatter)
+CPU_PRIOR_DARTS = 15                               # "Jämn match": weight of the Pub-level prior (darts)
+CPU_DART_S = 1.6                                   # s between two computer darts (readable on the wall)
 MARKS = ["Varje spelare", "Varje omgång", "Valfritt", "Av"]   # Jimmy 2026-11-27
 PALETTE_NAMES = [("Färgstark", "farg"), ("Klassisk ljus", "klassisk_ljus"), ("Kontrast", "tavla_kontrast"),
                  ("Pastell", "pastell")]
@@ -127,12 +131,13 @@ class DartGame:
     # ------------------------------------------------------------------ setup persistence
     def _load_setup(self) -> dict:
         d = dict(mode=0, players=2, in_rule=0, out_rule=0, legs=0, rounds=1, hints=True, scan=True, palette=0, ask=False,
-                 move=0, mark=True, calib=True)
+                 move=0, mark=True, calib=True, cpu=0, cpu_level=2, equal=True)
         try:
             d.update(json.loads((STATE_DIR / "dart_setup.json").read_text()))
         except Exception:
             pass
         d["players"] = min(6, max(1, int(d.get("players", 2))))
+        d["cpu"] = min(d["players"], max(0, int(d.get("cpu", 0))))
         return d
 
     def _save_setup(self):
@@ -169,42 +174,63 @@ class DartGame:
             return 0 if m else 3
         return int(m) % len(MARKS)
 
+    SETUP_TITLES = ("Dart", "Dart – spelregler", "Dart – mätning och tavla")
+
     def setup_rows(self):
-        """Two pages (2026-11-27: 13 rows made the chalk text too small to read on the wall)."""
+        """Three short pages (2026-11-27: 13 rows made the chalk text too small to read on the wall; the computer
+        players and "play the round to the end" made one page too long again).  Tab / the last row = next page."""
         s = self.setup
         mode = MODES[s["mode"]][1]["mode"]
-        if getattr(self, "setup_page", 0) == 0:
-            rows = [("Spel", MODES[s["mode"]][0], "mode"), ("Spelare", str(s["players"]), "players")]
+        page = getattr(self, "setup_page", 0) % 3
+        if page == 0:
+            rows = [("Spel", MODES[s["mode"]][0], "mode"), ("Spelare", str(s["players"]), "players"),
+                    ("Varav datorer", "Inga" if not s.get("cpu") else str(s["cpu"]), "cpu")]
+            if s.get("cpu"):
+                rows.append(("Datornivå", CPU_LEVELS[s.get("cpu_level", 2) % len(CPU_LEVELS)], "cpu_level"))
+            rows += [("Regler", "visa (R)", "rules"), ("Spelregler", "fler val", "page")]
+            return rows
+        if page == 1:
+            rows = []
             if mode == "x01":
                 rows += [("In", IN_RULES[s["in_rule"]][0], "in_rule"), ("Ut", OUT_RULES[s["out_rule"]][0], "out_rule")]
             if mode == "highscore":
                 rows.append(("Rundor", str(ROUNDS[s["rounds"]]), "rounds"))
             else:
                 rows.append(("Legs (först till)", str(LEGS[s["legs"]]), "legs"))
-            rows += [("Tips", "På" if s["hints"] else "Av", "hints"),
-                     ("Färger", PALETTE_NAMES[s["palette"] % len(PALETTE_NAMES)][0], "palette"),
-                     ("Mätning och tavla", "fler val", "page")]
+                rows.append(("Spela klart omgången", "Ja" if s.get("equal", True) else "Nej", "equal"))
+            rows += [("Tips", "På" if s["hints"] else "Av", "hints"), ("Mätning och tavla", "fler val", "page")]
             return rows
-        return [("Mätrand efter skott", "På" if s["scan"] else "Av", "scan"),
+        return [("Färger", PALETTE_NAMES[s["palette"] % len(PALETTE_NAMES)][0], "palette"),
+                ("Mätrand efter skott", "På" if s["scan"] else "Av", "scan"),
                 ("Flytta tavlan", MOVES[s.get("move", 0) % len(MOVES)], "move"),
                 ("Markera", MARKS[self._mark_mode()], "mark"),
                 ("Prickkontroll vid start", "På" if s.get("calib", True) else "Av", "calib"),
                 ("Fråga vid osäker pil", "På" if s.get("ask") else "Av", "ask"),
-                ("Tillbaka till spelet", "", "page")]
+                ("Tillbaka till början", "", "page")]
 
     def _change(self, key, step):
         s = self.setup
+        if key == "rules":
+            self.show_rules = True
+            return
         if key == "page":
-            self.setup_page = 1 - getattr(self, "setup_page", 0)
+            self.setup_page = (getattr(self, "setup_page", 0) + (1 if step >= 0 else -1)) % 3
             self.setup_row = 0
             return
         sizes = dict(move=len(MOVES), palette=len(PALETTE_NAMES), mode=len(MODES), in_rule=len(IN_RULES), out_rule=len(OUT_RULES), legs=len(LEGS), rounds=len(ROUNDS))
         if key == "players":
             s["players"] = (s["players"] - 1 + step) % 6 + 1
+            s["cpu"] = min(s.get("cpu", 0), s["players"])
+        elif key == "cpu":
+            s["cpu"] = (s.get("cpu", 0) + step) % (s["players"] + 1)
+        elif key == "cpu_level":
+            s["cpu_level"] = (s.get("cpu_level", 2) + step) % len(CPU_LEVELS)
         elif key == "mark":
             s["mark"] = (self._mark_mode() + step) % len(MARKS)
         elif key in ("hints", "scan", "ask", "calib"):
             s[key] = not s[key]
+        elif key == "equal":
+            s["equal"] = not s.get("equal", True)
         else:
             s[key] = (s[key] + step) % sizes[key]
 
@@ -213,6 +239,7 @@ class DartGame:
         o = R.Options(**MODES[s["mode"]][1])
         o.in_rule, o.out_rule = IN_RULES[s["in_rule"]][1], OUT_RULES[s["out_rule"]][1]
         o.legs, o.rounds, o.hints = LEGS[s["legs"]], ROUNDS[s["rounds"]], s["hints"]
+        o.equal_turns = bool(s.get("equal", True))
         return o
 
     # ------------------------------------------------------------------ lifecycle
@@ -239,8 +266,16 @@ class DartGame:
 
     def _start_game(self):
         self._save_setup()
-        names = [f"Spelare {i + 1}" for i in range(self.setup["players"])]
+        n, n_cpu = self.setup["players"], min(self.setup.get("cpu", 0), self.setup["players"])
+        n_hum = n - n_cpu
+        names = [f"Spelare {i + 1}" for i in range(n_hum)]
+        names += ["Datorn"] if n_cpu == 1 else [f"Dator {i + 1}" for i in range(n_cpu)]
         self.game = R.Game(names, self.options())
+        lv = self.setup.get("cpu_level", 2) % len(CPU_LEVELS)
+        self.cpu_even = lv >= len(VS.LEVELS)                 # "Jämn match": follows the humans' measured average
+        sigma = VS.LEVELS[lv][1] if not self.cpu_even else 20.0
+        self.cpu = {n_hum + i: VS.VirtualShooter(sigma, name=names[n_hum + i]) for i in range(n_cpu)}
+        self._cpu_next = 0.0
         self.illum_assist = "scan" if self.setup["scan"] else "off"
         self._place_board()
         self.palette = PALETTE_NAMES[self.setup["palette"] % len(PALETTE_NAMES)][1]
@@ -271,7 +306,9 @@ class DartGame:
         except Exception:
             pass
         _log("start", dict(options=vars(self.options()), players=len(names), board_c=self.board_c,
-                           cab=self.cab_side, ppm=self.ppm))
+                           cab=self.cab_side, ppm=self.ppm,
+                           cpu={i: dict(name=v.name, sigma=v.sigma_mm, seed=v.seed) for i, v in self.cpu.items()},
+                           cpu_level=CPU_LEVELS[lv]))
 
     # ------------------------------------------------------------------ board placement (wear)
     def _hist_path(self):
@@ -477,6 +514,9 @@ class DartGame:
         if self.phase == "play" and self.pending:
             self._poll_scan()
             self._maybe_decide(now)
+        if (self.phase == "play" and self._cpu_turn() and self.pending is None and self.confirm is None
+                and now >= self._ready_at and now >= self._cpu_next):
+            self._cpu_throw(now)
         if self.show and self.vclock > self.show["until"]:
             self.show = None                     # banners live on the chalkboard (off the board): not a board change
         if any(MARK_HOLD_S <= self.vclock - m[2] <= MARK_HOLD_S + MARK_FADE_S + 0.1 for m in self.review_marks):
@@ -492,6 +532,13 @@ class DartGame:
             self.review_marks = []
             _log("marked", dict(forgot_known_holes=n))
         self._mark_required = False
+        if self._cpu_turn():
+            # the computer needs no scan reference; the humans' next turn always gets a full one (after its turn)
+            self.phase = "play"
+            self._ready_at = time.time() + 0.3
+            self._cpu_next = time.time() + 2.0
+            self.show = dict(text=self.game.player.name, sub="kastar", until=self.vclock + 2.0, big=True)
+            return
         move = self.setup.get("move", 0) % len(MOVES)
         if move in (0, 1) and self._nudge_board(quick=False, reason="markera" if marked else "flytt"):
             return
@@ -515,7 +562,10 @@ class DartGame:
             self._ready_at = now + 0.3
             self.message = ""
             if self.game is not None and not self.game.finished:
-                self.show = dict(text=self.game.player.name, sub="skjut", until=self.vclock + 2.5, big=True)
+                cpu = self._cpu_turn()
+                self.show = dict(text=self.game.player.name, sub="kastar" if cpu else "skjut",
+                                 until=self.vclock + 2.5, big=True)
+                self._cpu_next = now + 2.0
             _log("ready", dict(prepare_s=round(now - self._prepare_since, 1)))
             try:
                 from src.engine.illum_assist import illum_assist
@@ -529,10 +579,46 @@ class DartGame:
     def accepting(self) -> bool:
         return (self.phase == "play" and self.pending is None and self.confirm is None
                 and self.game is not None and not self.game.finished and time.time() >= self._ready_at
-                and _scan_idle(self.illum_assist))
+                and not self._cpu_turn() and _scan_idle(self.illum_assist))
+
+    # ------------------------------------------------------------------ computer player (engine virtual shooter)
+    def _cpu_turn(self) -> bool:
+        g = self.game
+        return g is not None and not g.finished and g.current in getattr(self, "cpu", {})
+
+    def _cpu_sigma(self, shooter) -> float:
+        """Fixed level, or "Jämn match": the spread whose simulated average equals the humans' measured average."""
+        if not getattr(self, "cpu_even", False):
+            return shooter.sigma_mm
+        hum = [p for i, p in enumerate(self.game.players) if i not in self.cpu]
+        darts = sum(p.darts_thrown for p in hum)
+        pts = sum(p.points_scored for p in hum)
+        # shrink toward the "Pub" level: one lucky first turn (140) must not turn the computer into a pro
+        # (projected test 2026-11-27: sigma 5 mm after the human's first turn).  CPU_PRIOR_DARTS pseudo-darts.
+        prior = VS.LEVELS[2][2]
+        avg = 3.0 * (pts + CPU_PRIOR_DARTS * prior / 3.0) / (darts + CPU_PRIOR_DARTS)
+        return VS.sigma_for_average(avg)
+
+    def _cpu_throw(self, now):
+        """One computer dart: aim like a sensible player, land with the level's scatter.  Never a camera hit."""
+        g = self.game
+        shooter = self.cpu[g.current]
+        shooter.sigma_mm = self._cpu_sigma(shooter)
+        tgt = g.aim_target() or R.Dart(20, 3)
+        shot = shooter.shoot(R.field_center_mm(tgt))
+        c = R.classify(*shot["land"])
+        gxy = self.to_game(*shot["land"])
+        _log("cpu", dict(player=g.current, name=shooter.name, aim=tgt.label, aim_mm=[round(v, 2) for v in shot["aim"]],
+                         land_mm=[round(v, 2) for v in shot["land"]], sigma=shot["sigma"], seed=shot["seed"],
+                         n=shot["n"], dart=c.dart.label))
+        self._cpu_next = now + CPU_DART_S
+        self._apply(c.dart, gxy, auto=True, virtual=True)
 
     def _on_input(self, kind, d, now):
         if self.phase != "play" or self.game is None or self.game.finished:
+            return
+        if self._cpu_turn():
+            self._intrusion(d)
             return
         if kind == "result":
             if d.get("follower"):
@@ -543,7 +629,7 @@ class DartGame:
                 if d.get("peak_ts"):
                     self.pending["peak_ts"] = float(d["peak_ts"])      # the audio peak (HitEvent.timestamp is later)
                 return
-            if self.pending or self.confirm or now < self._ready_at:
+            if self.pending or self.confirm or now < self._ready_at or self._cpu_turn():
                 self._intrusion(d)
                 return
             self._new_pending(now, shot_id=d.get("shot_id"), peak_ts=d.get("peak_ts"))
@@ -591,7 +677,11 @@ class DartGame:
             p["intrusion"] = True
         else:
             self._stray = True                     # a hole we did not measure: the next dart is not trustworthy
-        _log("stray_shot", dict(peak_ts=pk, pending=bool(p)))
+        if p is None and self._cpu_turn():
+            self.show = dict(text="Vänta!", sub=f"{self.game.player.name} kastar – skottet räknades inte",
+                             until=self.vclock + 3.0, big=True)
+            self._cpu_next = max(self._cpu_next, time.time() + 3.0)
+        _log("stray_shot", dict(peak_ts=pk, pending=bool(p), cpu_turn=self._cpu_turn()))
 
     def _accepting_shot(self) -> bool:
         """Like accepting(), but the engine may already have queued THIS shot for its scan (illum_assist.pending is
@@ -599,7 +689,7 @@ class DartGame:
         follower peak of the first real shot was taken as a stray shot."""
         return (self.phase == "play" and self.pending is None and self.confirm is None
                 and self.game is not None and not self.game.finished and time.time() >= self._ready_at
-                and _scan_idle(self.illum_assist, ignore_pending=True))
+                and not self._cpu_turn() and _scan_idle(self.illum_assist, ignore_pending=True))
 
     def _intrusion(self, d):
         """A shot while another dart is still being measured: the current dart can no longer be trusted."""
@@ -861,27 +951,33 @@ class DartGame:
         """Known holes for the engine's lit before/after 'photos' (hole-in-hole evidence)."""
         return list(getattr(self, "known_holes", []))[-60:]
 
-    def _apply(self, dart, game_xy, auto, uncertain=False, cands=None):
+    def _apply(self, dart, game_xy, auto, uncertain=False, cands=None, virtual=False):
         sid, pk = getattr(self, "_cur_shot", (None, None))
-        self.last_dart = dict(cands=list(cands or [dart]), xy=game_xy, dart=dart, shot_id=sid, peak_ts=pk)
+        if not virtual:
+            self.last_dart = dict(cands=list(cands or [dart]), xy=game_xy, dart=dart, shot_id=sid, peak_ts=pk)
         self._cur_shot = (None, None)
-        if game_xy is not None:
-            self.known_holes.append(tuple(game_xy))
+        if game_xy is not None and not virtual:
+            self.known_holes.append(tuple(game_xy))          # a computer dart makes no hole
         g = self.game
         before = g.current
+        points = (0 if g.opts.mode == "x01" and not g.player.opened and not dart.is_double else dart.points)
         ev = g.throw(dart)
-        self.turn_marks.append((game_xy, dart.label + ("?" if uncertain else ""), self.vclock, dart.points))
+        self.turn_marks.append((game_xy, dart.label + ("?" if uncertain else ""), self.vclock, points))
+        if virtual:
+            # the computer's darts are drawn as they land (no hole to detect during its turn)
+            self.review_marks = [(m[0], m[1], self.vclock, m[3]) for m in self.turn_marks]
         idx = len(self.turn_marks) - 1
         if uncertain:
             self.turn_uncertain.add(idx)
         # NOT "current changed": with one player the turn passes to the same player (2026-11-26 bug)
-        turn_over = ev in ("turn_over", "leg_won", "game_won", "bust")
+        turn_over = ev in ("turn_over", "leg_won", "game_won", "bust", "checked_out", "leg_draw", "game_drawn")
         if turn_over:
             # Jimmy 2026-11-26: nothing on the board while throwing; after the last dart show all darts + a summary,
             # then they fade out (MARK_HOLD_S).  The chalkboard updates after every dart.
             labels = [m[1] for m in self.turn_marks]
             pts = 0 if ev == "bust" else sum(m[3] for m in self.turn_marks)
-            text = {"bust": "BUST!", "leg_won": "Leg vunnet!", "game_won": "Vinst!"}.get(ev, f"{pts} poäng")
+            text = {"bust": "BUST!", "leg_won": "Leg vunnet!", "game_won": "Vinst!", "checked_out": "Utgång!",
+                    "leg_draw": "Oavgjort – nytt leg", "game_drawn": "Oavgjort!"}.get(ev, f"{pts} poäng")
             sub = " · ".join(labels)
             n_unc = len(self.turn_uncertain)
             if n_unc:
@@ -893,20 +989,22 @@ class DartGame:
         else:
             # Jimmy 2026-11-26: show the score of every dart at once, big (on the chalkboard - never over the board)
             lab = dart.label + ("?" if uncertain else "")
-            self.show = dict(text=lab, sub=f"{dart.points} poäng" if dart.mult > 1 and dart.number != 25 else "",
+            self.show = dict(text=lab, sub=f"{points} poäng" if (dart.mult > 1 and dart.number != 25) or points != dart.points else "",
                              until=self.vclock + 3.0, big=True)
         self.vis_changes.append(time.time())           # markers / scoreboard / banner changed now
         self._ready_at = time.time() + 1.0
         if ev == "leg_won" and self.illum_assist == "scan":
             pass   # board and reference stay valid across legs
-        if ev == "game_won":
+        if ev in ("game_won", "game_drawn"):
             self.phase = "over"
-            _log("game_over", dict(winner=g.winner, stats=self.stats))
+            self.show = None                     # the big winner / draw banner says it all (no half-hidden panel)
+            _log("game_over", dict(winner=g.winner, drawn=g.game_drawn, stats=self.stats))
         elif turn_over:
             nxt = g.players[g.current].name
             mm = self._mark_mode()
-            round_done = g.current == g.leg_starter or ev == "leg_won"
-            required = mm == 0 or (mm == 1 and round_done)
+            round_done = g.current == g.leg_starter or ev in ("leg_won", "leg_draw")
+            # nothing to patch after a computer turn (no holes); "every round" still marks the humans' holes
+            required = (mm == 0 and not virtual) or (mm == 1 and round_done and len(self.known_holes) > 0)
             self.phase = "between"
             self._mark_required = required
             _log("turn_end", dict(next=nxt, ev=ev, mark_required=required))
@@ -921,7 +1019,10 @@ class DartGame:
                 optional = mm == 2
                 self.between_until = time.time() + (MARK_PAUSE_S if optional else 2.0)
                 self.between_text = (f"Markera. Därefter {nxt}" if optional else f"Därefter {nxt}")
-        elif self.setup.get("move", 0) % len(MOVES) == 0 and self.phase == "play":
+            if ev == "checked_out":
+                # equal turns: the rest of the round may still answer (Jimmy 2026-11-27)
+                self.between_text += " – sista chansen"
+        elif self.setup.get("move", 0) % len(MOVES) == 0 and self.phase == "play" and not virtual:
             self._nudge_board(quick=True)
 
     # ------------------------------------------------------------------ keys
@@ -929,6 +1030,12 @@ class DartGame:
         if event.type != pygame.KEYDOWN:
             return None
         k = event.key
+        if getattr(self, "show_rules", False):
+            self.show_rules = False                    # any key closes the rules page
+            return None
+        if k == pygame.K_r and self.phase in ("setup", "over"):
+            self.show_rules = True                     # only outside play: a panel over the board disturbs detection
+            return None
         if self.phase == "setup":
             rows = self.setup_rows()
             self.setup_row %= len(rows)
@@ -940,11 +1047,12 @@ class DartGame:
                 self._change(rows[self.setup_row][2], -1 if k == pygame.K_LEFT else 1)
             elif pygame.K_1 <= k <= pygame.K_6:
                 self.setup["players"] = k - pygame.K_0
+                self.setup["cpu"] = min(self.setup.get("cpu", 0), self.setup["players"])
             elif k == pygame.K_TAB:
                 self._change("page", 1)
             elif k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-                if rows[self.setup_row][2] == "page":
-                    self._change("page", 1)
+                if rows[self.setup_row][2] in ("page", "rules"):
+                    self._change(rows[self.setup_row][2], 1)
                 else:
                     self._start_game()
             return None
@@ -1051,7 +1159,8 @@ class DartGame:
                                 last=" ".join(p.history[-1]) if p.history else ""))
         msg = self.message
         if g.finished:
-            msg = f"{g.players[g.winner].name} vinner!"
+            msg = (f"{g.players[g.winner].name} vinner!" if g.winner is not None else
+                   "Oavgjort! " + " och ".join(g.players[i].name for i in g.game_drawn))
         elif self.phase == "between":
             msg = getattr(self, "between_text", "")
         elif self.phase == "prepare":

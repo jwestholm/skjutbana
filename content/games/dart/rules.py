@@ -200,6 +200,11 @@ class Options:
     rounds: int = 7              # highscore rounds
     clock_skip: bool = False     # around the clock: double/treble advance 2/3
     hints: bool = True
+    # Jimmy 2026-11-27: the round is played to the end - a player who goes out first does not win at once while
+    # later players in the same round still have their turn (otherwise starting first is an advantage).  Several
+    # finishers in one round: fewest darts in the finishing turn wins; still equal = draw, the leg is replayed.
+    # Official (tournament) rules: off - the first to finish wins.
+    equal_turns: bool = True
 
 
 CRICKET_NUMBERS = (20, 19, 18, 17, 16, 15, 25)
@@ -215,6 +220,7 @@ class Game:
         self.leg_starter = 0
         self._snapshots: list = []
         self.winner: int | None = None
+        self.game_drawn: list = []           # Högsta poäng: equal top score after the last round -> draw (Jimmy)
         self.leg_winner: int | None = None
         self.message = ""
         self._new_leg()
@@ -232,6 +238,7 @@ class Game:
         self.turn_darts: list[Dart] = []
         self.turn_start_score = self.players[self.current].score
         self.leg_winner = None
+        self.finishers: list = []        # equal turns: (player index, darts in the finishing turn) this round
 
     def _snapshot(self):
         import copy
@@ -247,7 +254,7 @@ class Game:
 
     @property
     def finished(self) -> bool:
-        return self.winner is not None
+        return self.winner is not None or bool(self.game_drawn)
 
     # --- input -------------------------------------------------------------------------------------
     def throw(self, dart: Dart) -> str:
@@ -279,25 +286,70 @@ class Game:
         p = self.player
         p.history.append([d.label for d in self.turn_darts] + (["BUST"] if ev == "bust" else []))
         if ev == "leg_won":
-            p.legs += 1
-            self.leg_winner = self.current
-            if p.legs >= self.opts.legs:
-                self.winner = self.current
-                return "game_won"
-            self.leg_starter = (self.leg_starter + 1) % len(self.players)
-            self._new_leg()
-            return "leg_won"
+            if not self.opts.equal_turns or len(self.players) == 1:
+                return self._award_leg(self.current)
+            self.finishers.append((self.current, len(self.turn_darts)))
+            ev = "checked_out"                     # waits for the rest of the round
         if self.opts.mode == "highscore" and self.current == len(self.players) - 1 and self.round >= self.opts.rounds:
-            best = max(range(len(self.players)), key=lambda i: self.players[i].score)
-            self.players[best].legs += 1
-            self.winner = best
+            top = max(p.score for p in self.players)
+            best = [i for i, p in enumerate(self.players) if p.score == top]
+            if len(best) > 1:
+                # Jimmy 2026-11-27: equal top score is a draw - never "whoever happened to be player 1"
+                self.game_drawn = best
+                return "game_drawn"
+            self.players[best[0]].legs += 1
+            self.winner = best[0]
             return "game_won"
         self.current = (self.current + 1) % len(self.players)
         if self.current == self.leg_starter:
+            if self.finishers:
+                res = self._resolve_round()
+                if res is not None:
+                    return res
             self.round += 1
         self.turn_darts = []
         self.turn_start_score = self.player.score
         return ev
+
+    def _award_leg(self, i: int) -> str:
+        p = self.players[i]
+        p.legs += 1
+        self.leg_winner = i
+        self.current = i
+        if p.legs >= self.opts.legs:
+            self.winner = i
+            return "game_won"
+        self.leg_starter = (self.leg_starter + 1) % len(self.players)
+        self._new_leg()
+        return "leg_won"
+
+    def _has_won(self, i: int) -> bool:
+        p = self.players[i]
+        if self.opts.mode == "x01":
+            return p.score == 0
+        if self.opts.mode == "cricket":
+            return all(v >= 3 for v in p.marks.values()) and all(p.score >= o.score for o in self.players)
+        if self.opts.mode == "clock":
+            return p.target >= 22
+        return False
+
+    def _resolve_round(self) -> str | None:
+        """End of a round with finishers (equal turns): the winner, a draw (leg replayed) or play on (cricket: a
+        finisher was overtaken on points by a later player)."""
+        darts = dict(self.finishers)
+        cands = [i for i in range(len(self.players)) if self._has_won(i)]
+        self.finishers = []
+        if not cands:
+            return None
+        best = min(darts.get(i, 3) for i in cands)
+        tied = [i for i in cands if darts.get(i, 3) == best]
+        if len(tied) == 1:
+            return self._award_leg(tied[0])
+        self.leg_winner = None
+        self.drawn = tied
+        self.leg_starter = (self.leg_starter + 1) % len(self.players)
+        self._new_leg()
+        return "leg_draw"
 
     # --- modes -------------------------------------------------------------------------------------
     def _x01(self, p: Player, d: Dart) -> str:
@@ -365,7 +417,13 @@ class Game:
     # --- hints -------------------------------------------------------------------------------------
     def hint_target(self) -> Dart | None:
         """The field to aim at with the next dart (softly lit on the board when hints are on), or None."""
-        if not self.opts.hints or self.finished:
+        if not self.opts.hints:
+            return None
+        return self.aim_target()
+
+    def aim_target(self) -> Dart | None:
+        """The field a sensible player aims at next, independent of the hint setting (the computer player uses it)."""
+        if self.finished:
             return None
         p = self.player
         if self.opts.mode == "x01":
@@ -415,3 +473,51 @@ class Game:
         if self.opts.mode == "clock":
             return "Nästa: " + ("Bull" if p.target > 20 else str(p.target))
         return f"Runda {self.round}/{self.opts.rounds} · sikta T20"
+
+
+# ----------------------------------------------------------------------------------------------- rules text
+def rules_text(opts: Options) -> tuple[str, list[str]]:
+    """How to play the chosen game (2026-11-27, Jimmy: "har vi regler som man kan se någonstans?").
+    Written from the rules implemented above, so the text always matches what the game scores."""
+    common = ["Varje spelare kastar 3 pilar per tur. Utanför den yttersta dubbelringen är miss.",
+              "Dubbelringen (yttre) ger 2 gånger, trippelringen (inre) 3 gånger. Yttre bull = 25, bull = 50.",
+              "\"?\" = mätningen var osäker: K rättar pilen, Backspace ångrar den senaste pilen.",
+              "När spelet säger \"Markera\": gå fram och tejpa hålen. Spelet fortsätter av sig självt."]
+    if opts.mode == "x01":
+        title = f"{opts.start}"
+        lines = [f"Alla börjar på {opts.start}. Varje pils poäng dras av. Först till exakt 0 vinner."]
+        if opts.in_rule == "double":
+            lines.append("Dubbel in: poängen börjar räknas först när du träffar en dubbel (bull räknas som dubbel).")
+        if opts.out_rule == "double":
+            lines.append("Dubbel ut: sista pilen måste vara en dubbel eller bull (50).")
+        elif opts.out_rule == "master":
+            lines.append("Master ut: sista pilen måste vara en dubbel, trippel eller bull (50).")
+        else:
+            lines.append("Rak ut: vilken pil som helst får nå exakt 0.")
+        bust_left = "under 0" if opts.out_rule == "straight" else "under 0, på 1 eller på 0 med fel sista pil"
+        lines.append(f"Bust: hamnar du {bust_left} stryks hela turen och poängen går tillbaka.")
+        if opts.hints:
+            lines.append("Tips: det föreslagna fältet lyser svagt och utgången står på griffeltavlan.")
+    elif opts.mode == "cricket":
+        title = "Cricket"
+        lines = ["Bara 20, 19, 18, 17, 16, 15 och bull räknas.",
+                 "Stäng en siffra med 3 träffar: enkel = 1, dubbel = 2, trippel = 3 (yttre bull = 1, bull = 2).",
+                 "Fler träffar på en stängd siffra ger poäng, så länge någon motståndare inte har stängt den.",
+                 "Vinner gör den som stängt allt och har minst lika många poäng som alla andra.",
+                 "Tabellen på griffeltavlan: / = 1, X = 2, ringat X = stängd."]
+    elif opts.mode == "clock":
+        title = "Jorden runt"
+        lines = ["Träffa 1, 2, 3 och så vidare till 20 i ordning, sist bull (yttre bull räcker).",
+                 "Dubbel och trippel räknas som en träff. Först runt vinner."]
+    else:
+        title = "Högsta poäng"
+        lines = [f"Samla så många poäng som möjligt på {opts.rounds} rundor (3 pilar per runda).",
+                 "Högst totalpoäng efter sista rundan vinner."]
+    if opts.mode != "highscore" and opts.equal_turns:
+        lines.append("Omgången spelas klart: går någon ut får resten av omgången sista chansen. Flera ute = "
+                     "färst pilar i sista turen vinner; lika många = oavgjort och nytt leg.")
+    elif opts.mode != "highscore":
+        lines.append("Den som går ut först vinner direkt (tävlingsregler).")
+    if opts.legs > 1 and opts.mode != "highscore":
+        lines.append(f"Först till {opts.legs} vunna legs vinner matchen.")
+    return f"Regler: {title}", lines + [""] + common

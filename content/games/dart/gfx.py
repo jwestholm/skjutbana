@@ -78,6 +78,8 @@ class Graphics:
 
     # ------------------------------------------------------------------ frame
     def draw(self, screen, game):
+        if getattr(game, "show_rules", False):
+            return self._draw_rules(screen, game)
         if game.phase == "setup":
             return self._draw_setup(screen, game)
         screen.blit(self.bg, self.vp.topleft)
@@ -131,6 +133,8 @@ class Graphics:
         if self.cab is not None:
             self.cab.draw(screen, self._cab_model(model))
         if game.phase == "between":
+            if game.show is not None:
+                self._banner(screen, game.show["text"], game.show.get("sub", ""), at_top=True)
             nm = getattr(game, "between_text", "")
             if getattr(game, "_mark_required", False):
                 self._banner(screen, "Markera tavlan", nm.split(". ", 1)[1] if ". " in nm else "",
@@ -154,7 +158,9 @@ class Graphics:
         elif game.show is not None:
             self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
         if game.phase == "over":
-            self._banner(screen, model.get("message", ""), "Enter: ny omgång · Backspace: ångra sista pilen")
+            # the winner over the board, big (2026-11-27: the small chalkboard banner cut its help line)
+            self._banner(screen, model.get("message", ""), "Enter: ny omgång · Backspace: ångra sista pilen",
+                         over_board=True, big=True)
 
     def _hint(self, c, number, mult):
         key = (number, mult, round(c[0] * 8), round(c[1] * 8))
@@ -196,30 +202,47 @@ class Graphics:
     def _banner(self, screen, text, sub="", over_board=False, big=False, at_top=False):
         f, fs = self._font(96 if big else 40), self._font(26 if big else 20)
         t = f.render(text, True, (252, 246, 222))
-        if self.cab is not None and not over_board:
-            room = self.cab.rect.w - 36
+        on_cab = self.cab is not None and not over_board
+        if True:                                            # all text must be visible (Jimmy 2026-11-27)
+            room = self.cab.rect.w - 56 if on_cab else self.vp.w - 60
             size = 26 if big else 20
-            while size > 12 and fs.size(sub)[0] > room:        # shrink the sub line until it fits the chalkboard
+            while size > 20 and fs.size(sub)[0] > room:
                 size -= 1
                 fs = self._font(size)
             tsize = 96 if big else 40
-            while t.get_width() > room and tsize > 18:      # explicit size: font height != font size
-                tsize = int(tsize * 0.9)
+            while t.get_width() > room and tsize > (26 if on_cab else 18):
+                tsize = max(26 if on_cab else 18, int(tsize * 0.9))
                 f = self._font(tsize)
                 t = f.render(text, True, (252, 246, 222))
-        w = max(t.get_width(), fs.size(sub)[0] if sub else 0) + 48
+        def wrapped(value, font):
+            lines, line = [], ""
+            for word in value.split():
+                trial = (line + " " + word).strip()
+                if line and font.size(trial)[0] > room:
+                    lines.append(line)
+                    line = word
+                else:
+                    line = trial
+            return lines + ([line] if line else [])
+        titles = [f.render(ln, True, (252, 246, 222)) for ln in wrapped(text, f)]
+        subs = [fs.render(ln, True, (220, 214, 190)) for ln in wrapped(sub, fs)]
+        w = max([s.get_width() for s in titles + subs] or [0]) + 48
         if self.cab is not None and not over_board:
             w = min(w, self.cab.rect.w - 8)
-        th = t.get_height()
-        h = th + 24 + (fs.get_height() + 4 if sub else 0)
+        th = sum(s.get_height() + 2 for s in titles)
+        h = th + 24 + sum(s.get_height() + 4 for s in subs)
         centre = None if over_board or self.cab is None else self.cab.rect.center
         if at_top and self.cab is not None:
             centre = (self.cab.rect.centerx, self.cab.rect.top + 16 + h // 2)
         r = self._panel(screen, w, h, centre)
-        screen.blit(t, t.get_rect(midtop=(r.centerx, r.y + 10)))
-        if sub:
-            st = fs.render(sub, True, (220, 214, 190))
-            screen.blit(st, st.get_rect(midtop=(r.centerx, r.y + 14 + th)))
+        y = r.y + 10
+        for line in titles:
+            screen.blit(line, line.get_rect(midtop=(r.centerx, y)))
+            y += line.get_height() + 2
+        y += 4
+        for line in subs:
+            screen.blit(line, line.get_rect(midtop=(r.centerx, y)))
+            y += line.get_height() + 4
 
     def _draw_confirm(self, screen, game):
         c = game.confirm
@@ -251,10 +274,50 @@ class Graphics:
             p = (self.vp.x + c["xy"][0], self.vp.y + c["xy"][1])
             pygame.draw.circle(screen, (246, 214, 92), (round(p[0]), round(p[1])), 9, 2)
 
+    # ------------------------------------------------------------------ rules page
+    def _draw_rules(self, screen, game):
+        """How to play the chosen game; every line wrapped and fitted so all text is visible."""
+        R = sys.modules[type(game).__module__].R            # the game's own rules module
+        title, lines = R.rules_text(game.options())
+        screen.fill((16, 22, 18), self.vp)
+        box = self.vp.inflate(-40, -30)
+        foot = "Valfri tangent: tillbaka"
+        for size in range(30, 13, -1):
+            f, ft = self._font(size), self._font(int(size * 1.5))
+            wrapped = []
+            for ln in lines:
+                if not ln:
+                    wrapped.append("")
+                    continue
+                cur = ""
+                for w in ln.split(" "):
+                    t = (cur + " " + w).strip()
+                    if f.size(t)[0] <= box.w - 20:
+                        cur = t
+                    else:
+                        wrapped.append(cur)
+                        cur = w
+                wrapped.append(cur)
+            lh = int(f.get_linesize() * 1.08)
+            need = ft.get_linesize() + 16 + lh * len(wrapped) + 12 + f.get_linesize()
+            if need <= box.h and ft.size(title)[0] <= box.w:
+                break
+        y = box.y
+        t = ft.render(title, True, (252, 246, 222))
+        screen.blit(t, t.get_rect(midtop=(box.centerx, y)))
+        y += ft.get_linesize() + 16
+        for ln in wrapped:
+            if ln:
+                screen.blit(f.render(ln, True, (232, 226, 204)), (box.x + 10, y))
+            y += lh
+        ff = self._font(max(14, size - 6))
+        st = ff.render(foot, True, (190, 184, 160))
+        screen.blit(st, st.get_rect(midbottom=(box.centerx, box.bottom)))
+
     # ------------------------------------------------------------------ setup
     def _draw_setup(self, screen, game):
         rows = game.setup_rows()
         sel = game.setup_row % len(rows)
-        title = "Dart" if getattr(game, "setup_page", 0) == 0 else "Dart – mätning och tavla"
+        title = game.SETUP_TITLES[getattr(game, "setup_page", 0) % 3]
         RC.draw_setup(screen, self.vp, title, [(a, b if b != "" else None, i == sel) for i, (a, b, _k) in enumerate(rows)],
-                      footer="Upp/ner: välj · Vänster/höger: ändra · Enter: starta · Tab: fler val · Esc: meny")
+                      footer="Upp/ner: välj · Vänster/höger: ändra · Enter: starta\nTab: fler val · R: regler · Esc: meny")

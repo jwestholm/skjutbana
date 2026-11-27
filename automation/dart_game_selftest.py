@@ -21,6 +21,7 @@ import pygame  # noqa: E402
 pygame.init()
 spec = importlib.util.spec_from_file_location("dart_game_mod", ROOT / "content/games/dart/game.py")
 M = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = M
 spec.loader.exec_module(M)
 R = M.R
 M._scan_idle = lambda mode, ignore_pending=False: True
@@ -386,11 +387,22 @@ def main():
     for k in range(3):
         shoot(g18, polar(60, 200 + 30 * k), [polar(60, 200 + 30 * k)], shot_id=170 + k)
     assert g18._mark_required                                          # round complete
-    # setup: two pages, Tab / the page row switch, Enter on the page row does not start the game
+    # setup: three short pages, Tab / the page row switch, Enter on the page row does not start the game; every
+    # page of every mode / computer setting has at most 8 rows (legible chalk on the wall)
     g19 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
-    assert any(r[2] == "page" for r in g19.setup_rows()) and len(g19.setup_rows()) <= 8
+    for mode in range(len(M.MODES)):
+        for cpu in (0, 1):
+            g19.setup.update(mode=mode, cpu=cpu, players=2)
+            for page in range(3):
+                g19.setup_page = page
+                rows = g19.setup_rows()
+                assert any(r[2] == "page" for r in rows) and len(rows) <= 8, (mode, cpu, page, len(rows))
+    g19.setup.update(mode=0, cpu=0)
+    g19.setup_page = 0
     g19.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_TAB))
-    assert g19.setup_page == 1 and any(r[2] == "mark" for r in g19.setup_rows())
+    assert g19.setup_page == 1 and any(r[2] == "out_rule" for r in g19.setup_rows())
+    g19.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_TAB))
+    assert g19.setup_page == 2 and any(r[2] == "mark" for r in g19.setup_rows())
     g19.setup_row = len(g19.setup_rows()) - 1
     g19.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
     assert g19.phase == "setup" and g19.setup_page == 0
@@ -400,6 +412,197 @@ def main():
     shoot(g4, polar(103, 0), [polar(103, 0)], shot_id=20)
     g4.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_BACKSPACE))
     assert g4.game.player.score == 501 and not g4.game.turn_darts
+    n += 1
+
+    # 20. rules page (2026-11-27): R opens it in setup/over, any key closes it, never during play; text per mode
+    g20 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+    g20.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
+    assert g20.show_rules and g20.phase == "setup"
+    g20.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert not g20.show_rules and g20.phase == "setup"           # closing does not start the game
+    g21 = new_game(ask=False)
+    g21.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
+    assert not getattr(g21, "show_rules", False)
+    t, lines = R.rules_text(R.Options(out_rule="double"))
+    assert "501" in t and any("Bust" in ln for ln in lines) and any("dubbel eller bull" in ln for ln in lines)
+    assert "Cricket" in R.rules_text(R.Options(mode="cricket"))[0]
+    n += 1
+
+    # 22. computer vs computer (Jimmy 2026-11-27): a full 501 game, honest scatter, no holes, no camera darts
+    def cpu_game(players, cpu, level=2, move=2, mark=0):
+        g = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+        g.setup.update(mode=0, players=players, cpu=cpu, cpu_level=level, scan=True, ask=False, move=move, mark=mark,
+                       calib=False)
+        g._start_game()
+        g.phase, g._ready_at = "play", 0
+        return g
+
+    def run_cpu(g, max_steps=600):
+        for _ in range(max_steps):
+            if g.phase == "between":
+                g._end_between()
+            if g.phase == "prepare":
+                g.phase = "play"
+            if g.phase == "over" or not g._cpu_turn():
+                return
+            g._ready_at = g._cpu_next = 0
+            g.update(0.016)
+
+    g22 = cpu_game(2, 2, level=3)
+    assert [p.name for p in g22.game.players] == ["Dator 1", "Dator 2"] and set(g22.cpu) == {0, 1}
+    run_cpu(g22, 2000)
+    assert g22.phase == "over" and g22.game.winner in (0, 1), g22.phase
+    assert g22.known_holes == [] and g22.pending is None and g22.stats["auto"] == 0
+    assert all(p.darts_thrown > 0 for p in g22.game.players)
+    n += 1
+
+    # 23. human vs computer: the computer only throws on its own turn, a real shot then is not counted, no marking
+    #     pause after its turn, and the human's next turn gets a full new reference
+    g23 = cpu_game(2, 1, level=2, mark=0)
+    assert [p.name for p in g23.game.players] == ["Spelare 1", "Datorn"]
+    assert not g23._cpu_turn() and g23.accepting()
+    for i, r_ in enumerate((103, 50, 130)):
+        shoot(g23, polar(r_, 0), [polar(r_, 0)], shot_id=230 + i)
+    assert g23.phase == "between" and g23._mark_required             # the human's holes: mark
+    g23._end_between()
+    assert g23.phase == "play" and g23._cpu_turn() and not g23.accepting() and g23.known_holes == []
+    # Live order: audio warning, then a non-simulated camera HitEvent, then the object result.
+    # The hit must not open a pending human dart or consume a computer dart.
+    before_cpu = [p.darts_thrown for p in g23.game.players]
+    g23._cpu_next = 0
+    PEAK[0] += 10
+    g23._watch_peaks()
+    assert g23.show["text"] == "Vänta!" and g23._cpu_next > time.time() + 2.5
+    g23._on_input("hit", dict(sim=False, game_xy=g23.to_game(60, 0), shot_id=239, ts=PEAK[0]), time.time())
+    assert g23.pending is None and [p.darts_thrown for p in g23.game.players] == before_cpu
+    g23._ready_at = 0
+    g23._on_bus({"event": "physical.object_result",
+                 "data": dict(final=True, shot_id=239, peak_ts=PEAK[0] + 5, status="PHYSICAL_HIT")})
+    g23.update(0.016)
+    assert g23.pending is None                                        # a real shot never becomes a computer dart
+    assert [p.darts_thrown for p in g23.game.players] == before_cpu
+    for _ in range(3):
+        g23._ready_at = g23._cpu_next = 0
+        g23.update(0.016)
+    assert g23.phase == "between" and not g23._mark_required          # nothing to patch after the computer
+    assert g23.known_holes == [] and len(g23.review_marks) == 3
+    g23._end_between()
+    assert g23.phase == "prepare" and not g23._cpu_turn()             # full reference before the human throws
+    n += 1
+
+    # 24. "Jämn match": the computer's spread follows the human's measured average
+    g24 = cpu_game(2, 1, level=len(M.CPU_LEVELS) - 1)
+    hp = g24.game.players[0]
+    s0 = g24._cpu_sigma(g24.cpu[1])                                   # nothing thrown yet: the Pub level
+    hp.darts_thrown, hp.points_scored = 3, 140                       # one lucky first turn
+    s_lucky = g24._cpu_sigma(g24.cpu[1])
+    hp.darts_thrown, hp.points_scored = 300, 6000                    # 3-dart average 60 over 100 turns
+    s60 = g24._cpu_sigma(g24.cpu[1])
+    hp.points_scored = 3000                                          # average 30
+    s30 = g24._cpu_sigma(g24.cpu[1])
+    assert abs(s0 - 20.0) < 0.5 and s_lucky > 14, (s0, s_lucky)
+    assert 12 < s60 < 16.5 and 27 < s30 < 32 and s30 > s60, (s60, s30)
+    n += 1
+    # 25. Wall regression: setup help stays readable on two separate lines, clear of the last row.
+    screen = pygame.Surface((800, 600))
+    rc = M.GFX.RC
+    original_text = rc.ChalkLayer.text
+    calls = []
+    def record_text(layer, text, pos, size, *args, **kwargs):
+        rect = original_text(layer, text, pos, size, *args, **kwargs)
+        calls.append((text, size, rect.copy()))
+        return rect
+    rc.ChalkLayer.text = record_text
+    try:
+        rc._setup_cache.clear()
+        for mode in range(len(M.MODES)):
+            for page in range(3):
+                g20.setup.update(mode=mode, players=6, cpu=6)
+                g20.setup_page = page
+                calls.clear()
+                rc._setup_cache.clear()
+                g20._gfx._draw_setup(screen, g20) if g20._gfx else M.GFX.Graphics(g20.viewport, g20.ppm)._draw_setup(screen, g20)
+                help_lines = [c for c in calls if c[0].startswith(("Upp/ner:", "Tab:"))]
+                assert len(help_lines) == 2, help_lines
+                assert all(size >= 20 and rect.w <= 688 for _, size, rect in help_lines), help_lines
+                assert help_lines[0][2].bottom < help_lines[1][2].top
+                last = [c[2] for c in calls if c[0] == g20.setup_rows()[-1][0]][0]
+                assert last.bottom < help_lines[0][2].top, (last, help_lines)
+    finally:
+        rc.ChalkLayer.text = original_text
+    n += 1
+
+    # 26. Turn summary must remain visible during required, optional and unmarked pauses.
+    graphics = M.GFX.Graphics(g23.viewport, g23.ppm)
+    g23.phase = "between"
+    g23.show = dict(text="180 poäng", sub="T20 · T20 · T20", until=100)
+    graphics.prepare(g23)
+    banners = []
+    graphics._banner = lambda screen, text, sub="", **kw: banners.append((text, sub, kw))
+    for required, message in ((True, "Markera tavlan. Därefter Spelare 1"),
+                              (False, "Markera. Därefter Spelare 1"), (False, "Därefter Spelare 1")):
+        g23._mark_required, g23.between_text = required, message
+        banners.clear()
+        graphics.draw(screen, g23)
+        assert banners[0] == ("180 poäng", "T20 · T20 · T20", {"at_top": True}), banners
+        assert banners[1][2].get("over_board"), banners
+    n += 1
+
+    # 27. Long summary/help text wraps inside the panel at readable size instead of shrinking to 12 px.
+    graphics = M.GFX.Graphics(g23.viewport, g23.ppm)
+    graphics.prepare(g23)
+    class Blits:
+        def __init__(self): self.rects = []
+        def blit(self, surface, dest):
+            rect = dest.copy() if isinstance(dest, pygame.Rect) else surface.get_rect(topleft=dest)
+            self.rects.append(rect)
+            return rect
+    for title, sub in (("Oavgjort – nytt leg", "T20? · T20? · T20? (3 osäkra – Backspace ångrar)"),
+                       ("Leg vunnet!", "T20 · T20 · D20"), ("Vänta!", "Datorn kastar – skjut sedan")):
+        sink = Blits()
+        graphics._banner(sink, title, sub, at_top=True)
+        panel = sink.rects[0]
+        assert g23.viewport.contains(panel), panel
+        assert all(panel.contains(rect) for rect in sink.rects[1:]), sink.rects
+        assert all(rect.height >= 20 for rect in sink.rects[1:]), sink.rects
+        assert all(a.bottom <= b.top for a, b in zip(sink.rects[1:], sink.rects[2:])), sink.rects
+    n += 1
+    # 28. Six-player Cricket: names/scores cannot overlap averages or the active player's darts.
+    g28 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+    g28.setup.update(mode=3, players=6, cpu=0, calib=False)
+    g28._start_game()
+    g28.phase = "play"
+    g28.game.throw(R.Dart(20, 3))
+    graphics = M.GFX.Graphics(g28.viewport, g28.ppm)
+    graphics.prepare(g28)
+    calls.clear()
+    rc.ChalkLayer.text = record_text
+    try:
+        graphics.cab._build_content(graphics._cab_model(g28.scoreboard()))
+    finally:
+        rc.ChalkLayer.text = original_text
+    names = [rect for text, _, rect in calls if text.startswith("Spelare ")]
+    darts = [rect for text, _, rect in calls if text == "T20 · – · –"]
+    assert len(names) == 6 and len(darts) == 1, calls
+    assert not any(text.startswith("Snitt") for text, _, _ in calls), calls
+    assert all(a.bottom < b.top for a, b in zip(names, names[1:])), names
+    assert names[-1].bottom < darts[0].top, (names, darts)
+    table = [rect for text, _, rect in calls if text == "20"]
+    assert darts[0].bottom < table[0].top, (darts, table)
+    n += 1
+    # 29. Double-in: unopened singles are darts, but contribute zero to the displayed turn total.
+    for virtual in (False, True):
+        g29 = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+        g29.setup.update(mode=1, players=1, cpu=0, in_rule=1, move=2, mark=3, calib=False, scan=False)
+        g29._start_game()
+        g29.phase = "play"
+        g29._apply(R.Dart(20, 1), g29.to_game(0, -60), auto=True, virtual=virtual)
+        assert g29.game.player.score == 301 and g29.show["sub"] == "0 poäng"
+        g29._apply(R.Dart(20, 2), g29.to_game(0, -166), auto=True, virtual=virtual)
+        g29._apply(R.Dart(20, 3), g29.to_game(0, -103), auto=True, virtual=virtual)
+        assert g29.game.player.score == 201 and g29.show["text"] == "100 poäng", g29.show
+        assert sum(m[3] for m in g29.review_marks) == 100
+        assert g29.show["sub"] == "20 · D20 · T20"
     n += 1
     print(f"dart_game_selftest: {n} checks passed")
 

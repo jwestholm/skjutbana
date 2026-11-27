@@ -1,0 +1,145 @@
+# TODO
+
+Ideas and investigations that are not built yet.
+Status: **undersökt** = researched, nothing built; **idé** = only written down.
+
+## Röststyrning (undersökt 2026-11-27, inget byggt)
+
+**Önskemål (Jimmy):**
+- Kinect-mikrofonen lyssnar och förstår svenska.
+- Varje meny och varje spel har en egen kommandolista. Exempel: "Starta dartspelet", "Upp", "Ner", "Start", "Tillbaka", "Avsluta".
+- Inget väckord ("Kommando …").
+- Vanligt prat med andra ska ignoreras. Bara tydligare, något högre tal riktat mot kameran ska prövas mot listan.
+
+**Läget i koden:**
+- Det finns ingen tal-till-text-kod alls. Enda spåret är en idé i ROADMAP.md:379: en vaktpost-spel med "Halt!" via lokal Whisper.
+- Ljudet fångas idag av `src/engine/audio/audio_peak_detector.py`:
+  - 16 kHz, mono.
+  - Via `parec` eller `ffmpeg` från Pulse/ALSA:s standardkälla, utan val av enhet.
+  - I praktiken är det träffkamerans mikrofon (WBC-A2200).
+- Rå ljuddata delas inte med andra delar; de kan bara prenumerera på knallar.
+  - En taligenkännare behöver därför en egen läsare, till exempel en egen `parec` på Kinect-källan. Pulse tillåter flera läsare.
+  - Knalldetektorn får inte störas.
+- Kinect v1:s mikrofonmatris (USB `045e:02ad`) används inte. libfreenect/kinect.py ger ingen ljudström.
+  - Kinectens ljuddel kräver att firmware laddas upp på Linux (kinect-audio-setup / `kinect_upload_fw`).
+  - Den visar sig sedan som en ALSA-/Pulse-källa med fyra kanaler. Det måste verifieras på den här maskinen.
+- Det finns ingen central kommandohantering.
+  - Den naturliga ingången är automationsvägen: TCP `keyPress` → `_handle_key_press` (src/engine/app.py:510), som skickar riktiga KEYDOWN/KEYUP.
+  - Röstkommandon kan alltså översättas till tangenter eller kommandon utan att spelen ändras.
+
+**Installerat 2026-11-27** (utanför repot, appens Python orörd):
+- **Venv** `~/.venvs/voice`: vosk, faster-whisper, huggingface_hub. PortAudio saknas; ljud läses med `parec`.
+- **Modeller** i `/data/skjutbana/voice_models/`:
+  - `vosk-model-small-sv-rhasspy-0.15`. Stödjer *inte* låsta ordlistor ("Runtime graphs are not supported"), så den kräver fri igenkänning plus matchning mot listan.
+  - `kb-whisper-small` (KBLab, svensk Whisper, CTranslate2-format för faster-whisper).
+    - Laddas på 1,7 s.
+    - Utan röstfilter hittar den på text i rumsljud ("hemsåg jag att …"). Med `vad_filter=True` blir tystnad tom text på cirka 0,01 s.
+    - Tiden för riktigt tal är inte mätt. Om den är för långsam: prova kb-whisper-base/tiny.
+- **Testskript:** `voice_probe.py` (Vosk) i Claudes scratchpad. Det är ett provverktyg, inte en del av appen.
+- **Kinect-mikrofonen:** enheten `045e:02ad` finns, men saknar firmware och syns därför inte som ljudkälla. Den kräver `sudo apt install kinect-audio-setup`, som laddar ner Microsofts firmware och lägger in en udev-regel. Kontrollera därefter `pactl list short sources`.
+  - Om nedladdningen från Microsoft misslyckas (gammal länk) måste firmwarefilen extraheras för hand.
+  - **Gjort 2026-11-27:** paketet kontrollerade summan på hela MSI-filen, och den stämde inte, eftersom Microsoft har bytt ut den.
+    - Firmwaren packades upp för hand ur samma MSI: `UACFirmware.C9C6E852_…` (132096 byte, daterad 2011-09-23).
+    - Den ligger nu i `/lib/firmware/kinect/UACFirmware`. Paketet konfigurerades med EULA=false, så installationsskriptet hoppar över nedladdningen.
+    - Udev-regeln laddar upp firmwaren när Kinecten ansluts.
+    - Kinecten syns nu som `045e:02bb Kinect Audio` med Pulse-källan
+      `alsa_input.usb-Microsoft_Kinect_USB_Audio_A44881C32904035A-01.input-4-channels` (s32le, 4 kanaler, 16 kHz).
+  - **VARNING:** Pulse gjorde Kinecten till standardkälla. Knalldetektorn (`audio_peak_detector`) har inget enhetsval och tar standardkällan.
+    - Standardkällan återställdes till kameramikrofonen `alsa_input.usb-USB_Camera_USB_Camera_SN0001-02.analog-stereo`.
+    - Kontrollera efter omstart med `pactl get-default-source`.
+    - Ett riktigt skydd är ett uttryckligt enhetsval i knalldetektorn. Det är en motorändring och kräver mätning.
+
+**Första rösttestet 2026-11-27** (`voice_session.py` / `voice_analyze.py` i scratchpad, data i `voice_test1/`):
+- Upplägg: 15 kommandon riktade mot kameran, 8 med samtalsröst, 6 fällor, 20 s prat och 8 s tyst.
+- **kb-whisper-small, igenkänning:**
+  - Tydligt sagda kommandon blev nästan alla rätt: 11 av 12 på kameramikrofonen. De tre första missades, eftersom testet startade utan förvarning.
+  - Fel: "Meny" → "Men ingen", och "Rätta" gav ingen text alls.
+  - Kinect: "Vänster" → "Fönster". Kinect ligger cirka 13–15 dB lägre än kameramikrofonen (taket, långt bort), men igenkänningen är nästan lika bra.
+- **Fällorna** blev hela, korrekt tolkade meningar ("Ska vi starta spelet sen?"). Regeln "hela yttrandet måste vara ett kommando" avvisar dem alla.
+- **Nivån skiljer INTE** riktade kommandon från samtalsröst. På kameramikrofonen låg båda på p95 cirka −36 till −40 dBFS. Röstnivå duger alltså inte som grind; riktning eller blick behövs (Kinects mikrofonmatris eller MediaPipe-ansiktet).
+- **Tystnad** gav tom text, ingen påhittad mening.
+- **Svarstid** 2,5 s för ett 3 s-fönster med small på CPU, vilket är för långsamt. Prova kb-whisper-base/tiny eller Vosk med matchning mot listan, och klipp ut bara yttrandet med röstfiltret.
+- **Problem med testskärmen:** fönstret på 1280×760 syntes inte helt i projektorytan vid dörren. Nästa gång ska frågorna visas i appens egen yta.
+
+**Jimmys önskemål om väckord (2026-11-27):**
+- Helst inget väckord.
+- Om det behövs, till exempel för att igenkänningen tar så mycket processorkraft att spelen eller detekteringen störs, används **"Spelet"** som väckord: "Spelet. Upp", "Spelet, starta dart".
+- När röststyrningen väl har väckts ska den visa på skärmen att den lyssnar. Den ska vara aktiv en stund, så att väckordet inte behövs före varje kommando.
+- Den slutar lyssna efter cirka **30 s** utan kommando.
+- Billigt läge: ett litet ordspotter-filter för "Spelet" (röstfilter plus en liten modell) körs hela tiden. Whisper startar bara i det aktiva fönstret.
+- Mät processorlasten och skottdetekteringen med och utan röststyrning innan alltid-på-läget väljs.
+
+**Förslag:**
+1. **Igenkänning med låst ordlista.**
+   - Vosk har en svensk modell och kan begränsas till aktuella fraser (grammatikläge). Det ger hög träffsäkerhet och avvisar fraser utanför listan.
+   - Alternativ: Whisper (faster-whisper, eller KBLab:s svenska kb-whisper) följt av fuzzy-matchning mot listan.
+   - Allt körs lokalt.
+2. **Grind före igenkänning, så att prat inte blir kommandon:**
+   - röstaktivitet (VAD: webrtcvad eller Silero);
+   - nivå minst N dB över den löpande bakgrundsnivån;
+   - kort yttrande, under cirka 2 s;
+   - bara bästa träff över ett säkerhetsvärde.
+   - "Riktat mot kameran" kan bekräftas på två sätt:
+     a. riktningsbestämning med Kinectens fyra mikrofoner (vinkel mot ljudet);
+     b. MediaPipe-ansiktet vänt mot Kinect, där posewithguns-processen redan ser personen.
+3. **Kommandolistor.**
+   - Motorn står för mekaniken: mikrofon, grind, igenkänning och utskick som tangenter eller kommandon.
+   - Varje scen eller spel deklarerar frivilligt sin lista, till exempel `voice_commands = {"starta": "return", "tillbaka": "escape"}`.
+   - Menyn bygger "Starta <spelnamn>" från menu.json.
+   - Scenen visar listan (en liten ruta "Säg: …") och vad som hördes.
+4. **Säkerhet:** röst får aldrig skapa en träff eller poäng. Den motsvarar bara knapptryck.
+5. **Mätning före bygge:** spela in 20–30 kommandon och vanligt prat med Oscar, med Kinect-mikrofonen och med kameramikrofonen. Mät andelen rätt kommandon och andelen falsklarm per timme prat.
+
+## Kinect styr kameran i Skyttegraven (undersökt 2026-11-27, inget byggt)
+
+**Önskemål (Jimmy):** när spelaren flyttar sig eller lutar sig följer spelets 3D-kamera med. Spelet har egna rörelser (framåt längs graven), och spelarens lutning läggs ovanpå, så att man till exempel kikar runt hörnet medan man går framåt.
+
+**Läget i koden:**
+- `content/games/infinite_trench_game.py` är bara en adapter. Den startar 3D-spelet som en egen process (`assets/games/infinite_trench/3d/skjutbana_bridge.py`) och skickar bara `SHOT <tid>` och `QUIT` på stdin.
+- Kameran byggs i `trench_3d_test.py:5737 camera()` av rutt, riktning, gång, huk och terräng.
+- Kika och luta finns redan, men styrs bara av spelets egen AI:
+  - `brain.peek_shift` och `peek_forward` (:5779);
+  - `brain.roll` → `camera_roll` (:5757);
+  - `look_offset` och blickriktning (:5791).
+  Det finns ingen ingång utifrån.
+- posewithguns/:
+  - Kinect-drivrutin (RGB, djup i mm, registrerat djup, accelerometer, uppochnedmontering).
+  - MediaPipe Pose i en egen venv (`~/.venvs/posewithguns`), 17–35 ms per bild.
+  - Inspelnings- och uppspelningsverktyg.
+  - Inget skickas till huvudappen idag.
+
+**Förslag:**
+1. **Huvudspårare** (posewithguns-venven, egen process).
+   - Huvudets 3D-position räknas fram ur MediaPipe-landmärken (näsa och öron, annars axelmitt) plus registrerat djup.
+   - Lutning (roll) räknas fram ur axel- och huvudlinjen.
+   - Kalibrera ett neutralläge vid spelstart med "stå still 2 s".
+   - Utjämna med One Euro-filter (lite fördröjning, lite skakighet).
+   - Skicka med UDP på localhost, cirka 30 Hz: `HEAD dx dy dz roll conf`, där dx, dy, dz är meter relativt neutralläget.
+2. **Bryggan** vidarebefordrar som en ny stdin-rad. Den hålls frivillig: utan spårare beter sig spelet exakt som idag.
+3. **I `camera()`, bredvid kika-blocket:**
+   - sidled → `peek_shift`;
+   - framåt/bakåt → `peek_forward`;
+   - höjd → huk eller ögonhöjd;
+   - lutning → `camera_roll`.
+   - Allt skalas och begränsas, och adderas till spelets egen rörelse, så att "framåt + luta" ger framåt plus att man kikar runt hörnet.
+   - Tappar spåraren personen eller sjunker säkerheten glider värdena tillbaka till noll på cirka 0,3 s.
+4. **Risker att mäta först:**
+   - Kinecten sitter i taket vid dörren, så spelaren syns snett bakifrån och ovanifrån. Ansiktsmärken saknas då ofta, och axlar plus djup kan behöva räcka.
+   - Den totala fördröjningen från rörelse till bild på väggen.
+   - Kinect och träffkameran delar USB2 (24,75 → 24,4 fps). Träffdetekteringen får inte försämras.
+   - CPU-last tillsammans med spelet och detekteringen.
+5. **Första steget (litet):**
+   - Spela in 2–3 minuters lutande och sidsteg med `kinect_record.py` från taket.
+   - Ta fram huvud- och lutningskurvor offline och mät brus och fördröjning.
+   - Prova sedan en förhandsvisning live innan något kopplas in i spelet.
+
+## Dart: väntar (Jimmy 2026-11-27)
+- **Färger/kontrast på väggen**, särskilt paletten Pastell och den lilla Cricket-tabellen med 6 spelare. Låg prioritet; inga färgändringar utan godkännande.
+- **Hål-i-hål och "Miss" utan "?":**
+  - I Codex-verifieringen gav 8 projicerade prickar på exakt samma XY som ett tidigare hål automatiskt "Miss".
+  - Avvaktar. Hål-i-hål är svårt och måste valideras med riktiga skott innan något ändras.
+
+## Övrigt (idé)
+- Dart: pubbakgrund.
+- Dart: spelläget "Följa John".
+- Dart: datorspelaren kan få en "smart" nivå som siktar optimalt för sin spridning (Tibshirani m.fl.) i stället för alltid på T20.

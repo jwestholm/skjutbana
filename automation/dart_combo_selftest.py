@@ -25,6 +25,7 @@ pygame.init()
 SCREEN = pygame.display.set_mode((800, 600))
 spec = importlib.util.spec_from_file_location("dart_combo_mod", ROOT / "content/games/dart/game.py")
 M = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = M
 spec.loader.exec_module(M)
 R = M.R
 M._scan_idle = lambda mode, ignore_pending=False: True
@@ -78,6 +79,20 @@ def play(setup, max_darts=400, render_every=7):
     vw, vh = 760, 580
     n = 0
     while not g.game.finished and n < max_darts:
+        if g.phase == "between":
+            g._end_between()
+        if g.phase == "prepare":
+            g.phase = "play"
+        if g._cpu_turn():                               # computer player: its own darts, never a camera hit
+            g._ready_at = g._cpu_next = 0
+            holes = list(g.known_holes)
+            g.update(0.016)
+            assert g.pending is None and g.known_holes == holes
+            n += 1
+            if n % render_every == 0:
+                SCREEN.fill((0, 0, 0))
+                g.render(SCREEN)
+            continue
         kind = RNG.choices(["both", "dense", "scan", "none"], [0.8, 0.07, 0.08, 0.05])[0]
         before = [p.score for p in g.game.players]
         throw(g, aim(g), kind)
@@ -133,8 +148,22 @@ def main():
             combos += 1
             if not g.game.finished and M.MODES[mode][1]["mode"] == "highscore" and players <= 2:
                 unfinished.append((setup, n))
+        # computer players (2026-11-27): human + computer, two computers, a mixed table; every level
+        for players, cpu in ((2, 1), (2, 2), (4, 2)):
+            setup = dict(mode=mode, players=players, cpu=cpu, cpu_level=RNG.randrange(len(M.CPU_LEVELS)), move=0,
+                         mark=RNG.randrange(4), ask=False, hints=True, calib=False, in_rule=RNG.randrange(2),
+                         out_rule=RNG.randrange(3), legs=RNG.randrange(3), rounds=RNG.randrange(3), palette=0, scan=True)
+            g, n = play(setup, max_darts=2000, render_every=60)
+            combos += 1
+            assert players > cpu or g.game.finished, (setup, n)        # computers alone always finish
     # setup screen rendering with every row selected and changed
     g = M.DartGame("", pygame.Rect(20, 10, 760, 580))
+    # Rules rendering resolves the game's own module, just as the live loader does.
+    for mode in modes:
+        g.setup["mode"] = mode
+        g.show_rules = True
+        g.render(SCREEN)
+        g.show_rules = False
     for _ in range(40):
         g.handle_event(pygame.event.Event(pygame.KEYDOWN, key=RNG.choice([pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT,
                                                                            pygame.K_RIGHT])))

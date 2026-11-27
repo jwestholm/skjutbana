@@ -1,3 +1,49 @@
+## 2026-11-27 (evening) — Dart: computer players, play the round to the end, draws, 3 setup pages, rules page
+
+- **Computer players** (engine `src/engine/virtual_shooter.py`, opt-in).
+  - The game aims like a sensible player: `rules.Game.aim_target()`. The landing point is aim + Gaussian scatter.
+  - Levels Nybörjare/Hobby/Pub/Klubb/Elit = sigma 45/30/20/12/8 mm. Simulated 3-dart averages: 22/30/42/68/88.
+  - "Jämn match": the spread follows the humans' measured average, shrunk toward Pub with 15 pseudo-darts.
+  - Computer darts are never camera hits, are logged as `[DART] cpu` (aim, sigma, seed) and are drawn as they land.
+  - A real shot during a computer turn shows "Vänta!" and is not counted (Codex found and fixed the non-simulated hit path).
+  - No marking pause after a computer turn. The humans' next turn gets a full reference.
+  - Wall tests: computer vs computer, a full 501 in 1.9 min. Human (projected dots) vs computer to the end.
+- **"Spela klart omgången"** (`Options.equal_turns`, default on).
+  - Going out gives `checked_out` and "sista chansen" for the rest of the round.
+  - Several finishers: fewest darts in the final turn wins. Equal darts give `leg_draw`, and the leg is replayed.
+  - Off = official rules, the first to finish wins.
+- **Högsta poäng:** an equal top score is a draw (`game_drawn`, "Oavgjort! …"), not "player 1 wins".
+- **Setup in 3 pages** (Spel / Spelregler / Mätning och tavla, ≤ 8 rows each). Rules page with R or the "Regler" row, only outside play.
+- **Codex wall verification:** 20 games + a targeted retest, 164/173 projected darts correct, 5 GUI/logic fixes.
+  Report: `codex_dart_report.md` in Claude's scratchpad; patch: `/tmp/codex_dart_20261127/`.
+- **Selftests:** dart_rules 3125, dart_game 34, dart_combo 144 setups (with computers and draws), virtual_shooter 3.
+- **Open items** (TODO.md): colours/contrast; "Miss" without "?" on hole-in-hole (wait for real shots).
+
+## 2026-11-27 — Dart wall matrix: GUI and computer-turn input fixes
+
+- Completed 20 covering wall-test games plus one targeted three-dart recheck; eight reached game over, including
+  an X01 match with a drawn leg and "sista chansen". Six games completed without the computer-input defect below;
+  the two earlier affected computer matches remain explicitly recorded as failures before the fix.
+- Five fixes confined to `content/games/dart/`: readable two-line setup help; visible turn summaries during pauses
+  with wrapped banner text; non-overlapping six-player Cricket rows; rejection of camera input on computer turns
+  with a readable three-second warning; double-in summaries exclude unopened darts from counted points.
+- The computer-input defect was reproduced through projected shots: a non-simulated HitEvent could open a pending
+  human dart during a CPU turn, counting Miss? or 6? against the computer. The corrected six-computer Hobby Cricket
+  game finished after 245 virtual darts with one rejected shot and zero camera-scored darts.
+- Camera rechecks cover all three setup pages and the rules page for every mode, BUST, leg/match wins, a drawn leg,
+  last chance, marking, CPU play and the warning. Double-in recheck: 20, D20, T20 leaves 201 from 301 and displays
+  100 points; the unopened 20 displays zero points.
+- Projected scoring probes: 164/173 matched commanded fields. All nine mismatches reused exact dot coordinates;
+  one was marked ?, eight were automatic Miss. This is a projected harness result, not physical-hole accuracy.
+  All 377 virtual darts reproduce from their logged seeds/aims/spreads with matching classification.
+- All eight requested selftests pass: dart_rules, dart_game (34 checks), virtual_shooter, dart_combo (144 setups),
+  hit_freeze, onset_core, illum_assist and dart_real_eval. Dart test loaders now register their modules like the live
+  loader; combo explicitly renders each mode's rules page, exposing a previously intermittent test-loader failure.
+- Swedish report: `/tmp/claude-1000/-home-jw-skjutbana-skjutbana/f898261c-b5ff-40a2-83e5-e20ba899e25b/scratchpad/codex_dart_report.md`.
+  Logs, camera images, baseline and final test results, isolated change patch and validation: `/tmp/codex_dart_20261127/`.
+  No detector, measurement threshold, palette or AI-settings changes. App left in menu with test holes cleared and
+  501 / two humans / double out / mark 0 / move 0 / equal turns on / hints on restored.
+
 ## 2026-11-27 (afternoon) — Dart verified for play tonight; cricket table; Balloons freeze checked
 
 - Projected verification (dark room). The test driver now "marks" too: on a turn end that requires marking it removes

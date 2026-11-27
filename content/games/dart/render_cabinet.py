@@ -604,6 +604,13 @@ class Cabinet:
         players = list(model.get("players", []))[:6]
         if model.get("mode") == "cricket" and players and players[0].get("marks") is not None:
             bottom = self._draw_cricket(L, players, pad, W, bottom)
+            if (bottom - y) / len(players) < 50:
+                active = next((p for p in players if p.get("active")), None)
+                if active:
+                    darts = (list(active.get("darts_this_turn") or []) + ["–"] * 3)[:3]
+                    r = L.text(" · ".join(darts), (W // 2, bottom), 18, CHALK_YELLOW,
+                               anchor="midbottom", max_w=W - 2 * pad)
+                    bottom = r.top - 6
         n = max(1, len(players))
         avail = bottom - y
         row_h = avail / n
@@ -723,7 +730,8 @@ class Cabinet:
         # the whole name must fit at a readable size: shrink the score first (3-4 players showed "Spelare..")
         while ss > 26 and L.text_size(name, 17)[0] > (x1 - L.text_size(score, ss)[0]) - x0 - 10:
             ss -= 2
-        cy1 = row.top + row.h * 0.38
+        single_line = row.h < 50
+        cy1 = row.top + row.h * (0.50 if single_line else 0.38)
         sw = L.text_size(score, ss)[0]
         for g in ghosts:
             L.text(g, (x1 + 3, cy1 + 3), ss, CHALK_WHITE, anchor="midright", alpha=0.09, tilt=False)
@@ -735,6 +743,8 @@ class Cabinet:
         if active:
             L.arrow((x0 - 5, nr.centery), 11, CHALK_YELLOW, 3, seed=idx * 7)
             L.underline(x0, nr.right, nr.bottom + 3, CHALK_YELLOW, 2, 0.85, seed=idx * 3 + 1)
+        if single_line:
+            return
         cy2 = row.top + row.h * 0.80
         small = max(16, min(20, int(row.h * 0.26)))
         x = x0
@@ -830,7 +840,8 @@ def draw_setup(screen: pygame.Surface, rect, title: str, rows: Sequence[Tuple[st
         L.underline(W // 2 - r.w // 2 - 10, W // 2 + r.w // 2 + 10, r.bottom + 6, CHALK_WHITE, 3, 0.8, seed=2)
         L.underline(W // 2 - r.w // 2 + 10, W // 2 + r.w // 2 - 10, r.bottom + 12, CHALK_WHITE, 2, 0.5, seed=3)
         top = r.bottom + 26
-        bottom = H - (44 if footer else 16)
+        footer_lines = str(footer).splitlines() if footer else []
+        bottom = H - (18 + 38 * len(footer_lines) if footer else 16)
         n = max(1, len(rows))
         rh = min(66, (bottom - top) / n)
         fs = int(max(20, min(36, rh * 0.62)))          # 2026-11-27: readable on the wall (was 18-30)
@@ -857,7 +868,9 @@ def draw_setup(screen: pygame.Surface, rect, title: str, rows: Sequence[Tuple[st
                 L.triangle((vx + 8, cy), vfs * 0.5, +1, col, alpha=0.9 * a, seed=40 + i)
                 L.triangle((vx - vw - 20, cy), vfs * 0.5, -1, col, alpha=0.9 * a, seed=50 + i)
         if footer:
-            L.text(str(footer), (W // 2, H - 12), 22, CHALK_WHITE, anchor="midbottom", max_w=W - 40, alpha=0.85)
+            for i, line in enumerate(footer_lines):
+                L.text(line, (W // 2, H - 12 - 38 * (len(footer_lines) - i - 1)), 22, CHALK_WHITE,
+                       anchor="midbottom", max_w=W - 40, alpha=0.85)
         bg.blit(L.finish(), inner.topleft)
         surf = bg
         _setup_cache[key] = surf

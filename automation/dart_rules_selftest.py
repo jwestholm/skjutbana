@@ -55,7 +55,7 @@ def geometry():
 
 
 def x01():
-    g = R.Game(["A", "B"], R.Options(start=301, out_rule="double"))
+    g = R.Game(["A", "B"], R.Options(start=301, out_rule="double", equal_turns=False))
     for d in (D(20, 3), D(20, 3), D(20, 3)):
         g.throw(d)
     assert g.players[0].score == 121 and g.current == 1
@@ -96,7 +96,7 @@ def x01():
     g.throw(D(5, 1))
     assert g.players[0].score == 276
     # undo restores everything incl. bust/turn
-    g = R.Game(["A", "B"], R.Options(start=301))
+    g = R.Game(["A", "B"], R.Options(start=301, equal_turns=False))
     g.players[0].score = g.turn_start_score = 40
     g.throw(D(20, 1))
     g.throw(D(19, 1))     # bust, turn passes
@@ -104,7 +104,7 @@ def x01():
     assert g.undo() and g.current == 0 and g.players[0].score == 20 and len(g.turn_darts) == 1
     assert g.undo() and g.players[0].score == 40 and not g.turn_darts
     # legs: first to 2, starter rotates
-    g = R.Game(["A", "B"], R.Options(start=301, out_rule="straight", legs=2))
+    g = R.Game(["A", "B"], R.Options(start=301, out_rule="straight", legs=2, equal_turns=False))
     g.players[0].score = g.turn_start_score = 20
     assert g.throw(D(20, 1)) == "leg_won" and g.players[0].legs == 1 and g.current == 1 and g.players[0].score == 301
     # average
@@ -135,7 +135,7 @@ def checkouts():
 
 
 def cricket():
-    g = R.Game(["A", "B"], R.Options(mode="cricket"))
+    g = R.Game(["A", "B"], R.Options(mode="cricket", equal_turns=False))
     g.throw(D(20, 3)); g.throw(D(20, 3)); g.throw(D(20, 1))
     assert g.players[0].marks[20] == 3 and g.players[0].score == 80
     g.throw(D(20, 3))
@@ -190,6 +190,79 @@ def hints():
     return 6
 
 
+def equal_turns():
+    """Jimmy 2026-11-27: the round is played to the end; starting first is no advantage."""
+    n = 0
+    # A goes out first: no win yet, B still throws
+    g = R.Game(["A", "B"], R.Options(start=301))
+    g.players[0].score = g.turn_start_score = 40
+    assert g.throw(D(20, 2)) == "checked_out" and g.winner is None and g.current == 1
+    for d in (D(1, 1), D(1, 1), D(1, 1)):
+        ev = g.throw(d)
+    assert ev == "game_won" and g.winner == 0                     # B could not answer
+    n += 1
+    # B answers with fewer darts in the finishing turn -> B wins
+    g = R.Game(["A", "B"], R.Options(start=301))
+    g.players[0].score = g.turn_start_score = 40
+    g.throw(D(1, 1)); g.throw(D(1, 1))
+    assert g.throw(D(19, 2)) == "checked_out"                     # A: 3 darts
+    g.players[1].score = g.turn_start_score = 32
+    assert g.throw(D(16, 2)) == "game_won" and g.winner == 1      # B: 1 dart
+    n += 1
+    # same number of darts -> draw, leg replayed, nobody gets the leg; the other player starts the new leg
+    g = R.Game(["A", "B"], R.Options(start=301, legs=2))
+    g.players[0].score = g.turn_start_score = 40
+    assert g.throw(D(20, 2)) == "checked_out"
+    g.players[1].score = g.turn_start_score = 40
+    assert g.throw(D(20, 2)) == "leg_draw" and g.winner is None
+    assert [p.legs for p in g.players] == [0, 0] and g.players[0].score == 301 and g.current == 1
+    n += 1
+    # three players: the last one in the round decides; a bust after a finisher is just a bust
+    g = R.Game(["A", "B", "C"], R.Options(start=301))
+    g.players[1].score = 40
+    for d in (D(1, 1),) * 3:
+        g.throw(d)                                               # A
+    g.turn_start_score = 40
+    assert g.throw(D(20, 2)) == "checked_out" and g.current == 2  # B out
+    g.players[2].score = g.turn_start_score = 10
+    assert g.throw(D(20, 1)) == "game_won" and g.winner == 1      # C's bust ends the round: B wins
+    n += 1
+    # undo restores the waiting state
+    g = R.Game(["A", "B"], R.Options(start=301))
+    g.players[0].score = g.turn_start_score = 40
+    g.throw(D(20, 2))
+    assert g.undo() and g.finishers == [] and g.players[0].score == 40 and g.current == 0
+    n += 1
+    # cricket: A closes everything first; B (who can no longer score - all closed by A) only gets the turn
+    g = R.Game(["A", "B"], R.Options(mode="cricket"))
+    for k in R.CRICKET_NUMBERS:
+        g.players[0].marks[k] = 3 if k != 15 else 2
+        g.players[1].marks[k] = 2 if k == 20 else 0
+    assert g.throw(D(15, 1)) == "checked_out" and g.winner is None and g.current == 1
+    assert g.throw(D(20, 3)) == "ok" and g.players[1].score == 0  # closes 20, no points (A has 20 closed)
+    g.throw(D(1, 1)); ev = g.throw(D(1, 1))
+    assert ev == "game_won" and g.winner == 0
+    n += 1
+    # Högsta poäng: equal top score after the last round is a draw, not "player 1 wins" (Jimmy 2026-11-27)
+    g = R.Game(["A", "B"], R.Options(mode="highscore", rounds=1))
+    for d in (D(20, 1),) * 3:
+        g.throw(d)
+    for d in (D(20, 1), D(20, 1)):
+        g.throw(d)
+    assert g.throw(D(20, 1)) == "game_drawn" and g.finished and g.winner is None and g.game_drawn == [0, 1]
+    g = R.Game(["A", "B"], R.Options(mode="highscore", rounds=1))
+    for d in (D(20, 1),) * 3 + (D(20, 1), D(20, 1), D(19, 1)):
+        ev = g.throw(d)
+    assert ev == "game_won" and g.winner == 0 and not g.game_drawn
+    n += 1
+    # official rules: the first to finish wins at once
+    g = R.Game(["A", "B"], R.Options(start=301, equal_turns=False))
+    g.players[0].score = g.turn_start_score = 40
+    assert g.throw(D(20, 2)) == "game_won" and g.winner == 0
+    n += 1
+    return n
+
+
 if __name__ == "__main__":
-    n = geometry() + x01() + checkouts() + cricket() + clock() + highscore() + hints()
+    n = geometry() + x01() + checkouts() + cricket() + clock() + highscore() + hints() + equal_turns()
     print(f"dart_rules_selftest: {n} checks passed")
