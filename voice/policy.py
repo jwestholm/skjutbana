@@ -9,7 +9,9 @@ class Action:
     value: str = ''
 
 # Names require a measured spoken positive sample and an explicit destination, never a first matching title.
-VERIFIED_NAMES = {}  # No spoken positive dart-name sample: the first recording prompts were missed.
+# Jimmy 2026-11-27: "Starta dart" must open Spel > Dart.  Vosk heard "starta"/"startar dag" for it live, so the
+# spellings the recognisers actually produce are listed (whole-utterance match only).
+VERIFIED_NAMES = {'dart': ('starta dart', 'starta darts', 'starta dartspelet', 'startar dart', 'starta dag', 'starta då')}
 SAFE_TYPES = {'image', 'video', 'game', 'voice_settings'}
 OPERATOR_TYPES = {'settings','camera_viewport_calibration','camera_scanport','camera_orientation_settings',
                   'scanport_preview','display_settings','visual_hits_settings','scanner_debug_settings',
@@ -64,6 +66,10 @@ def context(scene, operator=False):
         except Exception:raw={}  # a broken optional provider must not crash the game loop
         if not isinstance(raw,dict):raw={}
         if getattr(game,'confirm',None) is not None or getattr(game,'pending',None) is not None or phase in ('review','confirm'):raw={}
+        # Jimmy 2026-11-27: no listening at all while shooting - only in a game's menu-like phases (setup, game
+        # over, rules).  An empty game list means deaf: not even "avsluta"/"kommandon"; the worker then idles.
+        if not raw:
+            commands = {}
         for phrase, value in raw.items():
             if not isinstance(phrase,str) or not isinstance(value,str):continue
             if normalize(phrase) in ('ångra','rätta','miss','bekräfta pil','ändra senaste pil','skjut om'): continue

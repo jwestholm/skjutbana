@@ -81,7 +81,7 @@ class VoiceTests(unittest.TestCase):
                 for phrase in ('starta','välj','ångra','rätta','miss','höger','bekräfta pil','skjut om','tillbaka'):
                     c.test_text('Spelet, '+phrase)
                 self.assertEqual((g.phase,g.confirm,g.game),before)
-                if confirm is not None:self.assertEqual(set(c.commands),{'avsluta','kommandon','fler kommandon'})
+                if confirm is not None:self.assertEqual(set(c.commands),set())   # deaf during a dart decision (Jimmy 2026-11-27)
     def test_real_dart_score_unchanged(self):
         import copy
         g=self.dart();g.game=self.module.R.Game(['A','B'],g.options());g.phase='play'
@@ -136,7 +136,7 @@ class VoiceTests(unittest.TestCase):
             @property
             def voice_commands(self):raise ValueError('bad plugin')
         scene=SimpleNamespace(game=Broken())
-        self.assertEqual(set(context(scene)[1]),{'avsluta','kommandon','fler kommandon'})
+        self.assertEqual(set(context(scene)[1]),set())   # a broken provider is deaf, never a crash
 
     def test_invalid_settings_fail_closed(self):
         from voice import settings

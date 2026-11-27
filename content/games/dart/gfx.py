@@ -148,15 +148,26 @@ class Graphics:
         elif game.phase == "prepare":
             # on the chalkboard (top), never over the board: the reference sweep is drawn over the board
             why = getattr(game, "prepare_reason", "")
-            self._banner(screen, "Markera" if why == "markera" else "Vänta",
-                         (f"Sedan: {game.game.player.name}" if game.game else
-                                           ("tavlan flyttas" if why == "flytt" else "tavlan förbereds")), at_top=True)
+            # Jimmy 2026-11-27: it must be unmistakable that you have to wait (shots during this pause are lost)
+            self._banner(screen, "VÄNTA", ("markera tavlan" if why == "markera" else
+                                           "tavlan flyttas" if why == "flytt" else "tavlan förbereds")
+                         + (f" – sedan {game.game.player.name}" if game.game else ""), at_top=True, big=True)
             if game.show is not None:
                 self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
         elif game.confirm is not None:
             self._draw_confirm(screen, game)
-        elif game.show is not None:
-            self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
+        else:
+            if game.phase == "play" and game.game is not None and not game.game.finished:
+                # always say whether a dart may be thrown now (chalkboard top, never over the board)
+                if game.accepting():
+                    self._banner(screen, game.game.player.name, "kan skjuta", at_top=True, big=True)
+                else:
+                    cpu = game._cpu_turn() if hasattr(game, "_cpu_turn") else False
+                    self._banner(screen, "VÄNTA", f"{game.game.player.name} kastar" if cpu else
+                                 ("mäter skottet" if game.pending is not None else "inte klar än"),
+                                 at_top=True, big=True)
+            if game.show is not None:
+                self._banner(screen, game.show["text"], game.show.get("sub", ""), big=bool(game.show.get("big")))
         if game.phase == "over":
             # the winner over the board, big (2026-11-27: the small chalkboard banner cut its help line)
             self._banner(screen, model.get("message", ""), "Enter: ny omgång · Backspace: ångra sista pilen",

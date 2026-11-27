@@ -362,12 +362,14 @@ class DartGame:
         bx, by = self.base_c
         best, best_d = None, -1.0
         rng = random.Random()
+        # Jimmy 2026-11-27: the board may use the whole height (holes piled up around the middle); sideways it
+        # stays within MOVE_MAX_MM of the start (the chalkboard is beside it).
         for dx in range(-int(MOVE_MAX_MM * self.ppm[0]), int(MOVE_MAX_MM * self.ppm[0]) + 1):
-            for dy in range(-int(MOVE_MAX_MM * self.ppm[1]), int(MOVE_MAX_MM * self.ppm[1]) + 1):
+            for dy in range(int(math.floor(y_lo - self.board_c[1])), int(math.ceil(y_hi - self.board_c[1])) + 1):
                 c = (self.board_c[0] + dx, self.board_c[1] + dy)          # integer steps keep the sub-pixel part
                 if not (x_lo <= c[0] <= x_hi and y_lo <= c[1] <= y_hi):
                     continue
-                if math.hypot((c[0] - bx) / self.ppm[0], (c[1] - by) / self.ppm[1]) > MOVE_MAX_MM:
+                if abs((c[0] - bx) / self.ppm[0]) > MOVE_MAX_MM:
                     continue
                 d = min(math.hypot((c[0] - u[0]) / self.ppm[0], (c[1] - u[1]) / self.ppm[1]) for u in self.used_centres)
                 d += rng.random() * 0.5

@@ -97,7 +97,7 @@ class VoiceController:
             age=now-float(msg['t']);conf=float(msg['conf']);rev=int(msg['revision'])
         except (KeyError,TypeError,ValueError):return
         self.refresh()
-        if rev!=self.revision or not 0<=age<=6 or not .55<=conf<=1 or self.busy():return
+        if rev!=self.revision or not 0<=age<=6 or not .35<=conf<=1 or self.busy():return
         text=msg.get('text','');normal=normalize(text)
         if normal.startswith('spelet '):text=normal[len('spelet '):]
         phrase=match(text,self.commands)
@@ -199,14 +199,20 @@ class VoiceController:
                 if pages>1:lines+=['Säg: fler kommandon']
             else:lines.append('Säg: kommandon')
         elif self.error:lines=['Röst: '+self.error]
-        else:lines=['Röst i vila – säg Spelet']
+        else:
+            # Jimmy 2026-11-27: no "säg Spelet" reminder in games or on the loading page - we know it.  Only menus.
+            if game is not None or type(inner).__name__=='LoadingScene':
+                self.last_overlay=None;return
+            lines=['Röst i vila – säg Spelet']
         # Dart explicitly reserves the cabinet; never draw over its physical board.
         if game and type(game).__name__=='DartGame':
             vp=game.viewport;w=game.CABINET_W-16;x=vp.x+8 if game.cab_side=='left' else vp.right-game.CABINET_W+8
             rect=pygame.Rect(x,vp.y+8,w,vp.h-16);size=30
             if getattr(game,'show_rules',False) and not self.confirm and now>=self.help_until:
                 # The rules use the entire board area: keep feedback beside the title, above the first rule.
-                lines=[f'Röst: {max(0,int(self.window.until-now))} s' if self.window.active(now) else 'Säg: Spelet']
+                if not self.window.active(now):
+                    self.last_overlay=None;return
+                lines=[f'Röst: {max(0,int(self.window.until-now))} s']
                 if now<self.heard_until:lines.append('Hörde: '+self.heard)
                 rect.x=vp.right-w-8;rect.h=64;size=24
         elif game and getattr(game,'phase','') not in ('intro','finished','game_over','setup') and not self.confirm:

@@ -83,11 +83,24 @@ def live(args):
     capture=subprocess.Popen(['parec','--raw','--format=s16le','--rate=16000','--channels=1',
                     '--latency-msec=40',f'--device={device}'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     pending=queue.Queue(maxsize=1)
+    wake_hit={};fast_hit={};fast_done=[];slow_done=[]
     def reader():
         segmenter=Segmenter();rev=None
+        # 2026-11-27 live test: Vosk on short cut-out segments heard "eller"/"vill" where the same audio as a
+        # continuous stream gave "spelet" (Kinect recording 20261127T194515).  The wake word is therefore spotted
+        # by a streaming Vosk recognizer over the whole microphone stream; a whole Vosk utterance that is only
+        # "spelet" (or "spel") opens the window.  Commands still go through the segmenter + Whisper.
+        import vosk
+        stream=vosk.KaldiRecognizer(vosk.Model(args.wake_model),16000)
         while running.is_set():
             pcm=capture.stdout.read(1024)
             if len(pcm)!=1024:break
+            try:
+                if stream.AcceptWaveform(pcm):
+                    t=normalize(json.loads(stream.Result()).get('text',''))
+                    if t in ('spelet','spel') or t.startswith('spelet '):wake_hit['t']=(time.monotonic(),t)
+                    elif t:fast_hit['t']=(time.monotonic(),t,ctx['revision'])
+            except Exception:pass
             if not segmenter.frames:rev=ctx['revision']
             result=segmenter.feed(pcm,time.monotonic())
             if result:
@@ -112,6 +125,26 @@ def live(args):
             if now-last>=1:
                 send('state',listening=wake.active(now),until=wake.until,t=now);last=now
                 send('hello',source=device,pid=os.getpid())
+            if not phrases:
+                # deaf context (a game is being played): drop everything, no wake, no Whisper - CPU stays with the game
+                wake_hit.pop('t',None);fast_hit.pop('t',None);wake.until=0.0
+                try:pending.get_nowait()
+                except queue.Empty:pass
+                time.sleep(.05);continue
+            hit=wake_hit.pop('t',None)
+            if hit and not wake.active(now) and now-hit[0]<3:
+                woke,_=wake.candidate('spelet',now,phrases)
+                if woke:send('wake',text='spelet',heard=hit[1],until=wake.until,t=time.monotonic())
+            # Fast path (2026-11-27 live test: Whisper took ~2.6 s and missed "upp"/"välj"; streaming Vosk heard
+            # them ~0.5 s after the word).  While active, a whole Vosk utterance that exactly matches a current
+            # phrase is accepted at once; Whisper only handles utterances Vosk did not match (never both).
+            fh=fast_hit.pop('t',None)
+            if fh and wake.active(now) and now-fh[0]<3:
+                ph=match(fh[1],phrases)
+                # never twice: Whisper may already have taken this utterance (live 2026-11-27: "vänster" applied twice)
+                if ph and not any(a-1.0<=fh[0]<=b+2.0 for a,b in slow_done):
+                    fast_done.append(fh[0]);del fast_done[:-20]
+                    send('phrase',phrase=ph,text=fh[1],conf=1.0,t=fh[0]-1.0,revision=fh[2],ended=fh[0],inference_ms=0)
             try:pcm,started,ended,rev=pending.get(timeout=.05)
             except queue.Empty:
                 if capture.poll() is not None:raise RuntimeError('Röstmikrofonens ljudläsare stannade')
@@ -125,10 +158,18 @@ def live(args):
                 if not woke:continue
                 send('wake',text=wtext,until=wake.until,t=time.monotonic())
                 if normalize(wtext)=='spelet':continue
+            time.sleep(0.6)                                  # let the stream recognizer finish this utterance first
+            fh=fast_hit.pop('t',None)
+            if fh and wake.active(time.monotonic()) and match(fh[1],phrases):
+                fast_done.append(fh[0]);del fast_done[:-20]
+                send('phrase',phrase=match(fh[1],phrases),text=fh[1],conf=1.0,t=fh[0]-1.0,revision=fh[2],ended=fh[0],
+                     inference_ms=0)
+            if any(started-1.0<=t<=ended+2.0 for t in fast_done):continue   # Vosk already took this utterance
             rec=asr.transcribe(pcm)
             woke,phrase=wake.candidate(rec['text'],time.monotonic(),phrases)
             if woke:send('wake',text=rec['text'],until=wake.until,t=time.monotonic())
             if phrase and rec['conf']>=args.confidence:
+                slow_done.append((started,ended));del slow_done[:-20]
                 send('phrase',phrase=phrase,text=rec['text'],conf=rec['conf'],t=started,revision=rev,
                      ended=ended,inference_ms=rec['ms'])
             else:send('heard',text=rec['text'],t=started)
@@ -143,7 +184,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int);p.add_argument('--token')
     p.add_argument('--source',default=KINECT);p.add_argument('--fallback',action='store_true')
     p.add_argument('--model',default=DEFAULT_MODEL);p.add_argument('--wake-model',default=DEFAULT_WAKE)
-    p.add_argument('--threads',type=int,default=2);p.add_argument('--confidence',type=float,default=.55)
+    p.add_argument('--threads',type=int,default=2);p.add_argument('--confidence',type=float,default=.35)
     p.add_argument('--offline');p.add_argument('--out');a=p.parse_args()
     offline(a) if a.offline else live(a)
 if __name__=='__main__':main()

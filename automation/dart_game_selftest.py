@@ -264,7 +264,9 @@ def main():
     assert g10.phase == "prepare" and g10.board_c != c0 and not g10.game.finished
     whole = lambda d: abs(d - round(d)) < 1e-6                 # float-safe "whole pixels" (nightly 2026-11-27)
     assert whole(g10.board_c[0] - c0[0]) and whole(g10.board_c[1] - c0[1])
-    assert math.hypot((g10.board_c[0] - c0[0]) / g10.ppm[0], (g10.board_c[1] - c0[1]) / g10.ppm[1]) <= M.MOVE_MAX_MM + 1e-6
+    # sideways within MOVE_MAX_MM; vertically the whole viewport height (Jimmy 2026-11-27)
+    assert abs((g10.board_c[0] - c0[0]) / g10.ppm[0]) <= M.MOVE_MAX_MM + 1e-6
+    assert R.BOARD_R_MM * g10.ppm[1] <= g10.board_c[1] <= g10.viewport.h - R.BOARD_R_MM * g10.ppm[1]
     shoot(g10, polar(60, 270), [polar(60, 270)], shot_id=81)    # mm relative to the NEW centre
     assert g10.game.turn_darts[-1] == R.Dart(11, 1), g10.game.turn_darts
     shoot(g10, polar(103, 0), [polar(103, 0)], shot_id=82)
