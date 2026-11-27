@@ -34,7 +34,7 @@ SESSIONS = Path("/data/skjutbana/source_sessions")
 SESSION_LOGS = Path("/data/skjutbana/real_session_logs")
 REAL_ROUNDS = Path("/data/skjutbana/evaluation_runs/real_rounds")
 CACHE = Path("/data/skjutbana/evaluation_runs/loss_taxonomy_20261125_01")
-SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus rescue_shadow illum_assist dart_rules dart_game
+SELFTESTS = """board_audit calibration_refine lens_model display_guard display_brightness render_motion zone_consensus rescue_shadow illum_assist dart_rules dart_game dart_combo
 real_fusion dense_feature dense_feature_fusion audit_truth loss_taxonomy shot_dense_hit object_physical_query object_readiness h15_dense dense_real precision_flash
 f2_flash_gate object_glow colorsafe object_highlight render_change_mask physical_render_history snowmen_charter
 menu_scroll light_targets object_dense_pair shot_critical_reliability bench_fidelity v240 v241 v242 v243 v244 v250
@@ -50,6 +50,21 @@ def _game_running() -> bool:
         except OSError:
             pass
     return False
+
+
+def _app_idle() -> tuple[bool, str]:
+    """(True, '') when the running app is in the menu (no game) and no shot for 10 min; unreachable = not idle."""
+    try:
+        from src.engine.communication.tcp_network_handler import send_command
+        st = (send_command("appStatus", {}) or {}).get("data") or {}
+    except Exception as exc:
+        return False, f"app not answering ({type(exc).__name__})"
+    if st.get("game_active"):
+        return False, f"game {st.get('game')} active"
+    ssh = st.get("seconds_since_shot")
+    if ssh is not None and ssh < 600:
+        return False, f"shot {ssh:.0f} s ago"
+    return True, ""
 
 
 def _run(cmd, log: Path, timeout: int) -> int:
@@ -227,7 +242,18 @@ def main(argv=None) -> int:
                     pass
         try:
             if _game_running():
-                raise RuntimeError("Game/main.py is running")
+                # Jimmy 2026-11-27: the app may be left on overnight - run anyway when it is idle in the menu
+                # (no game, no shot for 10 min); otherwise wait up to 2 h, then skip the night.
+                waited = 0
+                while True:
+                    ok, why = _app_idle()
+                    if ok:
+                        s["app"] = "running, idle in menu"
+                        break
+                    if waited >= 7200:
+                        raise RuntimeError("Game in use: " + why)
+                    time.sleep(300)
+                    waited += 300
             if shutil.disk_usage(ROOT).free < 3e9:
                 raise RuntimeError("less than 3 GB free on /data")
             if not a.skip_selftests:

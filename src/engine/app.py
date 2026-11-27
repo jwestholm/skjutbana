@@ -297,6 +297,32 @@ class App:
             cv2.imwrite(path, ring[-1].frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, 90])
             command.reply_success({"path": path, "timestamp": ring[-1].timestamp})
             return
+        if command.command == "appStatus":
+            # What the app is doing (for the nightly job: run only when idle in the menu, no recent shot).
+            import time as _t
+            scene = self.scene
+            inner = getattr(scene, "inner", None) or scene
+            game = getattr(inner, "game", None)
+            try:
+                from src.engine.audio.audio_peak_detector import audio_peak_detector
+                last_peak = float(getattr(audio_peak_detector, "last_peak_ts", 0.0) or 0.0)
+            except Exception:
+                last_peak = 0.0
+            command.reply_success({"scene": type(scene).__name__, "game_active": game is not None,
+                                   "game": type(game).__name__ if game is not None else None,
+                                   "seconds_since_shot": round(_t.time() - last_peak, 1) if last_peak else None})
+            return
+        if command.command == "cameraToGame":
+            # Measurement only: the live camera->game mapping for a list of camera points.
+            from src.engine.board_audit import _camera_to_game
+            args = command.args if isinstance(command.args, dict) else {}
+            pts = args.get("points") or []
+            out = []
+            for p in pts:
+                g = _camera_to_game(float(p[0]), float(p[1]))
+                out.append(None if g is None else [round(float(g[0]), 4), round(float(g[1]), 4)])
+            command.reply_success({"points": out})
+            return
         if command.command == "colorCheck":
             # Colour patches (seed>=0) or white (seed<0) over the viewport -> camera green per patch (colour model).
             from src.engine.board_audit import board_audit

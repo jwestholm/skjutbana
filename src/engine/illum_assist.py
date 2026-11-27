@@ -81,6 +81,7 @@ class IllumAssist:
         self.last_peak = 0.0
         self.seq = 0                      # number of results recorded so far (results_since)
         self.gen = 0                      # bumped by reset(); a pass of an older generation is discarded
+        self.quick_ref = False
         self._scene = None
         self._subscribed = False
         self._lock = threading.Lock()
@@ -128,9 +129,12 @@ class IllumAssist:
             n, k = self.seq, min(max(0, self.seq - seq), len(self.results))
             return n, [dict(r) for r in self.results[len(self.results) - k:]]
 
-    def reset(self) -> None:
+    def reset(self, quick: bool = False) -> None:
         """Forget the reference (a game moved its board / started a new leg): next pass is a fresh reference."""
         # also while a pass is running: that pass belongs to the old board and is discarded (generation check)
+        # quick=True: a game moved its own static board between darts (no hands on the paper) - one reference pass,
+        # no null-control pass.  The game still needs both witnesses to agree for an automatic score.
+        self.quick_ref = bool(quick)
         self.gen += 1
         self.ref, self.ref_crop, self.ref_checked = None, None, False
         self.pending.clear()
@@ -338,6 +342,9 @@ class IllumAssist:
             out["min_lit_frames"] = n_used
             if info["kind"] == "reference":
                 self.ref, self.ref_crop = comp, crop
+                if getattr(self, "quick_ref", False) and n_used >= MIN_LIT_FRAMES:
+                    self.ref_checked = True
+                    out["quick"] = True
                 out["holes"] = []
                 _save(comp, "reference")
             else:
@@ -355,6 +362,10 @@ class IllumAssist:
                             cv2.circle(mask, (int(round(c[0] - x0)), int(round(c[1] - y0))), int(r), 1, -1)
                 scope = lit if mask is None else (lit & mask)
                 holes, diag = find_new_holes(self.ref, comp, FlashConfig(), max_holes=8, valid_mask=scope)
+                if os.environ.get("SKJUTBANA_ILLUM_SAVE_DIR"):          # diagnostics only
+                    _save(comp, info["kind"])
+                    _save(self.ref, info["kind"] + "_ref")
+                    _save(np.where(scope > 0, 128 + 400 * (1 - comp / np.maximum(self.ref, 1)), 0), info["kind"] + "_dark")
                 out["weak_blobs"] = sum(1 for hh in holes if hh["mass"] < MIN_MASS)
                 holes = [hh for hh in holes if hh["mass"] >= MIN_MASS]
                 out["n_holes"] = len(holes)                      # complete count (the list below is capped)
