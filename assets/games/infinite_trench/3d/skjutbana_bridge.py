@@ -253,7 +253,7 @@ class SkjutbanaTrench(Trench):
             sf.frozen = None
             return super()._draw_game()
         age = time.monotonic() - sf.started
-        self.hud.draw_flame(age, ww, hh, seed=(sf.started * 7.3) % 6.283)
+        self.hud.draw_flame(age, ww, hh, seed=1.3)   # same flame every shot: it cancels in the camera reference
         # Same status card as the live picture before the shot (the frozen texture has none), so the camera
         # sees an identical picture; measured 2026-11-29: the MARKERA card was the only PRE/frozen difference.
         from trench_3d_test import SEED
