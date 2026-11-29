@@ -7,12 +7,14 @@ import queue
 import sys
 import time
 import types
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import numpy as np
 
-from content.games.infinite_trench_holes import FlashHoleFinder, brightest_two_mean
+from content.games.infinite_trench_holes import FlashHoleFinder, brightest_two_mean, compact_weak_evidence
+from content.games import infinite_trench_holes as hole_module
 
 
 def load_class(path, name, **namespace):
@@ -41,6 +43,52 @@ Adapter = load_class('content/games/infinite_trench_game.py', 'InfiniteTrenchGam
 
 
 class Tests(unittest.TestCase):
+    def test_replay_loads_current_baseline_without_camera_import(self):
+        from automation.trench_hole_replay import load_baseline, summary
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'baseline.py'
+            path.write_text(Path('content/games/infinite_trench_holes.py').read_text())
+            module = load_baseline(path)
+            self.assertTrue(hasattr(module.FlashHoleFinder, 'find_frames'))
+        result = summary([dict(truth_points=[], baseline=dict(status='HOLE')),
+                          dict(truth_points=[[10, 10]], baseline=dict(status='NO_HOLE'))], 'baseline')
+        self.assertEqual(result['labelled_shots'], 1)
+        self.assertEqual(result['unverified_emissions'], 1)
+        self.assertEqual(result['wrong'], 0)  # absent labels are not negative truth
+
+    def test_weak_component_requires_small_closed_reference_change(self):
+        novelty = np.zeros((41, 41), dtype='f4')
+        novelty[18:23, 18:23] = 14
+        before = novelty.copy()
+        evidence = compact_weak_evidence(novelty, 20, 20, 14)
+        self.assertEqual(evidence['area_camera_px'], 25)
+        np.testing.assert_array_equal(novelty, before)
+        self.assertIsNone(compact_weak_evidence(None, 20, 20, 14))
+        novelty[18:23, :] = 14  # a scene edge must not be closed by the inspection crop
+        self.assertIsNone(compact_weak_evidence(novelty, 20, 20, 14))
+        novelty[:] = 0
+        novelty[15:26, 15:26] = 14
+        self.assertIsNone(compact_weak_evidence(novelty, 20, 20, 14))
+
+    def test_weak_acceptance_is_opt_in_and_repeated_hole_is_not_new(self):
+        finder = FlashHoleFinder(200, 200)
+        pre = np.full((200, 200, 3), 40, dtype='u1')
+        lit = np.full_like(pre, 150)
+        lit[98:103, 98:103] = 125
+        frames = [types.SimpleNamespace(acquisition={'read_complete_monotonic': 10 + t}, frame_bgr=image)
+                  for t, image in [(-.2, pre), (-.1, pre), (.2, lit), (.3, lit), (.4, lit), (.5, lit)]]
+        for enabled in (False, True):
+            finder.reset()
+            finder._area = (0, 0, 200, 200, np.ones((200, 200), dtype=bool))
+            finder._to_game = lambda x, y: (float(x), float(y))
+            finder.q_ref = np.ones((200, 200), dtype='f4')
+            with patch.object(hole_module, 'COMPACT_WEAK_ENABLED', enabled):
+                first = finder.find_frames(frames, 10.)
+                self.assertEqual(first['status'], 'HOLE' if enabled else 'NO_HOLE')
+                if enabled:
+                    self.assertIn('weak_compact', first['candidates'][0])
+                    self.assertEqual(finder.find_frames(frames, 10.)['status'], 'NO_HOLE')
+
     def test_brightest_two_exact_and_input_immutable(self):
         rng = np.random.default_rng(145)
         for count in (2, 3, 17, 24):

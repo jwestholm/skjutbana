@@ -1,3 +1,24 @@
+## 2026-11-29 evening — Trench real-shot recall experiment (default OFF)
+
+- Added timestamped-reference and calibration-timeline support to the offline trench replay,
+  plus explicit image-proxy labels and canonical camera coordinates in replay diagnostics.
+  The real session reproduces 12/12 live shot status/XY decisions and all 16 frame counts
+  including four references. Its log has 4 HOLE / 8 NO_HOLE, not the preliminary 5/7 estimate.
+- Manually inspected lit composites/crops: seven provisional visible-change labels (four high,
+  three medium), five unresolved shots. This is not board-photo truth; an unexplained board-state
+  discontinuity at the second startup prevents continuity assumptions across that boundary.
+- New opt-in `SKYTTEGRAV_DETECT_COMPACT_WEAK=1` supplements weak score >=12 only with a small,
+  closed half-height reference-change component (<=64 camera pixels at this rig). Existing
+  MIN_SCORE=20, lit-dip gates and all strong decisions remain unchanged; default is OFF.
+- DEV image-proxy matches 3 -> 4 of seven, with the same one unmatched emission. Synthetic
+  partial-reference controls: 34 -> 40 GT matches / 54 logged events, one existing restart
+  error unchanged; no new wrong emissions observed. This is not independent physical validation.
+- Unconditional score reduction, smaller core, lower lit-dip and whole-frame brightness
+  selection did not meet the evidence/safety goal and were not enabled. Further real shots
+  with independent board photos are required before promotion.
+- Report, crops, frozen labels, source snapshots and reproducible final replay outputs:
+  `/tmp/trench_real_recall_20261129/NOTES.md`. No hardware/TCP, settings changes or commits.
+
 ## 2026-11-29 — Skyttegrav: offline polish before physical pilot (uncommitted)
 
 - Added a hardware-free replay of `FlashHoleFinder` over recorded MJPG acquisition frames.

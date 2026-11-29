@@ -24,6 +24,9 @@ LIT_WINDOW = (0.15, 1.10)            # covers the freeze + muzzle light as the c
 READY_AFTER_S = LIT_WINDOW[1] + 0.10
 MIN_SCORE = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_SCORE", "20"))
 MIN_LIT_DIP = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_LIT_DIP", "12"))  # camera levels (true holes 21-27, 2026-11-29)
+COMPACT_WEAK_ENABLED = os.environ.get('SKYTTEGRAV_DETECT_COMPACT_WEAK', '') == '1'
+WEAK_SCORE_FLOOR = 12.0              # experimental, default OFF; requires an actual reference
+WEAK_COMPONENT_MAX_AREA = 64         # camera px at this 4K rig; not a universal pellet-size model
 MAX_PRE_BRIGHT = 8.0                 # camera levels: a bright dot BEFORE the shot is a scene light, not a hole
 OLD_HOLE_PX = 8.0                    # diagnostic proximity only; never a veto
 STATUS_BAND_Y = 45.0                 # game px: the 3D status card (drawn over the flash) sits above this
@@ -39,6 +42,28 @@ def brightest_two_mean(images):
         np.maximum(second, np.minimum(top, image), out=second)
         np.maximum(top, image, out=top)
     return (top.astype(np.float32) + second.astype(np.float32)) * 0.5
+
+
+def compact_weak_evidence(novelty, cx, cy, score):
+    """Weak novelty must form a small, closed half-height component.
+
+    Measures the unmasked reference-change map, so threshold masks/NMS cannot
+    cut a scene edge into an apparently compact blob. This is experimental
+    acceptance evidence, not an old-hole/target-position veto.
+    """
+    import cv2
+    if (novelty is None or cx < 12 or cy < 12
+            or cx + 13 > novelty.shape[1] or cy + 13 > novelty.shape[0]):
+        return None
+    patch = novelty[cy - 12:cy + 13, cx - 12:cx + 13]
+    _, labels, stats, _ = cv2.connectedComponentsWithStats((patch >= score * 0.5).astype(np.uint8))
+    label = labels[12, 12]
+    if label == 0:
+        return None
+    x, y, w, h, area = map(int, stats[label])
+    if area > WEAK_COMPONENT_MAX_AREA or x == 0 or y == 0 or x + w == 25 or y + h == 25:
+        return None
+    return dict(area_camera_px=area, bbox_patch_px=[x, y, w, h], half_height_score=round(score * 0.5, 3))
 
 
 class FlashHoleFinder:
@@ -136,12 +161,14 @@ class FlashHoleFinder:
         if reference:
             self.known.clear()
             return dict(info, status="REFERENCE", ms=round((time.monotonic() - t_start) * 1000))
+        novelty = None
         dip = 100.0 * (cv2.GaussianBlur(q, (0, 0), 10) - qs)      # small dark dot in THIS flash
         if ref is not None and ref.shape == qs.shape:
             d = ref - qs                              # newly darkened since the reference: old holes cancel
             # both: a hole-like dot now AND new against the reference (a different frozen scene alone leaves
             # q differences at scene edges; an old hole alone is a dot in both flashes)
-            dip = np.minimum(dip, 100.0 * (d - cv2.GaussianBlur(d, (0, 0), 10)))
+            novelty = 100.0 * (d - cv2.GaussianBlur(d, (0, 0), 10))
+            dip = np.minimum(dip, novelty)
             info["against"] = "reference"
         else:
             info["against"] = "none"
@@ -156,15 +183,22 @@ class FlashHoleFinder:
         for _ in range(12):
             cy, cx = np.unravel_index(int(np.argmax(dip)), dip.shape)
             s = float(dip[cy, cx])
-            if s < MIN_SCORE:
+            floor = min(MIN_SCORE, WEAK_SCORE_FLOOR) if COMPACT_WEAK_ENABLED else MIN_SCORE
+            if s < floor:
                 break
             dip[max(0, cy - 14):cy + 15, max(0, cx - 14):cx + 15] = -1e9
+            weak_evidence = None
+            if s < MIN_SCORE:
+                weak_evidence = compact_weak_evidence(novelty, cx, cy, s)
+                if weak_evidence is None:
+                    continue
             g = self._to_game(cx + x0, cy + y0)
             if not self._inside(g):
                 continue
             old = any(math.hypot(g[0] - k[0], g[1] - k[1]) < OLD_HOLE_PX for k in self.known)
             cands.append(dict(x=round(g[0], 1), y=round(g[1], 1), score=round(s, 1), old=old,
-                              cam=[int(cx + x0), int(cy + y0)]))
+                              cam=[int(cx + x0), int(cy + y0)],
+                              **({'weak_compact': weak_evidence} if weak_evidence is not None else {})))
         info["candidates"] = cands[:6]
         info["ms"] = round((time.monotonic() - t_start) * 1000)
         # The reference-difference test above supplies novelty evidence. Distance
