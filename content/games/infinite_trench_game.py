@@ -293,7 +293,7 @@ class InfiniteTrenchGame:
         return None
 
     def _step_detection(self):
-        from content.games.infinite_trench_holes import READY_AFTER_S
+        from content.games.infinite_trench_holes import READY_AFTER_S, REF_READY_AFTER_S
         if self._detect_thread is not None:
             if self._detect_thread.is_alive():
                 return
@@ -323,7 +323,8 @@ class InfiniteTrenchGame:
             print("[SKYTTEGRAV-DETECT] " + json.dumps(dict(shot_monotonic=round(shot_mono, 4), test_hole=truth,
                                                            error_px=err, **res)), flush=True)
             return
-        if self._detect_queue and time.monotonic() >= self._detect_queue[0][0] + READY_AFTER_S:
+        if self._detect_queue and time.monotonic() >= self._detect_queue[0][0] + (
+                REF_READY_AFTER_S if self._detect_queue[0][2] == "reference" else READY_AFTER_S):
             shot_mono, truth, kind, epoch = self._detect_queue.pop(0)
 
             def work():

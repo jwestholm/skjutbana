@@ -253,7 +253,10 @@ class SkjutbanaTrench(Trench):
             sf.frozen = None
             return super()._draw_game()
         age = time.monotonic() - sf.started
-        self.hud.draw_flame(age, ww, hh, seed=1.3)   # same flame every shot: it cancels in the camera reference
+        if getattr(sf, "scan", False):
+            self.hud.draw_scan(age, ww, hh)              # reference read of the board
+        else:
+            self.hud.draw_flame(age, ww, hh, seed=1.3)   # same flame every shot: it cancels in the camera reference
         # Same status card as the live picture before the shot (the frozen texture has none), so the camera
         # sees an identical picture; measured 2026-11-29: the MARKERA card was the only PRE/frozen difference.
         from trench_3d_test import SEED
@@ -439,8 +442,10 @@ class SkjutbanaTrench(Trench):
         import pygame
         sf.frozen = entry
         sf.started = time.monotonic()
-        sf.until = sf.started + max(HOLD_S, flash_total_s() + 0.05 if FLASH_ENABLED else 0.0)
+        from hud_overlay import SCAN_S
+        sf.until = sf.started + SCAN_S + 0.10           # reference = scan top -> bottom (Jimmy 2026-11-29)
         sf.flash = []
+        sf.scan = True
         pygame.mouse.set_visible(False)
         self.cursor_hidden = True
         print(f"[BRIDGE] REFLASH lag_ms={(sf.started - req) * 1000:.0f}", flush=True)
@@ -508,6 +513,7 @@ class SkjutbanaTrench(Trench):
             if accepted and entry is not None:
                 sf = self.shot_freeze
                 sf.frozen = entry
+                sf.scan = False
                 sf.started = time.monotonic()
                 sf.until = sf.started + max(HOLD_S, flash_total_s() + 0.05 if FLASH_ENABLED else 0.0)
                 fr = entry["frame"]

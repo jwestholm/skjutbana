@@ -22,6 +22,9 @@ import numpy as np
 PRE_WINDOW = (-0.25, -0.03)          # s relative to the shot (camera read time)
 LIT_WINDOW = (0.15, 1.10)            # covers the freeze + muzzle light as the camera sees it (~+0.27 s latency)
 READY_AFTER_S = LIT_WINDOW[1] + 0.10
+SCAN_S = float(os.environ.get("SKYTTEGRAV_SCAN_S", "1.5"))         # must match hud_overlay.SCAN_S
+REF_LIT_WINDOW = (0.15, SCAN_S + 0.45)                             # reference = top->bottom scan
+REF_READY_AFTER_S = REF_LIT_WINDOW[1] + 0.10
 MIN_SCORE = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_SCORE", "20"))
 MIN_LIT_DIP = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_LIT_DIP", "12"))  # camera levels (true holes 21-27, 2026-11-29)
 # Experiment 2026-11-29 (real shots): inside the enemy area the false scene-edge holes are gone, and real hits on
@@ -140,13 +143,14 @@ class FlashHoleFinder:
         """Same calculation on supplied acquired frames; no camera access (offline replay seam)."""
         import cv2
         t_start = time.monotonic()
+        lit_window = REF_LIT_WINDOW if reference else LIT_WINDOW
         frames = []
         for f in ring:
             t = (f.acquisition or {}).get("read_complete_monotonic")
-            if t is not None and PRE_WINDOW[0] - 0.05 <= t - shot_mono <= LIT_WINDOW[1]:
+            if t is not None and PRE_WINDOW[0] - 0.05 <= t - shot_mono <= lit_window[1]:
                 frames.append((float(t) - shot_mono, f.frame_bgr))
         pre_f = [g for t, g in frames if PRE_WINDOW[0] <= t <= PRE_WINDOW[1]]
-        lit_f = [g for t, g in frames if LIT_WINDOW[0] <= t <= LIT_WINDOW[1]]
+        lit_f = [g for t, g in frames if lit_window[0] <= t <= lit_window[1]]
         info = dict(pre_frames=len(pre_f), lit_frames=len(lit_f))
         if len(pre_f) < 2 or len(lit_f) < 4:
             return dict(info, status="NO_FRAMES")

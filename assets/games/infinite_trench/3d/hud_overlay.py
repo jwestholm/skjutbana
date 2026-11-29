@@ -206,6 +206,26 @@ void main(){
 """
 
 
+SCAN_S = float(os.environ.get("SKYTTEGRAV_SCAN_S", "1.5"))       # reference scan: top -> bottom (darts style)
+SCAN_ALPHA = float(os.environ.get("SKYTTEGRAV_SCAN_ALPHA", "0.60"))
+SCAN_BAND = 0.35                                                    # band height / window height
+
+_SCAN_FS = """
+#version 330
+uniform vec2 size;
+uniform float band_y;   // px, band centre (top-left origin)
+uniform float band_h;   // px
+uniform float alpha;
+out vec4 frag;
+void main(){
+    float y = size.y - gl_FragCoord.y;
+    float d = abs(y - band_y) / (0.5 * band_h);
+    float a = 1.0 - smoothstep(0.55, 1.0, d);        // soft edges, one smooth band, no blinking
+    frag = vec4(1.0, 0.96, 0.80, alpha * a);
+}
+"""
+
+
 class HudOverlay:
     def __init__(self, ctx):
         import moderngl
@@ -220,8 +240,28 @@ class HudOverlay:
         self.comp = ctx.program(vertex_shader=_COMP_VS, fragment_shader=_COMP_FS)
         self.comp_vao = ctx.vertex_array(self.comp, [(self.quad, "2f", "corner")])
         self.mask_tex = self.mask_fbo = None
+        self.scan = ctx.program(vertex_shader=_COMP_VS, fragment_shader=_SCAN_FS)
+        self.scan_vao = ctx.vertex_array(self.scan, [(self.quad, "2f", "corner")])
         self.flame = ctx.program(vertex_shader=_COMP_VS, fragment_shader=_FLAME_FS)
         self.flame_vao = ctx.vertex_array(self.flame, [(self.quad, "2f", "corner")])
+
+    def draw_scan(self, age, w, h):
+        """Reference read of the board (no shot): one soft pale band moves once from top to bottom in SCAN_S;
+        every point is lit once (per-pixel brightest frames = the board lit evenly)."""
+        if age < 0.0 or age > SCAN_S:
+            return
+        mgl = self.moderngl
+        band = SCAN_BAND * h
+        self.ctx.viewport = (0, 0, w, h)
+        self.ctx.disable(mgl.DEPTH_TEST | mgl.CULL_FACE)
+        self.ctx.enable(mgl.BLEND)
+        self.ctx.blend_func = mgl.SRC_ALPHA, mgl.ONE_MINUS_SRC_ALPHA
+        self.scan["size"].value = (float(w), float(h))
+        self.scan["band_y"].value = float(-band / 2 + (h + band) * age / SCAN_S)
+        self.scan["band_h"].value = float(band)
+        self.scan["alpha"].value = float(SCAN_ALPHA)
+        self.scan_vao.render(mgl.TRIANGLE_STRIP)
+        self.ctx.disable(mgl.BLEND)
 
     def draw_flame(self, age, w, h, seed=0.0):
         """Player muzzle flash at `age` s into the freeze: star flash from the bottom centre (the gun) plus the
@@ -299,6 +339,6 @@ class HudOverlay:
         self._draw([(x, y, HOLE_RADIUS, 0.6, 0.03, 0.03, 0.03, 1.0) for x, y in holes], w, h)
 
     def release(self):
-        for o in (self.flame_vao, self.flame, self.comp_vao, self.comp, self.vao, self.inst, self.quad, self.prog, self.mask_fbo, self.mask_tex):
+        for o in (self.scan_vao, self.scan, self.flame_vao, self.flame, self.comp_vao, self.comp, self.vao, self.inst, self.quad, self.prog, self.mask_fbo, self.mask_tex):
             if o is not None:
                 o.release()
