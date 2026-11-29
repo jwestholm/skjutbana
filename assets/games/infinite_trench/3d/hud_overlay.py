@@ -189,7 +189,7 @@ void main(){
     // star flash: petals (6 lobes + a finer ragged set), strongest in the upward cone
     float petal = pow(abs(cos(a*3.0 + seed)), 5.0) * 0.75 + pow(abs(cos(a*7.0 + seed*2.3)), 9.0) * 0.35;
     float cone = smoothstep(1.5, 0.15, abs(a));
-    float len = reach * burst * (0.22 + 0.80*petal*cone + 0.12*cone);
+    float len = reach * burst * (0.58 + 0.55*petal*cone + 0.10*cone);   // fire ball to ~half the screen (covers the figure), petals beyond
     float star = 1.0 - smoothstep(len*0.65, len, r);
     float k = clamp(r / max(len, 1.0), 0.0, 1.0);
     vec3 col = mix(vec3(1.0, 1.0, 0.94), vec3(1.0, 0.90, 0.50), smoothstep(0.0, 0.40, k));   // white core -> yellow

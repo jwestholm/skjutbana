@@ -24,6 +24,9 @@ LIT_WINDOW = (0.15, 1.10)            # covers the freeze + muzzle light as the c
 READY_AFTER_S = LIT_WINDOW[1] + 0.10
 MIN_SCORE = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_SCORE", "20"))
 MIN_LIT_DIP = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_LIT_DIP", "12"))  # camera levels (true holes 21-27, 2026-11-29)
+# Experiment 2026-11-29 (real shots): inside the enemy area the false scene-edge holes are gone, and real hits on
+# the enemy scored 13-17. Opt-in lower score floor for candidates inside the targets (default off = MIN_SCORE).
+TARGET_MIN_SCORE = float(os.environ.get("SKYTTEGRAV_TARGET_MIN_SCORE", "0") or 0)
 TARGET_MARGIN_PX = float(os.environ.get("SKYTTEGRAV_TARGET_MARGIN_PX", "25"))   # game px around enemy parts
 COMPACT_WEAK_ENABLED = os.environ.get('SKYTTEGRAV_DETECT_COMPACT_WEAK', '') == '1'
 WEAK_SCORE_FLOOR = 12.0              # experimental, default OFF; requires an actual reference
@@ -192,11 +195,14 @@ class FlashHoleFinder:
             cy, cx = np.unravel_index(int(np.argmax(dip)), dip.shape)
             s = float(dip[cy, cx])
             floor = min(MIN_SCORE, WEAK_SCORE_FLOOR) if COMPACT_WEAK_ENABLED else MIN_SCORE
+            if targets is not None and TARGET_MIN_SCORE > 0:
+                floor = min(floor, TARGET_MIN_SCORE)
             if s < floor:
                 break
             dip[max(0, cy - 14):cy + 15, max(0, cx - 14):cx + 15] = -1e9
             weak_evidence = None
-            if s < MIN_SCORE:
+            target_floor = targets is not None and TARGET_MIN_SCORE > 0 and s >= TARGET_MIN_SCORE
+            if s < MIN_SCORE and not target_floor:
                 weak_evidence = compact_weak_evidence(novelty, cx, cy, s)
                 if weak_evidence is None:
                     continue
