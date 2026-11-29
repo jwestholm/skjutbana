@@ -1,3 +1,28 @@
+## 2026-11-29 — Skyttegrav: offline polish before physical pilot (uncommitted)
+
+- Added a hardware-free replay of `FlashHoleFinder` over recorded MJPG acquisition frames.
+  The old recordings lack timestamped reference maps/frames: results are explicitly
+  `PARTIAL_REFERENCE_HISTORY`, not end-to-end or physical validation. App18 reproduces
+  all 34 status/frame counts and the 17-correct/1-wrong totals; its restart error XY
+  differs because the death-screen reference is missing. App17 is not a faithful live baseline.
+- Removed the 8-game-pixel known-hole veto, retaining the existing novelty/contrast gates.
+  App18's last ten replay shots improve from 5 correct/1 wrong to 6 correct/1 wrong;
+  three weak/overlapping holes remain unresolved. No thresholds or rewind changes.
+- Bridge now acknowledges accepted shots and reference timing over its existing stdout/stdin;
+  startup/restart requires a camera-approved reference on a live scene. Generation guards
+  discard stale work, death-screen references are blocked, reference frames are recorded,
+  and gameplay waits while the reference is pending. Needs a projector integration check.
+- Camera verdicts retain the accepted frozen frame rather than a later presented frame.
+  Added lookup-reason/frame-time logging. The aimed/frozen silhouettes differ substantially
+  on some shots; old logs cannot reproduce mesh occlusion. Rewind remains 0.28 s.
+- Exact streaming top-two brightness calculation replaces sorting: 54 replay decisions and
+  candidate lists match the old-sort/no-veto arm. Sample ROI median 154 -> 6.5 ms for
+  this operation. A shorter 0.8 s POST window produced new errors and was rejected.
+- 13 new regression tests, hit-freeze and source-recording/window selftests pass; changed
+  Python files compile. Report and raw replay results: `/tmp/trench_polish_20261129/NOTES.md`.
+  `/data` is outside this execution environment's writable roots; no camera/projector/API
+  was accessed. Existing `content/ai/settings.json` changes were preserved untouched.
+
 ## 2026-11-27 — Local voice control, default off pending Jimmy's spoken test
 
 - Separate `voice/` worker uses explicit Kinect Pulse input, Vosk wake word **Spelet**, then

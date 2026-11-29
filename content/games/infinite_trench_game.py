@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import queue
 import subprocess
 import threading
 import sys
@@ -39,6 +40,12 @@ class InfiniteTrenchGame:
         self._detect_queue = []          # shot times (monotonic) waiting for the lit window to pass
         self._detect_thread = None
         self._detect_result = None
+        self._bridge_events = queue.Queue(maxsize=64)
+        self._bridge_reader = None
+        self._reference_epoch = -1
+        self._reference_ready = os.environ.get('SKYTTEGRAV_VERDICT', 'camera') != 'camera'
+        self._pending_truth = {}
+        self._bridge_protocol_error = False
 
     def on_enter(self):
         script = self.game_dir / "skjutbana_bridge.py"
@@ -109,18 +116,40 @@ class InfiniteTrenchGame:
                 cwd=str(self.game_dir),
                 env=env,
                 stdin=subprocess.PIPE,
-                stdout=logfile,
+                stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 bufsize=0,
                 start_new_session=True,
             )
-        finally:
+        except BaseException:
             logfile.close()
+            raise
+
+        process = self.process
+        def read_bridge():
+            # Existing stdout also carries explicit timing/ownership replies.
+            # The reader never mutates the finder or scene; update owns those.
+            try:
+                for raw in process.stdout:
+                    line = raw.decode('utf-8', errors='replace')
+                    logfile.write(line)
+                    logfile.flush()
+                    if line.startswith('[SKYTTEGRAV-CONTROL] '):
+                        try:
+                            self._bridge_events.put_nowait(json.loads(line.split('] ', 1)[1]))
+                        except (ValueError, queue.Full):
+                            self._bridge_protocol_error = True
+            finally:
+                self._bridge_protocol_error = True
+                process.stdout.close()
+                logfile.close()
+        self._bridge_reader = threading.Thread(target=read_bridge, name='skyttegrav-replies', daemon=True)
+        self._bridge_reader.start()
 
         os.set_blocking(self.process.stdin.fileno(), False)
 
         print("[SKYTTEGRAV] shot_input_mode=SHOT_ONLY")
-        print("[SKYTTEGRAV] Kamera/HitScanner behövs inte för detta spel.")
+        print("[SKYTTEGRAV] Kamera mäter hålet under flamman; HitScanner används inte.")
         print(f"[SKYTTEGRAV] Logg: {self.log_path}")
 
     def _send(self, command):
@@ -137,6 +166,8 @@ class InfiniteTrenchGame:
         # No fabricated game coordinates or image verification.
         # Send the peak's own time (wall clock -> CLOCK_MONOTONIC, shared by both processes) so the 3D
         # process can rewind its picture relative to the shot, not to this main-thread dispatch.
+        if not self._reference_ready or self._bridge_protocol_error:
+            return
         now_mono = time.monotonic()
         try:
             shot_mono = now_mono - max(0.0, time.time() - float(event.timestamp))
@@ -156,7 +187,10 @@ class InfiniteTrenchGame:
                         truth = [round(hx - self.viewport.left, 1), round(hy - self.viewport.top, 1)]
                 except Exception:
                     pass
-                self._detect_queue.append((shot_mono, truth, "shot"))
+                # A successful pipe write is not shot acceptance. Only the
+                # bridge's acknowledgement may schedule a measurement.
+                self._pending_truth[round(shot_mono, 6)] = truth
+                self._pending_truth = dict(list(self._pending_truth.items())[-32:])
 
     def on_exit(self):
         audio_peak_detector.unsubscribe(self._on_audio_peak)
@@ -179,6 +213,8 @@ class InfiniteTrenchGame:
         if self.process.stdin:
             self.process.stdin.close()
         self.process = None
+        if self._bridge_reader is not None:
+            self._bridge_reader.join(timeout=0.5)
 
     def handle_event(self, event):
         return None
@@ -198,27 +234,67 @@ class InfiniteTrenchGame:
     def request_reference(self):
         """Muzzle light without a shot: the camera's reference for the old holes on the paper."""
         now = time.monotonic()
-        if self._send(f"REFLASH {now:.6f}\n"):
-            self._detect_queue.append((now, None, "reference"))
+        self._reference_ready = False
+        self._send(f"REFLASH {now:.6f}\n")
+
+    def _drain_bridge_events(self):
+        while True:
+            try:
+                event = self._bridge_events.get_nowait()
+            except queue.Empty:
+                break
+            kind = event.get('kind')
+            epoch = int(event.get('epoch', -1))
+            if kind == 'reference_needed':
+                self._reference_epoch = epoch
+                self._reference_ready = False
+                self._detect_queue.clear()
+                self._pending_truth.clear()
+                self._reference_retry_at = None
+            elif kind == 'reference_started' and epoch == self._reference_epoch:
+                started = float(event['monotonic'])
+                self._detect_queue.append((started, None, 'reference', epoch))
+                # Reference flashes must survive source-window recording too.
+                try:
+                    from src.engine.source_recording import get_source_recorder
+                    recorder = get_source_recorder()
+                    if recorder is not None:
+                        recorder.note_trigger(time.time() - (time.monotonic() - started), source='trench_reference')
+                except Exception as exc:
+                    print(f'[SKYTTEGRAV] reference recording trigger failed: {exc!r}', flush=True)
+            elif kind == 'reference_ready' and epoch == self._reference_epoch:
+                self._reference_ready = True
+            elif kind == 'shot_accepted' and epoch == self._reference_epoch and self._reference_ready:
+                started = float(event['monotonic'])
+                truth = self._pending_truth.pop(round(started, 6), None)
+                self._detect_queue.append((started, truth, 'shot', epoch))
+            print('[SKYTTEGRAV-CONTROL] ' + json.dumps(event), flush=True)
 
     def _step_detection(self):
         from content.games.infinite_trench_holes import READY_AFTER_S
         if self._detect_thread is not None:
             if self._detect_thread.is_alive():
                 return
-            shot_mono, truth, res, kind = self._detect_result
+            shot_mono, truth, res, kind, epoch = self._detect_result
             self._detect_thread = None
+            if epoch != self._reference_epoch:
+                return  # restart while a previous generation was computing
             if kind == "reference":
-                print("[SKYTTEGRAV-DETECT] " + json.dumps(dict(reference=True, **res)), flush=True)
+                print("[SKYTTEGRAV-DETECT] " + json.dumps(dict(reference=True, shot_monotonic=shot_mono,
+                                                               epoch=epoch, **res)), flush=True)
                 if res.get("status") != "REFERENCE":
                     self._reference_retry_at = time.monotonic() + 3.0   # 3D game not ready yet: try again
+                else:
+                    self._reference_retry_at = None
+                    if not self._send(f'REFERENCE_READY {epoch}\n'):
+                        self._reference_retry_at = time.monotonic() + 3.0
                 return
-            if res.get("status") == "NO_FLASH":
-                self.request_reference()           # unlit hole of a refused shot must not look new next time
             if res.get("status") == "HOLE":
                 self._send(f"DETECT {res['x']:.2f} {res['y']:.2f} {res['score']:.1f} {shot_mono:.6f}\n")
             else:
                 self._send(f"DETECT NONE 0 0 {shot_mono:.6f}\n")
+            if res.get('status') in ('NO_FLASH', 'NO_FRAMES', 'NO_CALIBRATION', 'ERROR'):
+                self.request_reference()  # an unmeasured hole must be in the next reference
             err = None
             if truth and res.get("status") == "HOLE":
                 err = round(math.hypot(res["x"] - truth[0], res["y"] - truth[1]), 1)
@@ -226,14 +302,14 @@ class InfiniteTrenchGame:
                                                            error_px=err, **res)), flush=True)
             return
         if self._detect_queue and time.monotonic() >= self._detect_queue[0][0] + READY_AFTER_S:
-            shot_mono, truth, kind = self._detect_queue.pop(0)
+            shot_mono, truth, kind, epoch = self._detect_queue.pop(0)
 
             def work():
                 try:
                     res = self.hole_finder.find(shot_mono, reference=(kind == "reference"))
                 except Exception as exc:
                     res = dict(status="ERROR", error=f"{type(exc).__name__}: {exc}")
-                self._detect_result = (shot_mono, truth, res, kind)
+                self._detect_result = (shot_mono, truth, res, kind, epoch)
 
             self._detect_thread = threading.Thread(target=work, name="skyttegrav-hole-finder", daemon=True)
             self._detect_thread.start()
@@ -244,10 +320,7 @@ class InfiniteTrenchGame:
                 self._launch()
             return None
         self._forward_test_holes()
-        if not getattr(self, "_reference_done", False) and getattr(self.hole_finder, "_area", None) is not None \
-                and time.monotonic() > getattr(self, "_launched_at", 0.0) + 14.0:
-            self._reference_done = True            # 3D game is up and rendering: take the start reference
-            self.request_reference()
+        self._drain_bridge_events()
         retry = getattr(self, "_reference_retry_at", None)
         if retry is not None and time.monotonic() > retry and not self._detect_queue:
             self._reference_retry_at = None

@@ -6,8 +6,8 @@ change between the frames before the shot (PRE) and the lit frozen frames comes 
     q = (lit - pre) / (Lfull - pre)
 
 is the share of the possible brightening the pixel got: paper ~1 whether the scene was dark or bright there (alpha
-blending brightens bright pixels less, so plain lit-pre makes sky/rim look like holes), a hole ~0.  The strongest
-small q-dip inside the game area (below the 3D status card), not at an already found hole, is the new hole.
+blending brightens bright pixels less, so plain lit-pre makes sky/rim look like holes), a hole ~0. The strongest
+small q-dip inside the game area must also have new change against the reference. Old-hole distance is diagnostic.
 Measured offline 2026-11-29 on synthetic holes: 12/13 found, median ~3.6 game px
 (/data/skjutbana/evaluation_runs/trench_flash_20261129).  Camera XY -> game XY through the live calibration.
 """
@@ -25,16 +25,26 @@ READY_AFTER_S = LIT_WINDOW[1] + 0.10
 MIN_SCORE = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_SCORE", "20"))
 MIN_LIT_DIP = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_LIT_DIP", "12"))  # camera levels (true holes 21-27, 2026-11-29)
 MAX_PRE_BRIGHT = 8.0                 # camera levels: a bright dot BEFORE the shot is a scene light, not a hole
-OLD_HOLE_PX = 8.0                    # game px: candidates this close to an already found hole are old holes
+OLD_HOLE_PX = 8.0                    # diagnostic proximity only; never a veto
 STATUS_BAND_Y = 45.0                 # game px: the 3D status card (drawn over the flash) sits above this
 EDGE_PX = 10.0
 GRID = 48                            # camera px step for the game-area mask (mapping costs ~1 ms/point)
 
 
+def brightest_two_mean(images):
+    """Exact top-two mean for uint8 images, without a float32 frame stack/sort."""
+    top = np.maximum(images[0], images[1])
+    second = np.minimum(images[0], images[1])
+    for image in images[2:]:
+        np.maximum(second, np.minimum(top, image), out=second)
+        np.maximum(top, image, out=top)
+    return (top.astype(np.float32) + second.astype(np.float32)) * 0.5
+
+
 class FlashHoleFinder:
     def __init__(self, width: int, height: int):
         self.width, self.height = int(width), int(height)
-        self.known: list[tuple[float, float]] = []   # holes found in this game (game px)
+        self.known: list[tuple[float, float]] = []   # diagnostic context, never a spatial veto
         self._area = None                            # (x0, y0, x1, y1, mask) on the camera frame
 
     def reset(self):
@@ -91,10 +101,13 @@ class FlashHoleFinder:
         reference=True: a flash without a shot (game start, or after a shot that got no flash) - its q map, which
         contains every old hole on the paper, becomes the reference.  A shot's new hole is then where q dropped
         against the reference (old holes cancel), and that shot's q becomes the next reference."""
-        import cv2
         from src.engine.camera.camera_manager import camera_manager
+        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference)
+
+    def find_frames(self, ring, shot_mono: float, reference: bool = False) -> dict:
+        """Same calculation on supplied acquired frames; no camera access (offline replay seam)."""
+        import cv2
         t_start = time.monotonic()
-        ring = camera_manager.get_ring_snapshot()
         frames = []
         for f in ring:
             t = (f.acquisition or {}).get("read_complete_monotonic")
@@ -111,8 +124,7 @@ class FlashHoleFinder:
             return dict(info, status="NO_CALIBRATION")
         x0, y0, x1, y1, area = self._area
         pre = np.mean([g[y0:y1, x0:x1, 1].astype(np.float32) for g in pre_f], axis=0)
-        lit_stack = np.stack([g[y0:y1, x0:x1, 1] for g in lit_f]).astype(np.float32)
-        lit = np.sort(lit_stack, axis=0)[-2:].mean(0)        # per pixel: its two brightest frozen frames
+        lit = brightest_two_mean([g[y0:y1, x0:x1, 1] for g in lit_f])
         lf = cv2.dilate(cv2.GaussianBlur(lit, (0, 0), 2), np.ones((31, 31), np.uint8))
         q = (lit - pre) / np.maximum(lf - pre, 15.0)
         qs = cv2.GaussianBlur(q, (0, 0), 1.5)
@@ -155,7 +167,9 @@ class FlashHoleFinder:
                               cam=[int(cx + x0), int(cy + y0)]))
         info["candidates"] = cands[:6]
         info["ms"] = round((time.monotonic() - t_start) * 1000)
-        new = [c for c in cands if not c["old"]]
+        # The reference-difference test above supplies novelty evidence. Distance
+        # to an old hole cannot reject a separately measured change beside it.
+        new = cands
         if not new:
             return dict(info, status="NO_HOLE")
         best = new[0]

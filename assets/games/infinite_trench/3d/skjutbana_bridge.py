@@ -139,9 +139,15 @@ class SkjutbanaTrench(Trench):
         self.mode_label = {"camera": "KAMERA", "click": "TEST-KLICK"}.get(VERDICT)   # None = MANUELL keys
         self.hud = HudOverlay(self.ctx)
         self.test_holes = []     # window px; from Skjutbana testShot (automation only)
+        self._reference_epoch = 0
+        self._reference_ready = VERDICT != 'camera'
+        self._verdict_frame = None
 
         if not self.set_manual_mode(True):
             raise RuntimeError("Kunde inte aktivera MANUELL")
+
+        if VERDICT == 'camera':
+            self._need_reference('game_start')
 
         threading.Thread(
             target=self._read_commands,
@@ -161,7 +167,14 @@ class SkjutbanaTrench(Trench):
                 return
 
             if message.startswith("REFLASH"):
-                self.reflash_request = time.monotonic()
+                self._reference_requested = True  # handled by the game thread
+                continue
+
+            if message.startswith('REFERENCE_READY '):
+                try:
+                    self._reference_ack = int(message.split()[1])
+                except (ValueError, IndexError):
+                    pass
                 continue
 
             if message.startswith("DETECT "):
@@ -197,6 +210,8 @@ class SkjutbanaTrench(Trench):
             if time.monotonic() - triggered_at > 0.5:
                 continue
             if self.demo_pending or not self.demo_shot_ready:
+                continue
+            if VERDICT == 'camera' and not self._reference_ready:
                 continue
             if not self.demo_mode or not self.running:
                 continue
@@ -251,6 +266,9 @@ class SkjutbanaTrench(Trench):
     def _update_game(self, dt):
         # Bullet-time: game time stands still; the run loop's dt restarts from
         # the real clock, so the game resumes from its state at the shot.
+        if VERDICT == 'camera' and not self._reference_ready and self.arcade.alive:
+            self.last_dt = 0.0  # no enemy attack while startup/restart reference is pending
+            return None
         if self.shot_freeze is not None and self.shot_freeze.active:
             self.last_dt = 0.0
             return None
@@ -319,6 +337,7 @@ class SkjutbanaTrench(Trench):
         """Like EnemyDirector.resolve_frozen_hit (nearest hit sphere, then mesh occlusion) but without side
         effects: the verdict itself goes through decide_demo_shot, which eliminates the enemy."""
         from enemy_system import ray_from_screen, ray_sphere
+        self._lookup_reason = 'outside_frozen_spheres'
         origin, direction = ray_from_screen(x, y, frame.width, frame.height, frame.view_projection)
         nearest = None
         for enemy_id, part, point, r in frame.hit_spheres:
@@ -336,7 +355,9 @@ class SkjutbanaTrench(Trench):
         if self._enemy_shot_occluded(agent, t, origin, direction, route_at_shot=frame.route_m,
                                      enemy_route_at_shot=dict(frame.actor_routes).get(agent.spec.enemy_id),
                                      meshes_at_shot=getattr(frame, "world_shot_meshes", None)):
+            self._lookup_reason = 'occluded'
             return None
+        self._lookup_reason = 'hit'
         return (agent.spec.enemy_id, part)
 
     def _verdict(self, xy, source, score=None):
@@ -344,7 +365,10 @@ class SkjutbanaTrench(Trench):
         click = getattr(self, "last_click", None)
         if click is not None and abs(click[2] - getattr(self, "last_shot_at", 0.0)) > 1.5:
             click = None
-        frame = getattr(self, "demo_presented_frame", None)
+        # Normal rendering resumes after the light and overwrites
+        # demo_presented_frame. Resolve against the immutable accepted snapshot.
+        frame = self._verdict_frame
+        self._lookup_reason = 'no_hole' if xy is None else 'no_shot_frame'
         hit = self._frozen_lookup(xy[0], xy[1], frame) if (xy is not None and frame is not None) else None
         if hit and hit[0] in self.enemies.active:
             self.demo_targets = (hit[0],)
@@ -352,10 +376,13 @@ class SkjutbanaTrench(Trench):
         ok = self.decide_demo_shot(bool(hit))
         self.last_click = None
         self.detect_msg = None
+        self._verdict_frame = None
         rec = dict(verdict="TRÄFF" if hit else "BOM", hit=list(hit) if hit else None, source=source,
                    xy=[round(v, 1) for v in xy] if xy else None, score=score,
                    test_click=[round(v, 1) for v in click[:2]] if click else None,
-                   shot_monotonic=round(getattr(self, "last_shot_at", 0.0), 4), ok=ok)
+                   shot_monotonic=round(getattr(self, "last_shot_at", 0.0), 4), ok=ok,
+                   lookup_reason=self._lookup_reason,
+                   frame_monotonic=getattr(self, '_verdict_frame_ts', None))
         if xy is not None and click is not None:
             rec["click_error_px"] = round(math.hypot(xy[0] - click[0], xy[1] - click[1]), 1)
         print("[BRIDGE] VERDICT " + json.dumps(rec, ensure_ascii=False), flush=True)
@@ -366,16 +393,49 @@ class SkjutbanaTrench(Trench):
             except OSError:
                 pass
 
+    def _control(self, kind, **fields):
+        print('[SKYTTEGRAV-CONTROL] ' + json.dumps(dict(kind=kind, epoch=self._reference_epoch, **fields)),
+              flush=True)
+
+    def _need_reference(self, reason):
+        self._reference_epoch += 1
+        self._reference_ready = False
+        self._reference_ack = None
+        self.reflash_request = time.monotonic()
+        self._reference_not_before = self.reflash_request + 0.35
+        self.detect_msg = None
+        self.mode_label = 'REFERENS - VÄNTA'
+        self._control('reference_needed', reason=reason)
+
+    def restart_world(self, new_seed=None):
+        result = super().restart_world(new_seed)
+        if result and VERDICT == 'camera' and hasattr(self, 'shot_freeze'):
+            self._verdict_frame = None
+            sf = self.shot_freeze
+            if sf is not None:
+                sf.frozen = None
+                sf.entries.clear()  # never use a death/previous-world texture
+                sf.last_store = 0.0
+            while not self.external_shots.empty():
+                try:
+                    self.external_shots.get_nowait()
+                except queue.Empty:
+                    break
+            self._need_reference('restart')
+        return result
+
     def _step_reflash(self):
         """Reference flash for the camera (no shot): freeze on the current picture and show the muzzle light."""
         req = getattr(self, "reflash_request", None)
         sf = self.shot_freeze
-        if req is None or sf is None or sf.active or self.demo_pending:
+        if (req is None or sf is None or sf.active or self.demo_pending
+                or not self.arcade.alive or self.paused or not self.demo_shot_ready
+                or time.monotonic() < getattr(self, '_reference_not_before', 0.0)):
             return
-        self.reflash_request = None
         entry = sf.entry_at(time.monotonic())
         if entry is None:
             return
+        self.reflash_request = None
         import pygame
         sf.frozen = entry
         sf.started = time.monotonic()
@@ -384,6 +444,7 @@ class SkjutbanaTrench(Trench):
         pygame.mouse.set_visible(False)
         self.cursor_hidden = True
         print(f"[BRIDGE] REFLASH lag_ms={(sf.started - req) * 1000:.0f}", flush=True)
+        self._control('reference_started', monotonic=sf.started)
 
     def _step_verdict(self):
         if not self.demo_pending or (self.shot_freeze is not None and self.shot_freeze.active):
@@ -415,6 +476,15 @@ class SkjutbanaTrench(Trench):
         if not self.running:
             return
 
+        if getattr(self, '_reference_requested', False) and not self.demo_pending:
+            self._reference_requested = False
+            self._need_reference('requested')
+        if getattr(self, '_reference_ack', None) == self._reference_epoch:
+            self._reference_ack = None
+            self._reference_ready = True
+            self.mode_label = 'KAMERA'
+            self._control('reference_ready')
+
         self._step_verdict()
         self._step_reflash()
 
@@ -428,10 +498,13 @@ class SkjutbanaTrench(Trench):
         if time.monotonic() - triggered_at > 0.5:
             return
 
-        if self.demo_mode and not self.demo_pending:
+        if self.demo_mode and not self.demo_pending and (VERDICT != 'camera' or self._reference_ready):
             self.last_shot_at = triggered_at
             entry = self._freeze_for_shot(triggered_at)
             accepted = self.begin_demo_shot()
+            if accepted:
+                self._verdict_frame = self.demo_presented_frame
+                self._verdict_frame_ts = entry['ts'] if entry is not None else None
             if accepted and entry is not None:
                 sf = self.shot_freeze
                 sf.frozen = entry
@@ -444,6 +517,7 @@ class SkjutbanaTrench(Trench):
                 self.cursor_hidden = True
             self._log_shot(triggered_at, entry if accepted else None, accepted)
             if accepted:
+                self._control('shot_accepted', monotonic=triggered_at)
                 print("[BRIDGE] SHOT_ONLY -> MARKERA", flush=True)
 
     def run(self):
