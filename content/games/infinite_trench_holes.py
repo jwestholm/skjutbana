@@ -24,6 +24,7 @@ LIT_WINDOW = (0.15, 1.10)            # covers the freeze + muzzle light as the c
 READY_AFTER_S = LIT_WINDOW[1] + 0.10
 MIN_SCORE = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_SCORE", "20"))
 MIN_LIT_DIP = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_LIT_DIP", "12"))  # camera levels (true holes 21-27, 2026-11-29)
+TARGET_MARGIN_PX = float(os.environ.get("SKYTTEGRAV_TARGET_MARGIN_PX", "25"))   # game px around enemy parts
 COMPACT_WEAK_ENABLED = os.environ.get('SKYTTEGRAV_DETECT_COMPACT_WEAK', '') == '1'
 WEAK_SCORE_FLOOR = 12.0              # experimental, default OFF; requires an actual reference
 WEAK_COMPONENT_MAX_AREA = 64         # camera px at this 4K rig; not a universal pellet-size model
@@ -120,16 +121,19 @@ class FlashHoleFinder:
         return x0, y0, x1, y1, full[y0:y1, x0:x1] > 0
 
     # ------------------------------------------------------------------ detection
-    def find(self, shot_mono: float, reference: bool = False) -> dict:
+    def find(self, shot_mono: float, reference: bool = False, targets=None) -> dict:
         """Run once the lit window has passed (time.monotonic() >= shot_mono + READY_AFTER_S).
 
         reference=True: a flash without a shot (game start, or after a shot that got no flash) - its q map, which
         contains every old hole on the paper, becomes the reference.  A shot's new hole is then where q dropped
         against the reference (old holes cancel), and that shot's q becomes the next reference."""
         from src.engine.camera.camera_manager import camera_manager
-        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference)
+        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference, targets=targets)
 
-    def find_frames(self, ring, shot_mono: float, reference: bool = False) -> dict:
+    def find_frames(self, ring, shot_mono: float, reference: bool = False, targets=None) -> dict:
+        """targets: [(x, y, r)] game-px circles of the enemies' hit parts in the FROZEN shot frame (Jimmy
+        2026-11-29: only look for the new hole around the enemies - a hole at the horizon or in the trees is a miss
+        anyway, and scene edges there produced false holes).  None = whole game area; [] = no enemy on screen."""
         """Same calculation on supplied acquired frames; no camera access (offline replay seam)."""
         import cv2
         t_start = time.monotonic()
@@ -179,8 +183,12 @@ class FlashHoleFinder:
         dip[lit_dip < MIN_LIT_DIP] = -1e9
         pre_bright = cv2.GaussianBlur(pre, (0, 0), 1.5) - cv2.GaussianBlur(pre, (0, 0), 10)
         dip[pre_bright > MAX_PRE_BRIGHT] = -1e9
+        if targets is not None:
+            info["target_parts"] = len(targets)
+            if not targets:                           # nothing to hit on screen: q_ref is updated, search skipped
+                return dict(info, status="NO_TARGET")
         cands = []
-        for _ in range(12):
+        for _ in range(60 if targets is not None else 12):
             cy, cx = np.unravel_index(int(np.argmax(dip)), dip.shape)
             s = float(dip[cy, cx])
             floor = min(MIN_SCORE, WEAK_SCORE_FLOOR) if COMPACT_WEAK_ENABLED else MIN_SCORE
@@ -194,6 +202,9 @@ class FlashHoleFinder:
                     continue
             g = self._to_game(cx + x0, cy + y0)
             if not self._inside(g):
+                continue
+            if targets is not None and not any(math.hypot(g[0] - tx, g[1] - ty) <= tr + TARGET_MARGIN_PX
+                                               for tx, ty, tr in targets):
                 continue
             old = any(math.hypot(g[0] - k[0], g[1] - k[1]) < OLD_HOLE_PX for k in self.known)
             cands.append(dict(x=round(g[0], 1), y=round(g[1], 1), score=round(s, 1), old=old,

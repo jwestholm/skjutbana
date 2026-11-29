@@ -35,6 +35,18 @@ Status: **undersökt** = researched, nothing built; **idé** = only written down
     5. *Hål i hål går inte att se* (kameran avstår). Det hänger ihop med att fienderna står i mitten.
     6. *Riktiga skott med tavelfoto* som facit.
 
+- **Gamla hål och hål i hål kring fienden (viktigt, Jimmy 2026-11-29):**
+  - Kring fienden kommer det att finnas många gamla hål.
+  - Så fungerar det i dag:
+    - Referensflammor vid start och omstart, plus att varje skotts upplysta bild blir nästa referens, gör att gamla hål tar ut varandra.
+    - Ett nytt hål intill ett gammalt hittas, eftersom avstånd till gamla hål inte längre används som veto.
+    - Ett hål som förstorar ett gammalt syns som nytt mörker och har redan godkänts en gång (Codex skott 9).
+    - Ett hål helt i ett gammalt syns inte alls. Då avstår kameran, och skottet blir BOM.
+  - Att göra:
+    - Mät med riktiga skott hur ofta hål i hål sker.
+    - Pröva om ett skott där inget nytt hål hittas men ett känt hål i fiendens område har förstorats ska räknas på det gamla hålets plats. Det ska vara en egen hypotes som mäts med uppspelningsverktyget.
+    - Att sprida ut fienderna minskar problemet.
+- **Byggt 2026-11-29: sökning bara kring fienden.** Hålet söks bara inom fiendens kroppsdelar i den frusna bilden, plus en marginal på 25 spelpixlar (`SKYTTEGRAV_TARGET_MARGIN_PX`). Utan fiende i bild blir det BOM. Syntetiska hål gav 6 av 6 nära fienden inom 0,7 px och 0 falska fynd långt bort.
 - **Fiender över hela tavlan (idé, Jimmy 2026-11-29):**
   - I dag står fienden nästan alltid mitt i bilden. Där skjuts papperet sönder snabbt, och hålen på samma ställe går inte att skilja åt.
   - Fienderna ska hamna på olika ställen i bild: höger och vänster, nära och långt bort, i flera höjder.

@@ -98,6 +98,7 @@ class InfiniteTrenchGame:
         env = os.environ.copy()
         # Shot-freeze frame log (Skyttegraven auto-detect plan, step 1).
         env.setdefault("SKYTTEGRAV_SHOT_LOG", str(log_dir / "skyttegrav_shots.jsonl"))
+        self.shot_log_path = env["SKYTTEGRAV_SHOT_LOG"]
         try:
             from pygame._sdl2.video import Window
             from src.engine.display_window import display_window
@@ -270,6 +271,27 @@ class InfiniteTrenchGame:
                 self._detect_queue.append((started, truth, 'shot', epoch))
             print('[SKYTTEGRAV-CONTROL] ' + json.dumps(event), flush=True)
 
+    def _shot_targets(self, shot_mono):
+        """Enemy hit parts (game px circles) of the frozen shot frame, from the 3D game's shot log."""
+        path = getattr(self, "shot_log_path", None)
+        if not path:
+            return None
+        try:
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.readlines()[-60:]
+        except OSError:
+            return None
+        for line in reversed(lines):
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if "enemies" in rec and abs(float(rec.get("shot_monotonic", 0)) - shot_mono) < 0.05:
+                w, h = self.viewport.width, self.viewport.height
+                return [(p["x"], p["y"], p["r"]) for parts in rec["enemies"].values() for p in parts
+                        if -p["r"] <= p["x"] <= w + p["r"] and -p["r"] <= p["y"] <= h + p["r"]]
+        return None
+
     def _step_detection(self):
         from content.games.infinite_trench_holes import READY_AFTER_S
         if self._detect_thread is not None:
@@ -306,7 +328,8 @@ class InfiniteTrenchGame:
 
             def work():
                 try:
-                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"))
+                    targets = None if kind == "reference" else self._shot_targets(shot_mono)
+                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"), targets=targets)
                 except Exception as exc:
                     res = dict(status="ERROR", error=f"{type(exc).__name__}: {exc}")
                 self._detect_result = (shot_mono, truth, res, kind, epoch)
