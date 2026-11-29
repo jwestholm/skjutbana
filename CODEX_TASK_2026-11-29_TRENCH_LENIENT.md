@@ -21,3 +21,15 @@ false-fire count on negatives. py_compile + automation.trench_polish_selftest gr
 If there are 2-3 suspected holes/changes INSIDE the figure and one OUTSIDE (the outside one not certain), be kind:
 count it as a hit. I.e. when candidates disagree, prefer inside-figure evidence unless the outside candidate is
 clearly stronger/certain. Measure how often this flips verdicts and that it adds no hits on negative shots.
+
+## Addendum 2 (Jimmy): verify against recordings — physical change, not the figure moving
+A lenient hit must be backed by a PHYSICAL change on the paper (hole, hole-in-hole, folding tape), never by the
+figure moving (an arm, the body shifting) between the reference and the shot frame. Check every lenient candidate
+visually in the recordings (save crops: pre / lit / reference at the candidate). Two discriminators to evaluate:
+1. Render-change mask: the 3D game knows both frozen pictures (reference and shot). Pixels where the RENDER changed
+   between them (figure moved) cannot be evidence; only pixels whose rendered picture is the same may count. This
+   needs the bridge to export the frozen pictures or a changed-pixel mask (small extension of the shot log / a file
+   per shot) - propose the smallest way.
+2. Persistence: a physical change is still there in the NEXT flash/reference at the same camera XY; figure motion
+   is not. Usable offline as truth, live only delayed.
+Report per lenient candidate: physical or render-motion, with crops.
