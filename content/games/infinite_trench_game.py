@@ -1,12 +1,16 @@
 """Skjutbanan adapter for the standalone ModernGL trench game.
 
-SHOT_ONLY: microphone trigger, no physical X/Y coordinate.
-The game owns MANUELL HIT/MISS adjudication.
+Microphone trigger -> shot freeze + muzzle flash in the 3D game; the new hole is found through the CAMERA
+(infinite_trench_holes.py) and its game XY is sent to the 3D game, which resolves it against its frozen shot frame
+(2026-11-29).  SKYTTEGRAV_VERDICT=click (debug without the projector) or manual keeps the old adjudication.
 """
 from __future__ import annotations
 
+import json
+import math
 import os
 import subprocess
+import threading
 import sys
 import tempfile
 import time
@@ -29,12 +33,52 @@ class InfiniteTrenchGame:
         self.process = None
         self.font = None
         self.log_path = None
+        self._sent_holes = None
+        from content.games.infinite_trench_holes import FlashHoleFinder
+        self.hole_finder = FlashHoleFinder(self.viewport.width, self.viewport.height)
+        self._detect_queue = []          # shot times (monotonic) waiting for the lit window to pass
+        self._detect_thread = None
+        self._detect_result = None
 
     def on_enter(self):
         script = self.game_dir / "skjutbana_bridge.py"
         if not script.is_file():
             raise FileNotFoundError(script)
+        self.font = pygame.font.Font(None, 27)
+        audio_peak_detector.subscribe(self._on_audio_peak)
+        # A new game = a patched board: projected test holes from an earlier game are removed (2026-11-29).
+        try:
+            from src.engine.test_shots import test_shots
+            test_shots.clear_holes()
+        except Exception:
+            pass
+        self.hole_finder.reset()
+        self._detect_queue.clear()
+        # Calibrate like at app start BEFORE the 3D window covers the markers (Jimmy 2026-11-29); the 3D process
+        # starts when the calibration is done (or after a timeout / when auto-calibration is disabled).
+        self._launch_deadline = time.monotonic() + 12.0
+        self._launch_pending = True
+        try:
+            from src.engine.startup_calibration import auto_calibration
+            if auto_calibration.enabled():
+                auto_calibration.request("game_start", delay_s=0.3)
+                print("[SKYTTEGRAV] kalibrerar före 3D-start", flush=True)
+        except Exception as exc:
+            print(f"[SKYTTEGRAV] kalibrering ej startad: {exc!r}", flush=True)
 
+    def _calibration_idle(self):
+        try:
+            from src.engine.startup_calibration import auto_calibration
+            return auto_calibration.pending_reason is None
+        except Exception:
+            return True
+
+    def _launch(self):
+        self._launch_pending = False
+        threading.Thread(target=self.hole_finder.prepare, name="skyttegrav-area", daemon=True).start()
+        self._launched_at = time.monotonic()
+        self._reference_done = False
+        script = self.game_dir / "skjutbana_bridge.py"
         log_dir = Path("/data/skjutbana")
         if not log_dir.is_dir() or not os.access(log_dir, os.W_OK):
             log_dir = Path(tempfile.gettempdir())
@@ -45,11 +89,17 @@ class InfiniteTrenchGame:
         # Open the 3D window where the Skjutbana window is (the projector), not where SDL puts
         # a new window by default (the operator's primary monitor) - bug test 2026-11-25.
         env = os.environ.copy()
+        # Shot-freeze frame log (Skyttegraven auto-detect plan, step 1).
+        env.setdefault("SKYTTEGRAV_SHOT_LOG", str(log_dir / "skyttegrav_shots.jsonl"))
         try:
             from pygame._sdl2.video import Window
             from src.engine.display_window import display_window
             x, y = display_window().position
             env["SDL_VIDEO_WINDOW_POS"] = f"{int(x)},{int(y)}"
+            # Exactly the calibrated game viewport every other Skjutbana game draws in (2026-11-29): same size and
+            # place on the board, so 3D window pixels are game coordinates and the board calibration applies.
+            vp = self.viewport
+            env["SKYTTEGRAV_WINDOW"] = f"{int(x) + vp.left},{int(y) + vp.top},{vp.width},{vp.height}"
         except Exception:
             pass
 
@@ -68,9 +118,6 @@ class InfiniteTrenchGame:
             logfile.close()
 
         os.set_blocking(self.process.stdin.fileno(), False)
-        self.font = pygame.font.Font(None, 27)
-
-        audio_peak_detector.subscribe(self._on_audio_peak)
 
         print("[SKYTTEGRAV] shot_input_mode=SHOT_ONLY")
         print("[SKYTTEGRAV] Kamera/HitScanner behövs inte för detta spel.")
@@ -88,7 +135,28 @@ class InfiniteTrenchGame:
     def _on_audio_peak(self, event):
         # Called by AudioPeakDetector in Skjutbanan's main thread.
         # No fabricated game coordinates or image verification.
-        self._send(f"SHOT {time.monotonic():.9f}\n")
+        # Send the peak's own time (wall clock -> CLOCK_MONOTONIC, shared by both processes) so the 3D
+        # process can rewind its picture relative to the shot, not to this main-thread dispatch.
+        now_mono = time.monotonic()
+        try:
+            shot_mono = now_mono - max(0.0, time.time() - float(event.timestamp))
+        except (TypeError, ValueError, AttributeError):
+            shot_mono = now_mono
+        if not now_mono - 0.4 <= shot_mono <= now_mono:
+            shot_mono = now_mono
+        if self._send(f"SHOT {shot_mono:.9f}\n"):
+            # The hole is looked for through the CAMERA under the muzzle flash (step 3); the 3D game only resolves
+            # the camera's game XY against its frozen shot frame.
+            if not self._detect_queue or shot_mono - self._detect_queue[-1][0] > 0.5:
+                truth = None
+                try:                               # projected test shot: its known point, for the log only
+                    from src.engine.test_shots import test_shots
+                    if test_shots.holes:
+                        hx, hy = test_shots.holes[-1]
+                        truth = [round(hx - self.viewport.left, 1), round(hy - self.viewport.top, 1)]
+                except Exception:
+                    pass
+                self._detect_queue.append((shot_mono, truth, "shot"))
 
     def on_exit(self):
         audio_peak_detector.unsubscribe(self._on_audio_peak)
@@ -115,7 +183,76 @@ class InfiniteTrenchGame:
     def handle_event(self, event):
         return None
 
+    def _forward_test_holes(self):
+        # Projected test holes (automation testShot) are drawn by the 3D process as its top HUD layer; the
+        # Skjutbana window that also draws them is hidden behind the 3D window.  Game-local coordinates.
+        try:
+            from src.engine.test_shots import test_shots
+            holes = tuple((round(x - self.viewport.left, 2), round(y - self.viewport.top, 2))
+                          for x, y in test_shots.holes)
+        except Exception:
+            return
+        if holes != self._sent_holes and self._send("HOLES " + " ".join(f"{x}:{y}" for x, y in holes) + "\n"):
+            self._sent_holes = holes
+
+    def request_reference(self):
+        """Muzzle light without a shot: the camera's reference for the old holes on the paper."""
+        now = time.monotonic()
+        if self._send(f"REFLASH {now:.6f}\n"):
+            self._detect_queue.append((now, None, "reference"))
+
+    def _step_detection(self):
+        from content.games.infinite_trench_holes import READY_AFTER_S
+        if self._detect_thread is not None:
+            if self._detect_thread.is_alive():
+                return
+            shot_mono, truth, res, kind = self._detect_result
+            self._detect_thread = None
+            if kind == "reference":
+                print("[SKYTTEGRAV-DETECT] " + json.dumps(dict(reference=True, **res)), flush=True)
+                if res.get("status") != "REFERENCE":
+                    self._reference_retry_at = time.monotonic() + 3.0   # 3D game not ready yet: try again
+                return
+            if res.get("status") == "NO_FLASH":
+                self.request_reference()           # unlit hole of a refused shot must not look new next time
+            if res.get("status") == "HOLE":
+                self._send(f"DETECT {res['x']:.2f} {res['y']:.2f} {res['score']:.1f} {shot_mono:.6f}\n")
+            else:
+                self._send(f"DETECT NONE 0 0 {shot_mono:.6f}\n")
+            err = None
+            if truth and res.get("status") == "HOLE":
+                err = round(math.hypot(res["x"] - truth[0], res["y"] - truth[1]), 1)
+            print("[SKYTTEGRAV-DETECT] " + json.dumps(dict(shot_monotonic=round(shot_mono, 4), test_hole=truth,
+                                                           error_px=err, **res)), flush=True)
+            return
+        if self._detect_queue and time.monotonic() >= self._detect_queue[0][0] + READY_AFTER_S:
+            shot_mono, truth, kind = self._detect_queue.pop(0)
+
+            def work():
+                try:
+                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"))
+                except Exception as exc:
+                    res = dict(status="ERROR", error=f"{type(exc).__name__}: {exc}")
+                self._detect_result = (shot_mono, truth, res, kind)
+
+            self._detect_thread = threading.Thread(target=work, name="skyttegrav-hole-finder", daemon=True)
+            self._detect_thread.start()
+
     def update(self, dt):
+        if getattr(self, "_launch_pending", False):
+            if self._calibration_idle() or time.monotonic() > self._launch_deadline:
+                self._launch()
+            return None
+        self._forward_test_holes()
+        if not getattr(self, "_reference_done", False) and getattr(self.hole_finder, "_area", None) is not None \
+                and time.monotonic() > getattr(self, "_launched_at", 0.0) + 14.0:
+            self._reference_done = True            # 3D game is up and rendering: take the start reference
+            self.request_reference()
+        retry = getattr(self, "_reference_retry_at", None)
+        if retry is not None and time.monotonic() > retry and not self._detect_queue:
+            self._reference_retry_at = None
+            self.request_reference()
+        self._step_detection()
         if self.process is not None and self.process.poll() is not None:
             print(f"[SKYTTEGRAV] Spelprocess avslutades: {self.process.returncode}")
             from src.engine.scenes.menu import MenuScene

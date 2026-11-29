@@ -4350,14 +4350,28 @@ class Trench:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION,3)
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK,pygame.GL_CONTEXT_PROFILE_CORE)
         pygame.display.gl_set_attribute(pygame.GL_DEPTH_SIZE,24)
-        pygame.display.set_mode((W,H),pygame.OPENGL|pygame.DOUBLEBUF|pygame.RESIZABLE)
+        # Skjutbana passes its calibrated game viewport on screen ("x,y,w,h"): the 3D window
+        # then covers exactly the area every other Skjutbana game draws in (borderless), so
+        # 3D pixels are game coordinates and the board calibration applies unchanged.
+        geom=os.environ.get('SKYTTEGRAV_WINDOW','')
+        try:geom=tuple(int(float(v)) for v in geom.split(',')) if geom else None
+        except ValueError:geom=None
+        if geom is not None and len(geom)!=4:geom=None
+        if geom is not None:
+            pygame.display.set_mode(geom[2:],pygame.OPENGL|pygame.DOUBLEBUF|pygame.NOFRAME)
+        else:
+            pygame.display.set_mode((W,H),pygame.OPENGL|pygame.DOUBLEBUF|pygame.RESIZABLE)
         self._projector_window=None
         try:
             from pygame._sdl2.video import Window
             self._projector_window=Window.from_display_module()
-            px,py=self._projector_window.position
-            self._projector_window.position=(px,py-WINDOW_RAISE_PIXELS)
-            print(f'Projektorfönster: flyttat {WINDOW_RAISE_PIXELS} px upp (F9/F10 justerar)')
+            if geom is not None:
+                self._projector_window.position=geom[:2]
+                print(f'Projektorfönster: Skjutbanas spelyta {geom}')
+            else:
+                px,py=self._projector_window.position
+                self._projector_window.position=(px,py-WINDOW_RAISE_PIXELS)
+                print(f'Projektorfönster: flyttat {WINDOW_RAISE_PIXELS} px upp (F9/F10 justerar)')
         except Exception as exc:
             print(f'Projektorfönster: automatisk förflyttning stöds inte här ({exc}); dra manuellt')
         pygame.display.set_caption('Oändlig skyttegrav — riktig 3D / ModernGL')
@@ -4554,7 +4568,7 @@ class Trench:
         self.terrain_eye_base=floor_y(0.,0.)
         self.view_heading=None;self.last_dt=1/60;self.camera_roll=0.0
         self.last=time.monotonic();self.running=True
-        self.frame_size=(W,H)
+        self.frame_size=pygame.display.get_surface().get_size()
     def load_textures(self):
         # Texture-array layers are stable: the original first 13 retain their IDs.
         # Extra DETAIL layers have local 1K fallback images in this delta.
@@ -5914,9 +5928,16 @@ class Trench:
         self.battlefield_renderer.draw(self.battlefield,mat,eye,right,up)
         if not self.arcade.alive and self.pose_lab_index<0:
             self.death_screen.draw(self.death_age,self.arcade,ww,hh)
-        mode='MANUELL' if self.demo_mode else 'NORMAL'
+        # Skjutbana bridge keeps a short history of the finished 3D picture
+        # (without status text) for its shot-freeze rewind; no-op standalone.
+        before_present=getattr(self,'before_present',None)
+        if before_present is not None:before_present(ww,hh,eye)
+        # Skjutbana bridge may name who decides (e.g. KAMERA); then MARKERA waits for that, not for keys.
+        label=getattr(self,'mode_label',None)
+        mode=label or ('MANUELL' if self.demo_mode else 'NORMAL')
         lines=((mode+f' | B = läge | S = ny bana | seed {SEED}',) if not self.demo_pending else
-               ('MANUELL | MARKERA','SPACE = TRÄFF    M = BOM',self.demo_notice))
+               ((label+' | SÖKER HÅL',) if label else
+                ('MANUELL | MARKERA','SPACE = TRÄFF    M = BOM',self.demo_notice)))
         self.death_screen.draw_status(lines,ww,hh)
         pygame.display.flip()
         self._manual_frame_presented()

@@ -3,6 +3,45 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## Skyttegraven: automatisk träffdetektering med mynningsflamma (plan 2026-11-29, Jimmy)
+- **Önskemål:**
+  - Ingen manuell markering, och spelet ska inte göras ljusare.
+  - Vid skott syns en mynningsflamma mot fienden. Den lyser upp tavlan så att kameran ser hålet.
+  - Hålet kopplas till var fienden var vid skottögonblicket. Både kameran och fienden rör sig ("4D").
+- **Återanvänd:**
+  - hit_freeze (frys och spola tillbaka cirka 0,28 s; gav samma bild före och efter skottet i Balloons);
+  - illum_assist reference/measure (tänd referens och mätning på samma frusna bild);
+  - render-historik och den täta mätningen;
+  - trench-bryggan (stdin SHOT).
+- **Steg, med mätning efter varje:**
+  1. 3D-processen fryser på bilden från före skottet och svarar med en bildlogg: tid, kamerans pose och fiendernas skärmsiluetter.
+     - **Beslut 2026-11-29 (Jimmy):** ingen MARKERA-paus när detekteringen finns. Kort bullet-time i stället: bild och spel står still i cirka 0,5 s (`SKYTTEGRAV_HOLD_S`). Att fienden stannar till känns naturligare än att den teleporteras. Fienden kan ha flyttat sig, så träffen avgörs mot bilden från skottögonblicket.
+     - **Mätt 2026-11-29 på projektorn med kameran, 5 falska ljudskott (`/data/skjutbana/evaluation_runs/trench_freeze_20261129/NOTES.md`):** den frusna bilden är lika med kamerabilden från cirka 0,1 s före skottet, inom kamerabruset (5/5). Den frusna bilden syns i kameran från cirka +0,2–0,3 s efter skottet och står i cirka 0,5 s. Detekteringen ska alltså ta POST-bilder från det fönstret. Hål är inte mätta än, eftersom testprickarna ritas bakom 3D-fönstret.
+     - **Byggt:** `skjutbana_bridge.py` (ShotFreeze-ring, rewind 0,28 s, skottlogg `skyttegrav_shots.jsonl`; `SKYTTEGRAV_SHOT_FREEZE=0` stänger av). MARKERA finns kvar som manuell bedömning tills steg 3 finns.
+     - **Byggt 2026-11-29, ej provat på projektorn:** 3D-fönstret täcker nu exakt Skjutbanas kalibrerade spelyta (`SKYTTEGRAV_WINDOW`, ramlöst), så 3D-pixlar är spelkoordinater. Testhål från testShot ritas som översta lager i 3D-fönstret (`hud_overlay.py`). Projektortest: kontrollera med testShot `xy` att kameran hittar hålet där det ritades (cameraToGame).
+  2. Mynningsflamman tänder området runt fienden i 0,3–0,5 s, utan blinkserier. Referens och mätning tas i samma ljus.
+     - **Byggt 2026-11-29, ej provat på projektorn:** varmt sken (hud_overlay) över varje fiende som syntes vid skottet. Under frysningen: 0,10 s utan sken, mjuk uppramp 0,25 s, fullt 0,20 s, nedtoning 0,10 s, och frysningen är 0,75 s. Tidslinje och ljusytor loggas i skottloggen. Tanken för steg 3: bilden står still, så papperet ljusnar med skenet medan hålet inte gör det. Hålet hittas då i frysbilderna, i samma ljus. Av: `SKYTTEGRAV_FLASH=0`.
+  3. Hålets XY slås upp mot fiendens siluett i bilden vid skottögonblicket. Träff, bom eller osäker vid kanten.
+  4. Visa resultatet efter beslutet; frysningen döljer fördröjningen (bullet-time).
+  5. Mät med testShot mot rörliga fiender och därefter riktiga skott med tavelfoto som facit. Ändra inte de gemensamma trösklarna.
+
+- **Steg 3 byggt 2026-11-29: kamerasökning live** (`content/games/infinite_trench_holes.py`; `SKYTTEGRAV_VERDICT=camera` är standard, `click` för test utan projektor):
+  - **Resultat med syntetiska hål:** 12/12 hittade inom 1,1 px i en omgång. I omgången riktad mot kroppsdelar hittades 6/10, varav 5 inom 0,8 px, och 2 TRÄFF.
+  - **Kvar att putsa:**
+    1. *Inget hål efter en träff.* 4 skott efter en träff fick status NO_HOLE när scenen bytts. Undersök om referensen är för gammal, och ta i så fall en ny referens efter en scenbyte eller en träff.
+    2. *Gamla hål efter omstart (R) eller dödsskärm.* Hål från skott som inte togs emot syns som nya. Ta en referensflamma direkt efter omstart.
+    3. *BOM på huvud och ben trots exakt hål.* Kontrollera om fienden rör sig under de 0,28 s som bilden spolas tillbaka, och jämför `REWIND_S` med den tid kameran faktiskt ligger efter.
+    4. *Väntan efter frysningen.* MARKERA väntar cirka 1 s på kamerans svar. Låt spelet fortsätta under väntan och avgör i efterhand, eller sökt tidigare.
+    5. *Hål i hål går inte att se* (kameran avstår). Det hänger ihop med att fienderna står i mitten.
+    6. *Riktiga skott med tavelfoto* som facit.
+
+- **Fiender över hela tavlan (idé, Jimmy 2026-11-29):**
+  - I dag står fienden nästan alltid mitt i bilden. Där skjuts papperet sönder snabbt, och hålen på samma ställe går inte att skilja åt.
+  - Fienderna ska hamna på olika ställen i bild: höger och vänster, nära och långt bort, i flera höjder.
+  - Det ska ske genom spelets rörelse och kamera, inte genom att flytta bilden. Kameran pekar i dag rakt fram längs skyttegraven.
+  - Detta måste fungera ihop med de planerade Kinect-rörelserna (spelaren lutar, går och ducker; se Kinect/PoseWithGuns). Sidled och höjd i bild får då komma både från spelarens kropp och från var fienderna placeras.
+  - Mät med F11-profilens fördelning av fiendernas skärmposition (vänster/mitten/höger) före och efter.
+
 ## Spelkväll 2026-11-27: Jimmys feedback (prioritera)
 **Natten 2026-11-28 (Claude, ont om tokens; Codex slut):**
 - **Dart "Miss" på tråden.**
