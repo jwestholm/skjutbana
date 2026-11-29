@@ -47,6 +47,7 @@ Status: **undersökt** = researched, nothing built; **idé** = only written down
     - Pröva om ett skott där inget nytt hål hittas men ett känt hål i fiendens område har förstorats ska räknas på det gamla hålets plats. Det ska vara en egen hypotes som mäts med uppspelningsverktyget.
     - Att sprida ut fienderna minskar problemet.
 - **Byggt 2026-11-29: sökning bara kring fienden.** Hålet söks bara inom fiendens kroppsdelar i den frusna bilden, plus en marginal på 25 spelpixlar (`SKYTTEGRAV_TARGET_MARGIN_PX`). Utan fiende i bild blir det BOM. Syntetiska hål gav 6 av 6 nära fienden inom 0,7 px och 0 falska fynd långt bort.
+- **Tavlans mitt är sönderskjuten (Jimmy 2026-11-29):** mitten har mycket hål och tejplagningar, och tejpen viker sig. Flikar som rör sig kan se ut som nya hål eller dölja hål, och nya hål hamnar i gamla. Två åtgärder: byt eller laga papperet i mitten före riktiga mätningar, och sprid ut fienderna (punkten nedan). Kandidater på en tejpflik bör märkas när det finns facit.
 - **Fiender över hela tavlan (idé, Jimmy 2026-11-29):**
   - I dag står fienden nästan alltid mitt i bilden. Där skjuts papperet sönder snabbt, och hålen på samma ställe går inte att skilja åt.
   - Fienderna ska hamna på olika ställen i bild: höger och vänster, nära och långt bort, i flera höjder.
