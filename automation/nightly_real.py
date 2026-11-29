@@ -83,7 +83,9 @@ def stage_selftests(night: Path) -> dict:
         if not (REPO / "automation" / f"{name}_selftest.py").exists():
             out[name] = "missing"
             continue
-        code = _run([sys.executable, "-m", mod], night / "logs" / f"selftest_{name}.log", 900)
+        # dart_combo plays 144 full setups (~13-40 min under nice/ionice; "skjut igen" darts make games longer)
+        code = _run([sys.executable, "-m", mod], night / "logs" / f"selftest_{name}.log",
+                    3600 if name == "dart_combo" else 900)
         out[name] = "pass" if code == 0 else f"FAIL({code})"
     return out
 
