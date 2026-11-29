@@ -3,6 +3,32 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## Spelkväll 2026-11-27: Jimmys feedback (prioritera)
+**Natten 2026-11-28 (Claude, ont om tokens; Codex slut):**
+- **Dart "Miss" på tråden.**
+  - Analys: `dart_real_eval` på tavelfotona visar att varje sådan "Miss" var en pil där INGEN mätning hittade ett hål, samtidigt som tavelfotot hade omatchade hål (till exempel 3 st i omgången 20:37 den 26/11). Det var alltså missade riktiga hål, inte trådbedömning.
+  - **Åtgärd (inbyggd):** inget bevis = ingen poäng. Om ingen mätning hittar ett hål och den täta mätningen inte ser något utanför tavlan, visas "Hittade inget hål – skjut igen" (loggas `no_hole_reshoot`). Ett hål utanför tavlan är fortfarande "Miss?".
+  - **Kvar:** varför hålen inte syns. Troligen hål i gamla hål kring mitten eller på ljusa trådar. Mät per hål i tavelfotona: ljus före och efter, avstånd till tråden. Ändra en hypotes i taget.
+- **Röststyrningen måste bli bättre.** Nästa steg:
+  1. Använd Vosk med en begränsad ordlista. Den svenska rhasspy-modellen stödjer inte det, så prova en större svensk Vosk-modell eller kb-whisper-base med `initial_prompt` som innehåller kommandona.
+  2. Spela in 50 kommandon och 5 min prat med Jimmy och mät träffsäkerhet och falsklarm.
+  3. Upprepade ord ("ner ner ner") ska bli N tryck.
+- **Kinect i Skyttegraven.** Se avsnittet längre ned. Första steget är huvudspårning i posewithguns-venven, med UDP till bryggan och `HEAD`-rader in i `camera()`.
+
+- **Dart, träff på den vita tråden mellan fält blir ofta "Miss".** Det får aldrig hända.
+  - En pil på linjen ska ge fältet med mest svärta (hål) kring sig: bull/25, T20/20 och liknande.
+  - Både hålets kärna och dess area ska vägas mot trådens två sidor.
+  - Underlag: `/data/skjutbana/skott27nov_dart_rost_kvall/` och dartloggarna.
+- **Snögubbar och parasoller:** bra och roligt. Det träffade rätt, utom på **guld**. Undersök guldfärgen eller kontrasten.
+- **Skjuta sönder saker (PANG):**
+  - Träffdetekteringen måste bli bättre. I sena körningen gav 11 av cirka 22 skott träff och 11 blev osäkra; facit finns i `/data/skjutbana/skott27nov_sen_kvall/`.
+  - Föremålen ska se ut som riktiga föremål, inte pastellfärgade.
+  - **Alla** föremål i rummen ska gå att skjuta sönder.
+- **Skyttegraven:**
+  - Kördes med manuell markering. Den måste få **automatisk träffdetektering**.
+  - Bättre grafik och animationer. Det kan bli "grymt roligt".
+  - Kinect-styrd kamera (se ovan).
+
 ## Röststyrning (första implementation 2026-11-27, av som standard)
 
 **Byggt av Codex:** separat Kinect-/Vosk-/Whisper-process; väckord Spelet och 30 s;

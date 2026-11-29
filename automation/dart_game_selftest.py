@@ -132,11 +132,16 @@ def main():
     n += 1
     # 9b. off the board = miss: no scan hole on the (valid) lit board and no dense hole on the board
     g._ready_at = 0
-    for sid, dense in ((10, None), (11, (300.0, 0.0))):  # 11: dense found something outside the board
-        thrown = sum(p.darts_thrown for p in g.game.players)
-        shoot(g, dense, [], shot_id=sid)
-        assert g.confirm is None and g.stats["uncertain"] >= 1, g.confirm      # "Miss?" - never certain
-        assert sum(p.darts_thrown for p in g.game.players) == thrown + 1
+    # 10: nothing found anywhere -> NOT a miss (Jimmy 2026-11-27: wire hits scored Miss): not counted, throw again
+    thrown = sum(p.darts_thrown for p in g.game.players)
+    shoot(g, None, [], shot_id=10)
+    assert g.confirm is None and sum(p.darts_thrown for p in g.game.players) == thrown and g.stats["reshoot"] >= 1
+    assert "skjut igen" in g.message
+    # 11: dense found a hole outside the board -> a real Miss ("Miss?", never certain)
+    thrown = sum(p.darts_thrown for p in g.game.players)
+    shoot(g, (300.0, 0.0), [], shot_id=11)
+    assert g.confirm is None and g.stats["uncertain"] >= 1, g.confirm
+    assert sum(p.darts_thrown for p in g.game.players) == thrown + 1
     # ...but an invalid scan never turns "nothing found" into a miss
     shoot(g, None, [], valid=False, shot_id=12)
     assert g.confirm is not None
@@ -363,8 +368,10 @@ def main():
     assert g16.game.turn_darts[-1] == R.Dart(25, 2) and 0 in g16.turn_uncertain, g16.game.turn_darts
     quiet_shot(g16, qc=[dict(game_xy=list(g16.to_game(*polar(130, 90))), peak=0.09, area=5)], sid=141)
     assert g16.game.turn_darts[-1] == R.Dart(6, 1), g16.game.turn_darts            # faint new hole, scored there
+    thrown = g16.game.players[0].darts_thrown
     quiet_shot(g16, watch=[dict(game_xy=list(old_bull), peak=0.03, mass=0.1)], sid=142)   # below the floor
-    assert g16.game.players[0].history and g16.game.players[0].history[-1][-1] == "Miss", g16.game.players[0].history
+    # no evidence of anything: not counted, throw again (Jimmy 2026-11-27) - never a silent "Miss"
+    assert g16.game.players[0].darts_thrown == thrown and "skjut igen" in g16.message
     n += 1
     # 11j. K works while the board re-references after a dart (move after every dart); required marking needs no
     #      key: after MARK_MIN_S the known holes are forgotten and a full reference starts ("Markera" banner)

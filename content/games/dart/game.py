@@ -813,6 +813,17 @@ class DartGame:
             # never certain: a pellet into/against an old hole or a paper flap shows no new hole either
             # (2026-11-26 real: dart 2 at the bull scored Miss; the hole opened only with dart 3 next to it)
             rec["known_holes_near"] = len(self.known_holes)
+            if not dense_off_board:
+                # Jimmy 2026-11-27 game night: darts on the white wire / in old holes scored "Miss" although they hit
+                # (board audits: real holes nobody measured).  No evidence of a miss = no score: the dart is not
+                # counted and the player throws again.  A hole seen OFF the board (dense) is still a real Miss.
+                rec["dart"] = None
+                _log("no_hole_reshoot", rec)
+                self.stats["reshoot"] += 1
+                self.message = "Hittade inget hål – skjut igen"
+                self.show = dict(text="Hittade inget hål", sub="skjut igen", until=self.vclock + 4.0, big=True)
+                self._ready_at = time.time() + 1.0
+                return
             _log("auto_miss", rec)
             self.stats["uncertain"] += 1
             self._apply(R.MISS, None, auto=True, uncertain=True,
