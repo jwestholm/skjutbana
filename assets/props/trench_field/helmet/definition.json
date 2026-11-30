@@ -1,0 +1,46 @@
+{
+  "label": "L\u00f6s st\u00e5lhj\u00e4lm",
+  "span_m": 0.65,
+  "height_m": 0.2,
+  "fps": 10,
+  "parts": {
+    "shell": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [
+        "strap"
+      ],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "layer": 2
+    },
+    "strap": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_sag",
+      "layer": 0
+    }
+  },
+  "model_3d": "helmet/helmet.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      7.546564262383981e-09,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.2209629863500595,
+      0.914119303226471,
+      -0.33994296193122864
+    ],
+    "center": [
+      0,
+      0.09200000000000001,
+      0
+    ],
+    "span_m": 0.65
+  }
+}

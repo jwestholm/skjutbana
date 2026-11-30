@@ -1,0 +1,50 @@
+{
+  "label": "Patronl\u00e5da \u2014 liten",
+  "span_m": 0.5040000000000001,
+  "height_m": 0.205,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 4,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "lid": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    },
+    "latch": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "ammo_tin_small/ammo_tin_small.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      2.176572699852386e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.22056138515472412,
+      0.9144458174705505,
+      -0.3393251299858093
+    ],
+    "center": [
+      0,
+      0.0943,
+      0
+    ],
+    "span_m": 0.5040000000000001
+  }
+}

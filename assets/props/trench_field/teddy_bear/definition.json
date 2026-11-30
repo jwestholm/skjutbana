@@ -1,0 +1,67 @@
+{
+  "label": "Nallebj\u00f6rn",
+  "span_m": 0.65,
+  "height_m": 0.34,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach",
+      "whole_on_break": true
+    },
+    "head": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach"
+    },
+    "left_arm": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach"
+    },
+    "right_arm": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach"
+    },
+    "left_leg": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach"
+    },
+    "right_leg": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach"
+    }
+  },
+  "model_3d": "teddy_bear/teddy_bear.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      2.526666875724004e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.20955611765384674,
+      0.9231188297271729,
+      -0.32239392399787903
+    ],
+    "center": [
+      0,
+      0.1564,
+      0
+    ],
+    "span_m": 0.65
+  }
+}

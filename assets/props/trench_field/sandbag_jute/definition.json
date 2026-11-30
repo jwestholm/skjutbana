@@ -1,0 +1,38 @@
+{
+  "label": "Sands\u00e4ck \u2014 jute",
+  "span_m": 0.95,
+  "height_m": 0.23,
+  "fps": 10,
+  "parts": {
+    "bag": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_sag",
+      "terminal_state": "punctured",
+      "settle_on_damage": true,
+      "mass_kg": 18.0
+    }
+  },
+  "model_3d": "sandbag_jute/sandbag_jute.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      1.6140420555643686e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.21854689717292786,
+      0.9160728454589844,
+      -0.33622583746910095
+    ],
+    "center": [
+      0,
+      0.1058,
+      0
+    ],
+    "span_m": 0.95
+  }
+}

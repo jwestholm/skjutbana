@@ -1,0 +1,48 @@
+{
+  "label": "Ammol\u00e5da \u2014 tr\u00e4",
+  "span_m": 1.2,
+  "height_m": 0.33,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "wood",
+      "integrity": 6,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true
+    },
+    "lid": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    },
+    "front_board": {
+      "material": "wood",
+      "integrity": 1,
+      "detach": [],
+      "effect": "wood_split"
+    }
+  },
+  "model_3d": "ammo_crate_wood/ammo_crate_wood.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -6.470717295314898e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.21038185060024261,
+      0.9224862456321716,
+      -0.3236643970012665
+    ],
+    "center": [
+      0,
+      0.15180000000000002,
+      0
+    ],
+    "span_m": 1.2
+  }
+}

@@ -302,6 +302,33 @@ class Sequences(unittest.TestCase):
         self.game._advance_after_player_result();self.assertEqual(self.game.phase,'game_over')
 
     def test_uniform_old_hole_registration_ambiguity_is_not_gameplay_truth(self):
+        # Preserve the original flat-image registration trap independently of
+        # the new art/physical sizes. This is a historical synthetic control,
+        # not a claim that the new teddy has the old duck silhouette.
+        original=self.game._build_rack
+        def legacy_fixture():
+            original()
+            from src.engine.game_objects import HitShapeSpec
+            for index,spec in enumerate(can.TARGET_SPECS):
+                objects=[o for o in self.game.manager.objects if o.metadata['spec_index']==index]
+                obj=objects[0]
+                for other in objects[1:]:self.game.manager.remove(other.object_id)
+                dims={'toilet_roll':(10.5,10.),'rubber_duck':(11.5,10.)}.get(spec.target_id,(spec.width_cm,spec.height_cm))
+                width,height=self.game._projected_size_px(replace(spec,width_cm=dims[0],height_cm=dims[1]))
+                obj.geometry=ObjectGeometry(obj.geometry.center[0]-width/2,self.game._shelf_y-height,width,height)
+                if spec.target_id=='rubber_duck':
+                    r=pygame.Rect(round(obj.geometry.x),round(obj.geometry.y),round(width),round(height))
+                    body=pygame.Rect(r.x,r.y+r.height//3,r.width,r.height*2//3);hd=max(3,int(min(r.width,r.height)*.52))
+                    head=pygame.Rect(r.x+int(r.width*.52),r.y,hd,hd);g=obj.geometry
+                    ellipse=lambda p:HitShapeSpec.ellipse(x=(p.x-g.x)/g.width,y=(p.y-g.y)/g.height,width=p.width/g.width,height=p.height/g.height)
+                    beak=((head.right-1,head.centery-2),(head.right+max(2,r.width//5),head.centery),(head.right-1,head.centery+3))
+                    obj.hit_shape=self.game._with_edge_rule(HitShapeSpec.union(ellipse(body),ellipse(head),HitShapeSpec.polygon(((x-g.x)/g.width,(y-g.y)/g.height) for x,y in beak)))
+                elif spec.target_id=='toilet_roll':obj.hit_shape=self.game._with_edge_rule(HitShapeSpec.ellipse(x=.04,y=.04,width=.92,height=.92))
+                elif spec.shape_kind=='can':obj.hit_shape=self.game._with_edge_rule(HitShapeSpec.polygon(((.12,0),(.88,0),(.97,.08),(.97,.92),(.88,1),(.12,1),(.03,.92),(.03,.08))))
+                else:obj.hit_shape=self.game._with_edge_rule(HitShapeSpec.rect(x=.03,y=.04,width=.94,height=.92))
+                self.game._target_geometry[obj.object_id]=obj.geometry.aabb
+        p=patch.object(self.game,'_build_rack',side_effect=legacy_fixture);p.start();self.addCleanup(p.stop)
+        self.game._start_match();self.live()
         for name in ('soda_can','rubber_duck','gold_can','beans_xxl','sardines'):
             self.shoot(name);self.live() if self.game.shots_used[1]<5 else None
         self.game._start_player(2);self.live()
@@ -342,7 +369,7 @@ class Sequences(unittest.TestCase):
             self.registry.publish_object_comparisons(scanner);self.registry.publish_object_comparisons(scanner)
         lines=log.getvalue().splitlines();self.assertEqual(len(lines),1)
         record=json.loads(lines[0].split(' ',1)[1])
-        self.assertEqual(len(record['frozen_regions']),7)
+        self.assertEqual({r['object_id'] for r in record['frozen_regions']},{r.object_id for r in snap.game_regions})
         self.assertEqual(record['gameplay']['player'],1)
         self.assertIsNotNone(record['gameplay']['reaction_presented_ts'])
         self.assertIsNotNone(record['gameplay']['sfx']['start_ts'])

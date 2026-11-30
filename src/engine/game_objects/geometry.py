@@ -194,6 +194,12 @@ def _point_in_polygon(x: float, y: float, points: Sequence[tuple[float, float]])
         xj, yj = points[j]
         dx = xj - xi
         dy = yj - yi
+        if dx*dx+dy*dy<=1e-20:
+            # Repeated/closing vertices are legal in traced asset contours.
+            # A zero-length edge is a point, not a segment containing all XY.
+            if (x-xi)**2+(y-yi)**2<=1e-14:return True
+            j=i
+            continue
         cross = (x - xi) * dy - (y - yi) * dx
         if abs(cross) <= 1e-7:
             dot = (x - xi) * dx + (y - yi) * dy

@@ -74,6 +74,36 @@ Use polygon points for rotated/irregular collision rather than assuming
 - STATIC / KINEMATIC are implemented.
 - DYNAMIC is reserved for a future physics layer.
 
+### Shared props and debris effects
+
+The opt-in `spawn_prop`, `PropEffects`, `DebrisBody` and `DebrisPhysics` APIs are
+available from `src.engine.game_objects`. Definitions under `assets/props/` share
+art and damage configuration; every instance has unique object/entity ids and
+independent part state. The original target coordinate contract is unchanged.
+
+`PropEffects` queues `object.broken` reactions. Call `flush()` only after the game's
+physical query and protected POST interval have closed; call `close()` on scene
+exit. The resulting metre/Y-up bodies are effects, not new hit targets. Advance
+the scene's `DebrisPhysics` with elapsed seconds. Its initial scope is oriented
+box/ground contact, not general rigid-body/body-body/wall collision.
+
+Use `draw_prop_parts` / `draw_prop_debris` for Pygame, or `fragment_transforms` for
+3D mesh-node matrices. `active_prop_lights` returns per-instance functional lights.
+3D games must pass their own frozen projected HitShapes and resolve their own
+fictional mesh depth; the default prop silhouettes are for the supplied 2D view.
+`fixed` parts retain their support; `settle_on_damage` releases coherent heavy
+bags without a launch impulse. An instance `heading` rotates initial debris and
+its node transforms consistently. Per-game gravity/time_scale are presentation
+profiles; the engine default remains 9.81 m/s². No damage amount is inferred from
+a fictional ammunition label.
+
+Skyttegrav's opt-in adapter retains damage across 80 m chunk streaming. Offscreen
+piece poses are dormant; nearby pieces resume the same engine bodies. Immutable
+shot meshes outlive cache eviction. `scene_hit` / `last_scene_shot` records a
+spatial enemy/prop/background/miss/unresolved outcome plus canonical game XY;
+legacy enemy-kill scoring stays separate. Manual binary adjudication cannot
+identify a decorative prop without a measured or explicitly simulated XY.
+
 ## Projectile semantics
 
 `ProjectileProfile` values are **gameplay tuning values**. `caliber_label` is a

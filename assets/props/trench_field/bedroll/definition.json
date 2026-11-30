@@ -1,0 +1,38 @@
+{
+  "label": "Hopsp\u00e4nd packrulle",
+  "span_m": 1.064,
+  "height_m": 0.25,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_sag",
+      "terminal_state": "punctured",
+      "settle_on_damage": true,
+      "mass_kg": 2.0
+    }
+  },
+  "model_3d": "bedroll/bedroll.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.7209169079233106e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.21692758798599243,
+      0.917367696762085,
+      -0.33373475074768066
+    ],
+    "center": [
+      0,
+      0.115,
+      0
+    ],
+    "span_m": 1.064
+  }
+}

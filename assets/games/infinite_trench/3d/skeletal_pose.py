@@ -245,7 +245,9 @@ def _orientation(a,b):
 def _matrix(anchor0,anchor1,tip0=None,tip1=None,twist=0.0):
     a=np.asarray(anchor0,dtype=np.float64);b=np.asarray(anchor1,dtype=np.float64)
     if tip0 is not None:
-        r=_orientation((a,tip0),(b,tip1))
+        # _orientation takes paired (bind, posed) anchors at both ends.
+        # Compare tip0-a with tip1-b, not the anchor/tip displacements.
+        r=_orientation((a,b),(tip0,tip1))
     else:r=np.eye(3)
     if twist:
         ct,st=math.cos(twist),math.sin(twist)

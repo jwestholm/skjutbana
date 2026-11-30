@@ -24,3 +24,12 @@ soldier_candidates/3d-fps/.
 Animation/weapon repair: existing project rifle scaled to 65% and positioned
 at its rear grip. Visual arm poses and whole-body death fall adapted in
 TacticalEnemyRenderer; original tactical body meshes and textures retained.
+
+2026-11-30 Blender revision: source seams welded before subdivision; fabric
+silhouette refined, leg stance and knee/ankle weights adjusted. Original fabric
+detail is retained under a project-generated green digital camouflage texture.
+Helmet, straps, sleeve flag geometry and AK-style visual prop were authored in
+Blender. Native editing rig uses anatomical pivots/hierarchy; game export retains
+the existing 16-slot deformation palette. This is a visual interpretation, not
+a certified reproduction of a particular issued equipment set. Original CC BY
+attribution above applies to the derived body and textures in both GLB and BLEND.

@@ -1,0 +1,48 @@
+{
+  "label": "F\u00e4ltryggs\u00e4ck",
+  "span_m": 0.9119999999999999,
+  "height_m": 0.53,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [
+        "strap"
+      ],
+      "effect": "fabric_sag",
+      "terminal_state": "punctured",
+      "settle_on_damage": true,
+      "mass_kg": 2.0,
+      "layer": 2
+    },
+    "strap": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_sag",
+      "layer": 0
+    }
+  },
+  "model_3d": "backpack/backpack.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.905586964947361e-09,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.19354447722434998,
+      0.934814989566803,
+      -0.2977606952190399
+    ],
+    "center": [
+      0,
+      0.24380000000000002,
+      0
+    ],
+    "span_m": 0.9119999999999999
+  }
+}

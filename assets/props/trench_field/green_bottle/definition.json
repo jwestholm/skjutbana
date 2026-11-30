@@ -1,0 +1,43 @@
+{
+  "label": "Gr\u00f6n glasflaska",
+  "span_m": 0.65,
+  "height_m": 0.39,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "neck"
+      ],
+      "effect": "glass_shatter"
+    },
+    "neck": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "green_bottle/green_bottle.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      4.7765972510660504e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.20540130138397217,
+      0.9262576103210449,
+      -0.3160018026828766
+    ],
+    "center": [
+      0,
+      0.1794,
+      0
+    ],
+    "span_m": 0.65
+  }
+}

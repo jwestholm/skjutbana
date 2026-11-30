@@ -1,0 +1,36 @@
+{
+  "label": "Sardinburk",
+  "span_m": 0.28,
+  "height_m": 0.035,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "fish_tin/fish_tin.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      2.3189326014971812e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.23397377133369446,
+      0.9031530618667603,
+      -0.3599594831466675
+    ],
+    "center": [
+      0,
+      0.016100000000000003,
+      0
+    ],
+    "span_m": 0.28
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "label": "F\u00e4ltlykta",
+  "span_m": 0.8,
+  "height_m": 0.43,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "globe"
+      ],
+      "effect": "metal_fall",
+      "layer": 1
+    },
+    "globe": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "emitter": true,
+      "layer": 0
+    }
+  },
+  "model_3d": "field_lantern/field_lantern.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "light": {
+    "part": "globe",
+    "requires": [
+      "frame",
+      "globe"
+    ],
+    "offset_m": [
+      0,
+      0.19,
+      0
+    ],
+    "color": [
+      1.0,
+      0.52,
+      0.18
+    ],
+    "power": 12.0,
+    "radius_m": 3.0
+  },
+  "projection": {
+    "right": [
+      0.8384434580802917,
+      6.038294486643281e-08,
+      -0.5449885725975037
+    ],
+    "up": [
+      -0.20204703509807587,
+      0.9287382364273071,
+      -0.31084132194519043
+    ],
+    "center": [
+      0,
+      0.1978,
+      0
+    ],
+    "span_m": 0.8
+  }
+}

@@ -1,0 +1,128 @@
+"""Opt-in, metre-space debris mechanics shared by 2D and 3D renderers.
+
+Y is up. This service owns no camera, hit coordinate, damage or score. It solves
+oriented boxes against a game-provided ground surface, not body/body or wall
+collisions. Games start it only after their protected shot window has closed.
+"""
+from dataclasses import dataclass, field
+from typing import Callable
+import math
+import numpy as np
+
+def _cross(a,b):
+    return np.array((a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]))
+
+
+def rotation_matrix(quaternion):
+    w,x,y,z=np.asarray(quaternion,dtype=float)
+    return np.array(((1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)),
+                     (2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)),
+                     (2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y))))
+
+
+@dataclass
+class DebrisBody:
+    body_id: str
+    position: np.ndarray
+    half_extents: np.ndarray
+    velocity: np.ndarray = field(default_factory=lambda:np.zeros(3))
+    angular_velocity: np.ndarray = field(default_factory=lambda:np.zeros(3))
+    orientation: np.ndarray = field(default_factory=lambda:np.array((1.,0.,0.,0.)))
+    mass: float = .1
+    restitution: float = .08
+    friction: float = .65
+    sleeping: bool = False
+    metadata: dict = field(default_factory=dict)
+    _quiet_time: float = field(default=0.,init=False)
+
+    def __post_init__(self):
+        for name,length in (('position',3),('half_extents',3),('velocity',3),('angular_velocity',3),('orientation',4)):
+            a=np.asarray(getattr(self,name),dtype=float).copy()
+            if a.shape!=(length,) or not np.isfinite(a).all():raise ValueError(name+' must be finite')
+            setattr(self,name,a)
+        if np.any(self.half_extents<=0) or not math.isfinite(self.mass) or self.mass<=0:raise ValueError('positive extents and mass required')
+        n=np.linalg.norm(self.orientation)
+        if n<1.e-9:raise ValueError('nonzero quaternion required')
+        self.orientation/=n
+        self.restitution=float(np.clip(self.restitution,0.,.8));self.friction=max(0.,float(self.friction))
+        self._local_corners=np.array([(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)])*self.half_extents
+        h=self.half_extents
+        self._inverse_inertia=3./(self.mass*np.array((h[1]**2+h[2]**2,h[0]**2+h[2]**2,h[0]**2+h[1]**2)))
+
+    def corners(self):
+        return self._local_corners@rotation_matrix(self.orientation).T+self.position
+
+    def matrix(self):
+        m=np.eye(4);m[:3,:3]=rotation_matrix(self.orientation);m[:3,3]=self.position
+        return m
+
+
+class DebrisPhysics:
+    """Bounded fixed-step ground/contact simulation; one world per game scene."""
+    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.):
+        if not math.isfinite(step) or step<=0:raise ValueError('positive step required')
+        if not math.isfinite(gravity) or gravity<0 or not math.isfinite(time_scale) or time_scale<=0:raise ValueError('finite gravity and positive time scale required')
+        self.ground_height=ground_height or (lambda x,z:0.)
+        self.gravity=float(gravity);self.time_scale=float(time_scale)
+        self.step=float(step);self.max_bodies=int(max_bodies);self.bodies={}
+        self._accumulator=0.;self.elapsed=0.;self.dropped_time=0.
+
+    def add(self,body:DebrisBody):
+        if body.body_id in self.bodies:raise ValueError('duplicate debris id: '+body.body_id)
+        if len(self.bodies)>=self.max_bodies:raise OverflowError('debris budget exhausted')
+        self.bodies[body.body_id]=body;return body
+
+    def remove_instance(self,instance_id):
+        for key in [k for k,b in self.bodies.items() if b.metadata.get('instance_id')==instance_id]:del self.bodies[key]
+
+    def update(self,dt):
+        dt=float(dt)
+        if not math.isfinite(dt) or dt<0:raise ValueError('finite nonnegative dt required')
+        # A stalled renderer must not schedule unbounded physics on recovery.
+        accepted=min(dt,.25);self.dropped_time+=dt-accepted;self._accumulator+=accepted*self.time_scale
+        while self._accumulator+1.e-12>=self.step:
+            for b in tuple(self.bodies.values()):
+                if not b.sleeping:self._advance(b,self.step)
+            self._accumulator-=self.step;self.elapsed+=self.step
+
+    def _advance(self,b,dt):
+        b.velocity[1]-=self.gravity*dt;b.velocity*=math.exp(-.12*dt)
+        b.angular_velocity*=math.exp(-.6*dt)
+        b.position+=b.velocity*dt
+        w,x,y,z=b.orientation;ax,ay,az=b.angular_velocity
+        b.orientation+=.5*dt*np.array((-ax*x-ay*y-az*z,ax*w+ay*z-az*y,-ax*z+ay*w+az*x,ax*y-ay*x+az*w))
+        b.orientation/=np.linalg.norm(b.orientation)
+        rot=rotation_matrix(b.orientation)
+        inv_i=(rot*b._inverse_inertia)@rot.T
+        corners=b.corners();heights=np.array([self.ground_height(float(p[0]),float(p[2])) for p in corners])
+        gaps=corners[:,1]-heights;touch=float(gaps.min())<.002
+        if touch:
+            # Correct the actual rotated support, never just the body's origin.
+            penetration=max(0.,-float(gaps.min()))
+            b.position[1]+=penetration+.00005
+            contacts=np.flatnonzero(gaps<.004)
+            for _ in range(2):
+                for index in contacts:
+                    arm=rot@b._local_corners[index]
+                    point_velocity=b.velocity+_cross(b.angular_velocity,arm)
+                    normal=np.array((0.,1.,0.));vn=float(point_velocity[1])
+                    if vn>=0:continue
+                    effective=1/b.mass+normal@_cross(inv_i@_cross(arm,normal),arm)
+                    bounce=b.restitution if vn<-.35 else 0.
+                    impulse=-(1+bounce)*vn/max(effective,1.e-9)
+                    j=normal*impulse;b.velocity+=j/b.mass;b.angular_velocity+=inv_i@_cross(arm,j)
+                    tangent=point_velocity.copy();tangent[1]=0.;speed=np.linalg.norm(tangent)
+                    if speed>1.e-8:
+                        tangent/=speed
+                        denom=1/b.mass+tangent@_cross(inv_i@_cross(arm,tangent),arm)
+                        friction=min(speed/max(denom,1.e-9),b.friction*impulse)
+                        j=-tangent*friction;b.velocity+=j/b.mass;b.angular_velocity+=inv_i@_cross(arm,j)
+            b.velocity*=math.exp(-3.*dt);b.angular_velocity*=math.exp(-12.*dt)
+        local_spin=rot.T@b.angular_velocity
+        # Thin shards have tiny inertia: angular-speed alone keeps them
+        # chattering forever. Sleep below a sub-millimetre energy scale.
+        energy_per_mass=.5*float(b.velocity@b.velocity)+.5*float(np.sum(local_spin**2/b._inverse_inertia))/b.mass
+        quiet=touch and energy_per_mass<9.81*.0005
+        b._quiet_time=b._quiet_time+dt if quiet else 0.
+        if b._quiet_time>.35:
+            b.sleeping=True;b.velocity[:]=0.;b.angular_velocity[:]=0.

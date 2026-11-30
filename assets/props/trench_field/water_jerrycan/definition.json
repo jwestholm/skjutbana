@@ -1,0 +1,44 @@
+{
+  "label": "Vattendunk \u2014 plast",
+  "span_m": 0.95,
+  "height_m": 0.44,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 2,
+      "detach": [
+        "cap"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "punctured"
+    },
+    "cap": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "water_jerrycan/water_jerrycan.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      9.474529605313364e-09,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.2012042999267578,
+      0.9293539524078369,
+      -0.30954498052597046
+    ],
+    "center": [
+      0,
+      0.2024,
+      0
+    ],
+    "span_m": 0.95
+  }
+}

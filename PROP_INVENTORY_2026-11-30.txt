@@ -1,0 +1,94 @@
+Inventering av lösa föremål i Skjutbana — 2026-11-30
+
+Omfattning: aktiva spelmoduler och deras objekt-/renderkod, inte varje sak
+som kan synas i importerade bakgrundsfoton. Typantal är inte instansantal.
+Väggar, jord, tak, väggstöttor, fast golv och terräng lämnas utanför.
+
+KLART / BEFINTLIGT OBJEKTSTÖD
+
+Skjutprylar (content/games/can_shootout_game.py::_build_rack)
+  Sju unika instanser: tre dryckesburkar, en glasflaska, en nalle, en
+  konservburk och en sardinkonserv. Totalt 13 skadbara delar. Gemensamma
+  engine-props, 2D/3D-meshkälla och DebrisPhysics. Legacy-logg-ID för tidigare
+  toalettrulle/anka behålls; det är nu flaska/nalle som faktiskt visas.
+
+PANG / Ljusateljén (content/games/light_targets_game.py::_next_target)
+  make_breakable_object per del och scoped break_parts finns redan.
+  Natural-manifestets elva typer: vase, jar, bowl, bottle, lamp, tv, books,
+  plant, clock, mug, frame. Äldre parts-paket har tio (utan frame).
+  Det är redan riktiga skadbara GameObjects, men renderade animationsrutor
+  och LightRoomArt är spelbundna. De använder ännu inte den nya gemensamma
+  DebrisPhysics eller trench_field-katalogens modeller. Förväxla inte detta
+  med att de saknar skador.
+
+Objekttest V2.25 (content/games/game_objects_test_v250.py::_build_objects)
+  Trälådan är redan breakable. Övriga levande/penetrerbara/statiska testobjekt
+  är avsiktliga kontraktstester och ska inte mekaniskt göras breakable.
+
+Skyttegraven: ny delvis konverterad presentation
+  field_props.py + trench_3d_test.py::shared_prop_layout återanvänder säkra
+  befintliga ankare. Fältlyktor på huvudstråk, täckta passager och dugouts är
+  nu egna instanser, med funktionellt ljus och eget skade-ID. Valda små
+  ammolådor, hinkar, dunkar och sandsäckar har också riktiga instanser.
+  Tvättmaskinen finns i katalogen och vid ett kontrollerat huvudstråksankare.
+  Skador prövas på shot-frozen meshtrianglar med verklig världsocklusion.
+  Återbesök återställer inte skadan; ny match återställer instanserna.
+
+ÅTERSTÅENDE LÖSA FÖREMÅL — KONVERTERINGSKANDIDATER
+
+Skyttegraven / draw_trench_obstacles + wood_crate
+  Stora lådor som används som navigationshinder och fiendeskydd.
+  Fortfarande bakade miljötrianglar: de stoppar skott, men saknar egen
+  hållbarhet/delreaktion. Bör bli ram + skadbara brädor/lock. Navigation och
+  fiendeskydd måste följa kvarvarande stomme; ta inte bara bort grafik.
+
+Skyttegraven / environment_chunk
+  Sidomonterade förrådslådor och sandsäckshögar på krönet är fortsatt bakade.
+  De är konkreta föremål och kandidater, även om själva jordvallen är fast.
+  Staplade säckar behöver definierat stöd när säcken under punkteras.
+
+Skyttegraven / fieldwork_prop, trench_detail_props
+  Kabelrullen (family 2) är nu en gemensam prop på säkra huvudstråksankare.
+  Kvar: folieförpackningar och kartonger i family 6 samt gamla förrådsrester
+  på ankare där
+  en större ny modell inte ryms. Del av family 3/4 är byggnadsreparationer
+  och lämnas fasta. Separera lösa brädor från fast stöttning vid konvertering.
+
+Skyttegraven / dugout_furnishings
+  De gamla lösa högarna är nu ersatta av tematiska individuella props:
+  vatten/mat/packning i sovutrymmen, verktyg/kabel/batterier i förråd,
+  förbandsväska/vatten i sjukvårdshörnor samt radio på signalhyllan.
+  Hyllaskar, sjukvårdslåda och radion är separata props på verkliga stödytor.
+  Den bakre hushållsmaskinen och dunken är också individuella instanser.
+  Kvar: stora bakre skyddslådor och enstaka äldre reparations-/matrester.
+  Fast säng, bäddtextil, hyllor, vägg och tak lämnas som miljö.
+
+PANG / LightRoomArt och rummens bakgrundsplåtar
+  Bord, bänk, hylla, TV-bänk, soffa och annan bakgrundsmöblering saknar
+  separata skadbara instanser i spelmodulen. De är stödankare/bakgrund.
+  Lösa prydnadssaker i en sådan bakgrund kräver separering från bilden innan
+  de kan få samma stöd. Ingen slutsats om alla fotograferade pixlar görs här.
+
+ÖVRIGA SPEL — EGEN SPELLOGIK, INTE GEMENSAM PROP
+
+Snögubbarnas charter (snowmen_charter_game.py::_rebuild_objects)
+  Parasoller registreras som make_static_object. Träffar ger spelbunden
+  Flyer-animation och snögubben smälter; ingen gemensam hållbarhet/fysik.
+  Parasoll är en rimlig framtida prop. Snögubbar/mås är rollfigurer, inte burkar.
+
+Pop the Balloon (pop_the_balloon_game.py::_on_hit / _pop_player_balloon)
+  Ballonger och powerups har egna dataklasser, kollision och poplogik.
+  Funktionellt förstörbara, men inte delade GameObject-props. Portering är
+  separat från att ge vanliga lösa föremål materialskador.
+
+Shoot/Don't Shoot, tavlor, AK-prov, dart, fysisk kalibrerings-/kontextdiagnostik
+  Bakgrundsbilder, figurer och mätmål. Ingen kodägd inventering av separata
+  burkar/lådor hittad här; ändra inte scoringytor eller diagnostiska mål till
+  breakables bara för att de ritas som rektanglar.
+
+Prioritering efter denna inventering
+  1. Kvarvarande små lösa trench-föremål och dugout-förråd.
+  2. Stora lådor med kvarvarande stomme och sammanhängande cover/nav-regler.
+  3. Gamla sandsäcksstaplar, med uttryckligt stöd/sättning.
+  4. Återanvänd PANG:s redan delade skadeobjekt med gemensam fysik där det passar.
+  Inventeringen ändrar inga detektortrösklar, väggar eller bakgrundsmöbler.

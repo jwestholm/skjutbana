@@ -1,0 +1,36 @@
+{
+  "label": "Konservburk",
+  "span_m": 0.33,
+  "height_m": 0.15,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "food_tin/food_tin.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      1.5846612910763724e-09,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.22495537996292114,
+      0.9108348488807678,
+      -0.3460851311683655
+    ],
+    "center": [
+      0,
+      0.069,
+      0
+    ],
+    "span_m": 0.33
+  }
+}

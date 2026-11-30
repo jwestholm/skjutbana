@@ -520,6 +520,34 @@ class TacticalEnemyRenderer(GLBSkinnedRenderer):
         self._prepare_contacts()
 
     @staticmethod
+    def blend_palette(source,target,amount):
+        """Blend in parent space so elbows/wrists cannot detach mid-transition."""
+        from skeletal_pose import _bind_joints,interpolate_bone_matrices
+        b=_bind_joints()
+        anchors=[b['pelvis'],b['torso'],b['head']]
+        for i in range(2):anchors.extend((b['shoulders'][i],b['elbows'][i],b['hands'][i]))
+        for i in range(2):anchors.extend((b['hips'][i],b['knees'][i],b['ankles'][i]))
+        anchors.append(np.array((.02,1.02,.27)))
+        anchors=np.asarray(anchors)
+        parents=(None,0,1,1,3,4,1,6,7,0,9,10,0,12,13,1)
+        def local(palette):
+            out=np.tile(np.eye(4),(16,1,1))
+            pos=np.einsum('nij,nj->ni',palette[:,:3,:3],anchors)+palette[:,:3,3]
+            for i,parent in enumerate(parents):
+                rot=palette[i,:3,:3]
+                if parent is None:out[i,:3,:3]=rot;out[i,:3,3]=pos[i]
+                else:
+                    inv=palette[parent,:3,:3].T
+                    out[i,:3,:3]=inv@rot;out[i,:3,3]=inv@(pos[i]-pos[parent])
+            return out
+        blended=interpolate_bone_matrices(local(source),local(target),amount)
+        world=blended.copy()
+        for i,parent in enumerate(parents):
+            if parent is not None:world[i]=world[parent]@blended[i]
+        world[:,:3,3]-=np.einsum('nij,nj->ni',world[:,:3,:3],anchors)
+        return world
+
+    @staticmethod
     def living_palette(actor,override=None):
         # Visual-only adaptation of the existing joint sampler. Locomotion is
         # still driven by actual travelled distance; no animation root motion.
@@ -534,14 +562,23 @@ class TacticalEnemyRenderer(GLBSkinnedRenderer):
             mode='auto'
         else:proxy.gait_strength=float(getattr(actor,'gait_strength',0.))*.72
         palette=bone_matrices(proxy,mode)
-        base=_bind_joints();target=_joints(proxy,'base')
+        posture=override if override in ('prone','kneel','crouch') else 'base'
+        base=_bind_joints();target=_joints(proxy,posture)
         aim=1. if override in ('aim','fire') else float(actor.aim_fraction())
         if override=='stand':aim=0.
         # Both wrists belong to one rigid rifle, rather than counter-swinging
         # independently while its bone only follows their midpoint.
         rear=np.array((.02,1.02,.27))
-        anchor=target['torso']+np.array((.02,-.13+.30*aim,.225+.06*aim))
-        kick=(.035*math.exp(-max(0.,actor.state_time)*19.) if actor.state=='firing' else 0.)
+        anchor=target['torso']+np.array((.02,-.13+.48*aim,.225+.025*aim))
+        if posture=='prone':
+            # Forearms support a low rifle; do not rebuild standing shoulders
+            # over the prone spine, or stretch wrists towards a standing gun.
+            anchor=target['torso']+np.array((.02,.05,.28))
+            # The torso rolls forward onto its belly; the soldier extends his
+            # neck to keep looking ahead instead of rotating his face down.
+            palette[2]=_matrix(base['head'],target['head'],twist=float(getattr(actor,'head_look',0.)))
+        fire_time=actor.total_time%1.05 if override=='fire' else actor.state_time
+        kick=(.035*math.exp(-max(0.,fire_time)*19.) if actor.state=='firing' or override=='fire' else 0.)
         anchor[2]-=kick
         pitch=.12*(1.-aim);c,s=math.cos(pitch),math.sin(pitch)
         rotation=np.array(((1.,0.,0.),(0.,c,-s),(0.,s,c)))
@@ -575,13 +612,34 @@ class TacticalEnemyRenderer(GLBSkinnedRenderer):
             hip=target['hips'][i].copy()
             upper=np.linalg.norm(base['knees'][i]-base['hips'][i])
             lower=np.linalg.norm(base['ankles'][i]-base['knees'][i])
-            wave=math.sin(phase+math.pi*i)
+            # Distance-clocked stance and swing. A sinusoid lifts the boot
+            # through half of its forward/back travel and visibly skates in
+            # support. Keep support at ground height; return the boot during
+            # a separate smooth swing. These are visual targets only.
+            gait=(phase/math.tau+.5*i)%1.
+            duty=.62-.12*speed
+            stride=(.17+.12*speed)*movement
+            if gait<duty:
+                forward=stride*(1.-2.*gait/duty)
+                lift=0.
+            else:
+                swing=(gait-duty)/(1.-duty)
+                smooth=swing*swing*(3.-2.*swing)
+                forward=stride*(-1.+2.*smooth)
+                lift=(.075+.065*speed)*movement*math.sin(math.pi*swing)**2
             ankle=base['ankles'][i].copy()
-            ankle[2]+=(.15+.08*speed)*movement*wave+.11*float(proxy.crouch_fraction())
-            ankle[1]+=(.065+.055*speed)*movement*max(0.,wave)
+            ankle[2]+=forward+.11*float(proxy.crouch_fraction())
+            ankle[1]+=lift
+            if posture in ('prone','kneel'):
+                ankle=target['ankles'][i].copy()
+                if posture=='prone':
+                    # This fitted boot is ~26 cm from ankle to toe contact
+                    # when extended. Leave heel clearance for plantar flexion.
+                    ankle[1]=.275
             delta=ankle-hip;dist=np.linalg.norm(delta);axis=delta/max(dist,1e-8)
             dist=min(dist,upper+lower-.002);ankle=hip+axis*dist
-            bend=np.array((0.,0.,1.));bend-=axis*np.dot(bend,axis)
+            bend=np.array((0.,1.,0.)) if posture=='prone' else np.array((0.,0.,1.))
+            bend-=axis*np.dot(bend,axis)
             bend/=max(np.linalg.norm(bend),1e-8)
             along=(upper*upper-lower*lower+dist*dist)/(2*dist)
             knee=hip+axis*along+bend*math.sqrt(max(0.,upper*upper-along*along))
@@ -591,9 +649,19 @@ class TacticalEnemyRenderer(GLBSkinnedRenderer):
             # Foot stays forward/level instead of inheriting shin twist.
             # Fitted shins were rotated offline, but source boots retained
             # asymmetric bind yaw (~-29.6/+10.6 degrees in the XZ plane).
-            # Unwind this during locomotion; retain the accepted idle stance.
-            toe_yaw=(.43,-.10)[i]*min(1.,movement*2.)
+            # Source boots have asymmetric rest yaw even when standing.
+            # Correct it at rest as well, instead of turning toes abruptly
+            # outwards whenever locomotion fades to zero.
+            toe_yaw=(.43,-.10)[i]
             palette[k+2]=_matrix(base['ankles'][i],ankle,twist=toe_yaw)
+            if posture=='prone':
+                # Plantar-flex around the ankle, not a 180-degree yaw that
+                # winds each boot backwards through the get-down transition.
+                angle=math.radians(65.);c,s=math.cos(angle),math.sin(angle)
+                pitch=np.array(((1.,0.,0.),(0.,c,-s),(0.,s,c)))
+                rotation=pitch@palette[k+2,:3,:3]
+                palette[k+2,:3,:3]=rotation
+                palette[k+2,:3,3]=ankle-rotation@base['ankles'][i]
         return palette
 
     def _prepare_contacts(self):
@@ -722,6 +790,56 @@ class TacticalEnemyRenderer(GLBSkinnedRenderer):
                 gap=gp[:,1]-(plane[0]+plane[1]*gp[:,0]+plane[2]*gp[:,2])
                 clearance=.008-float(np.min(gap))
                 palette[15,1,3]+=max(0.,clearance)+min(0.,clearance)*release
+                # Let the arms fall away after losing the rifle, rather than
+                # freezing a two-handed aiming pose above a supine corpse.
+                from skeletal_pose import _bind_joints,_matrix
+                base=_bind_joints();relaxed=palette.copy()
+                for i,side in enumerate((-1.,1.)):
+                    k=3+3*i
+                    shoulder=(palette[k]@np.r_[base['shoulders'][i],1.])[:3]
+                    hand=shoulder+np.array((side*.28,-.13,-.12))
+                    floor=plane[0]+plane[1]*hand[0]+plane[2]*hand[2]
+                    hand[1]=max(hand[1],floor+.075)
+                    upper=np.linalg.norm(base['elbows'][i]-base['shoulders'][i])
+                    lower=np.linalg.norm(base['hands'][i]-base['elbows'][i])
+                    axis=hand-shoulder;distance=np.linalg.norm(axis);axis/=max(distance,1e-8)
+                    distance=min(distance,upper+lower-.002);hand=shoulder+axis*distance
+                    bend=np.array((side*.8,-.7*(1.-f)+.05*f,.25));bend-=axis*np.dot(bend,axis)
+                    bend/=max(np.linalg.norm(bend),1e-8)
+                    along=(upper*upper-lower*lower+distance*distance)/(2*distance)
+                    elbow=shoulder+axis*along+bend*math.sqrt(max(0.,upper*upper-along*along))
+                    relaxed[k]=_matrix(base['shoulders'][i],shoulder,base['elbows'][i],elbow)
+                    relaxed[k+1]=_matrix(base['elbows'][i],elbow,base['hands'][i],hand)
+                    relaxed[k+2]=_matrix(base['hands'][i],hand,base['elbows'][i],elbow)
+                # Settle each heel on the same support plane as the body.
+                # A rigid whole-body fall alone leaves the original standing
+                # foot offsets suspended above the floor. Re-solve the entire
+                # hip/knee/ankle chain so contact cannot stretch the shins.
+                contact,owner=self._contact_parts[0]
+                for i,k in enumerate((9,12)):
+                    hip=(palette[k]@np.r_[base['hips'][i],1.])[:3]
+                    ankle=(palette[k+2]@np.r_[base['ankles'][i],1.])[:3]
+                    rotation=palette[k+2,:3,:3]
+                    offsets=(contact[owner==k+2,:3]-base['ankles'][i])@rotation.T
+                    height=offsets[:,1]-plane[1]*offsets[:,0]-plane[2]*offsets[:,2]
+                    ankle[1]=plane[0]+plane[1]*ankle[0]+plane[2]*ankle[2]+.008-float(height.min())
+                    upper=np.linalg.norm(base['knees'][i]-base['hips'][i])
+                    lower=np.linalg.norm(base['ankles'][i]-base['knees'][i])
+                    # Clamp horizontal reach while keeping the heel height.
+                    dy=ankle[1]-hip[1];horizontal=ankle[[0,2]]-hip[[0,2]]
+                    reach=math.sqrt(max(.001,(upper+lower-.002)**2-dy*dy))
+                    span=np.linalg.norm(horizontal)
+                    if span>reach:ankle[[0,2]]=hip[[0,2]]+horizontal*(reach/span)
+                    axis=ankle-hip;distance=np.linalg.norm(axis);axis/=max(distance,1e-8)
+                    bend=np.array((0.,1.,0.));bend-=axis*np.dot(bend,axis)
+                    bend/=max(np.linalg.norm(bend),1e-8)
+                    along=(upper*upper-lower*lower+distance*distance)/(2*distance)
+                    knee=hip+axis*along+bend*math.sqrt(max(0.,upper*upper-along*along))
+                    relaxed[k]=_matrix(base['hips'][i],hip,base['knees'][i],knee)
+                    relaxed[k+1]=_matrix(base['knees'][i],knee,base['ankles'][i],ankle)
+                    relaxed[k+2,:3,3]=ankle-rotation@base['ankles'][i]
+                relax=max(0.,min(1.,t/.55));relax=relax*relax*(3.-2.*relax)
+                palette=self.blend_palette(palette,relaxed,relax)
                 # Exterior idle gaze may keep changing after death. Freeze only
                 # the rendered body in world space, never the gameplay actor.
                 correction=np.eye(4,dtype='f4')

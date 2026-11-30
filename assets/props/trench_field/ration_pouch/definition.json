@@ -1,0 +1,38 @@
+{
+  "label": "Matranson \u2014 foliep\u00e5se",
+  "span_m": 0.418,
+  "height_m": 0.27,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn",
+      "settle_on_damage": true,
+      "mass_kg": 0.25
+    }
+  },
+  "model_3d": "ration_pouch/ration_pouch.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -9.605582107496957e-09,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.21530145406723022,
+      0.9186566472053528,
+      -0.3312329053878784
+    ],
+    "center": [
+      0,
+      0.12420000000000002,
+      0
+    ],
+    "span_m": 0.418
+  }
+}

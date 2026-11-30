@@ -12,6 +12,9 @@ from .projectiles import (
     ProjectileProfile,
     ProjectileState,
 )
+from .physics import DebrisBody, DebrisPhysics
+from .props import (spawn_prop, prop_definition, PropEffects, active_prop_lights,
+                    draw_prop_parts, draw_prop_debris, fragment_transforms)
 
 __all__ = [
     "GameObject",
@@ -41,4 +44,6 @@ __all__ = [
     "make_static_object",
     "make_breakable_object",
     "make_living_object",
+    "DebrisBody", "DebrisPhysics", "spawn_prop", "prop_definition", "PropEffects",
+    "active_prop_lights", "draw_prop_parts", "draw_prop_debris", "fragment_transforms",
 ]

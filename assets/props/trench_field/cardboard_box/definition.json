@@ -1,0 +1,53 @@
+{
+  "label": "Fuktskadad kartong",
+  "span_m": 0.95,
+  "height_m": 0.33,
+  "fps": 10,
+  "parts": {
+    "base": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "fixed": true,
+      "terminal_state": "collapsed"
+    },
+    "front": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [
+        "flaps"
+      ],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    },
+    "flaps": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "cardboard_box/cardboard_box.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -6.470717295314898e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.21038185060024261,
+      0.9224862456321716,
+      -0.3236643970012665
+    ],
+    "center": [
+      0,
+      0.15180000000000002,
+      0
+    ],
+    "span_m": 0.95
+  }
+}

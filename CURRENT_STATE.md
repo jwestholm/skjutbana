@@ -1,3 +1,166 @@
+## 2026-11-30 — Shared field/range props and engine debris physics
+
+- Added 34 project-authored shared prop types at `assets/props/trench_field/`:
+  field lantern, green bottle, supply crate, beverage can, food tin, sardine tin
+  and multipart teddy; ten new field types are washing machine, jute/olive/paired
+  sandbags, wooden/steel/compact ammunition boxes, jerrycan, radio and enamel bucket.
+  Native Blender source, GLB models, punctured/dented can
+  variants, 2D part silhouettes and fragment sprites come from the same meshes.
+  The further 17 daily-life types include water containers, thermos/mug/pot,
+  ration pouch, toolbox with loose tools, first-aid bag, backpack/bedroll/helmet,
+  battery box, work lamp, wooden bucket, plastic basin, cardboard box and wire spool.
+  `catalog_preview.png` shows all types; all are visible in the native Blender scene.
+- Reuses GameObject/ObjectManager damage, entity/part ids, generations and
+  structural reactions. `spawn_prop` creates unique mutable instances; a broken
+  lantern never changes another instance. `PropEffects` queues terminal damage
+  and releases parts only when the game explicitly closes its protected window.
+- New opt-in engine `DebrisPhysics`: metre/Y-up oriented boxes, fixed 120 Hz
+  stepping, gravity, rotation, ground impulses/friction and sleep. 2D sprites and
+  3D node matrices consume the same bodies. Ground-only collision is intentional;
+  this version does not simulate debris/debris or wall collisions. Body budgets
+  and stalled-renderer dropped time are explicit. No detector/hit owner added.
+- Lantern exports a punctual light; `active_prop_lights` binds emission to that
+  instance's intact globe/frame. 2D presentation includes the same light state.
+  Crate damage detaches individual boards/lid, preserving the frame. Teddy limb
+  damage drops that limb and the rest as one compound body. Cans use perforated/
+  dented meshes, not glass shatter. Glass uses bounded compound shard clusters.
+- Skjutprylar now uses the shared props and physics in its existing shot/score
+  path. Legacy log ids remain stable; toilet-roll/duck slots now show bottle/
+  teddy. Seven instances have 13 exact part shapes. Debris stops animating during
+  live/processing windows; prior rendered query-frame freezing is preserved.
+- Asset contours exposed a pre-existing degenerate-edge bug: a repeated polygon
+  vertex accepted arbitrary XY. The edge test now treats it as a point. Added a
+  miss regression; the historical flat-image registration ambiguity control is
+  retained with its original synthetic geometry independently of the new art.
+- Software mouse/gameplay smoke passed five distinct hits, score 1175, independent
+  other instances, bottle shatter and detached teddy arm. The bounded-shard run
+  used 35 bodies: latest dummy-display physics+render median 9.35 ms / p95 20.60 ms;
+  this is software DEV timing, not live projector/camera or detector accuracy.
+  Artifacts: `/tmp/props_can_smoke_20261130_03/`; shared engine-to-Blender preview:
+  `/tmp/shared_props_engine_preview_20261130_04/` (34 types, 116 bodies).
+  Fixed the incomplete authoring demo: every type now receives a selected test hit.
+  Metal bucket/mug/thermos/pot support relationships keep handles/caps with the
+  falling vessel. Wooden bucket staves release the metal parts. Work lamp lens
+  damage extinguishes its emitter/light; toolbox lid releases separate tools.
+- Daily kit is placed in seeded 3.4/5.6/7.4 m furnishing bays by room purpose
+  (bunk, supply, aid, signal), replacing the old baked loose piles. Main-route
+  decorations reuse safe existing anchors. All 17 daily types occur in seed
+  1944's first 5 km; deterministic inventory yields 927 unique instances overall
+  including existing props/lamps, not 927 distinct models. New ground items avoid
+  other items/fixed furniture, retain a clear centre lane, and follow actual
+  branch floor/board heights. Actual shelf/cot contents have finite support
+  rectangles; released parts fall to the lower floor after crossing an edge.
+- Skjutprylar presentation now uses gravity 6.5, time scale .85 and 1.8 s result
+  time, following user feedback. Actual projector/camera visual review captured
+  the slower bottle fall in `/tmp/props_projector_camera_20261130_soft_02/`.
+  Earlier failed/blocked demo captures remain separate. Camera review uses one
+  CameraManager reader, no microphone or physical-shot pipeline. No physical
+  hit-accuracy conclusion follows from these display observations.
+- Skyttegrav now places selected small props on existing safe seed anchors and
+  replaces existing main-route/tunnel/dugout lamp meshes with individual instances.
+  Each frozen frame contains actual presented part triangles and generations.
+  World depth blocks props/enemies; falling visible pieces also occlude shots.
+  A real pixel-centre mismatch surfaced for small distant triangles and is fixed
+  in the prop projection (no expanded collision margin). State survives chunk
+  eviction/revisit; active physics/mesh caches stream locally, offscreen piece
+  poses sleep outside the active set. New matches reset generations safely.
+- Camera bridge records structured `scene_hit` outcomes (enemy/prop/background/
+  miss/unresolved) with unchanged measured XY, separate from enemy kill scoring.
+  It now applies prop damage after closing the frozen query. Frozen projected
+  prop circles are secondary search regions; eligible enemy candidates retain
+  first priority. This changes region eligibility only, not thresholds or model/
+  experimental flags. Offline two-hole fixtures test priority and unchanged XY;
+  no physical measurements yet validate this added secondary region scope.
+- Actual GTX 1070 runtime smoke passed lamp-globe and washer-glass simulated
+  mesh hits, light extinction and subsequent debris rendering, four viewpoints:
+  `/tmp/trench_props_runtime_20261130_06/`. This is real GPU rendering with
+  simulated hits, not physical-camera accuracy validation.
+  Follow-up daily-kit runtime review rendered all four furnished room purposes
+  (bunk/aid/supply/signal), including real shelf/cot placements, with the same
+  two successful simulated hits: `/tmp/trench_daily_runtime_20261130_02/`.
+  Native Blender review confirms both light powers reach zero after damage and
+  visible bucket/mug handle attachment drift stays below 0.000001 m.
+- Remaining baked movable decorations are listed in `PROP_INVENTORY_2026-11-30.txt`.
+  Large cover crates need coherent cover/nav conversion; older food litter and
+  old sandbag piles remain candidates. Dugout loose piles, shelf/cot contents,
+  rear appliance and main-route wire spools now use explicit shared props.
+  Background cars, houses,
+  trees, walls and doors are deliberately excluded. All old items have NOT been
+  silently converted just because equivalent catalog models exist.
+- Fourteen prop/physics checks, eight EGL/3D checks, five offline scene/priority checks,
+  24 trench camera/bridge checks, 43 OBJECT query checks and 43 readiness checks
+  pass at this checkpoint. Native source includes an engine-sampled damage demo.
+  Physics remains floor/support-only, without body/body or wall contact; prop shadow-map
+  casting and dynamic support chains remain outside this version. Existing
+  soldier/detector work and AI settings are preserved. User authorized a local
+  commit on dev after final validation; local AI settings are excluded.
+
+## 2026-11-30 — Skyttegrav soldier visual/rig revision
+
+- Reworked the existing CC BY tactical skin in live Blender as a contemporary
+  Russian infantry visual: green digital camouflage, covered ballistic helmet,
+  subdued sleeve flags, dark boots and a curved-magazine AK-style visual prop.
+  The existing `tactical/soldier.glb` path now contains this revision.
+- Welded duplicated source seams before subdivision, smoothed fabric/weights,
+  narrowed the bowed rest-leg mesh, and fitted continuous knee/ankle weights.
+  Native editable model: `assets/games/infinite_trench/3d/authoring/russian_infantry.blend`.
+  It has anatomical bone pivots/hierarchy and a 576-frame preview baked from
+  the game palette: idle/walk/run, weapon raise, aim/recoil, prone/get-up and
+  the runtime fall/released rifle. The runtime keeps its 16 slots.
+- Fixed a segment-rotation bug in `skeletal_pose._matrix`: `_orientation`
+  previously compared anchor/tip displacement vectors rather than bind/posed
+  limb directions. Linked leg endpoint tests now pass. Tactical locomotion has
+  separate support/swing phases and corrects asymmetric boot yaw at rest too.
+- Tactical prone/kneeling previews now retain their posture through the wrist
+  and leg solves; prone head looks forward. Weapon raise reaches sight height,
+  the firing preview recoils, and dying arms relax after releasing the rifle.
+  The Blender get-down/get-up transitions are demonstrations, not new AI actions.
+- Follow-up after operator review: independent world-space pose blending caused
+  head/chest intersections and separated arm joints during transitions. Tactical
+  blending now interpolates parent-relative joint transforms; dying arms relax
+  earlier and downwards. The demo was rebaked and intermediate get-down/get-up
+  and fall frames inspected from side and three-quarter views. Prior BLEND is
+  preserved at `/tmp/trench_animation_fix_20261130/before_fix.blend`.
+- Foot follow-up: replaced prone boots' 180-degree yaw with ankle extension;
+  runtime death now solves connected leg chains to heel support on the existing
+  ground plane. On the flat preview plane the sampled settled heel gaps are
+  0.0176/0.0113 m (previously ~0.327/0.329 m); prone toe gaps 0.0230/0.0095 m.
+  These are model-space support checks, not physical detector measurements.
+  Prior native scene and final samples: `/tmp/trench_foot_fix_20261130/`.
+- Validation: twelve rig tests and 23 existing trench polish tests pass, including
+  61 blend fractions and 91 fall samples checking elbow/wrist attachment;
+  game GLB loader and both shaders initialize under software EGL (llvmpipe).
+  Geometry is ~7.05 MB resident / 13 material batches; no live GPU/FPS or
+  projector acceptance claim. Blender motion/contact appearance was inspected.
+  Detector experiments and local AI settings were preserved; no commits.
+- Integrated as the default tactical renderer/model at the existing startup
+  path; startup log identifies the modern Russian soldier. Actual runtime
+  colour and shadow draw calls pass for walk/aim/fire/prone/dead under software
+  EGL. New sessions load the model automatically; an already-running game must
+  restart. Prone remains available in F1 pose lab, without new AI decisions.
+
+## 2026-11-29 — Trench lenient surface-change pilot (default OFF)
+
+- `SKYTTEGRAV_LENIENT_CHANGE=1` adds an experimental fallback only after NO_HOLE.
+  It compares bounded photometric local-contrast intervals across consecutive accepted
+  shot observations, accounts for every PRE frame, requires a >=12 DN closed change
+  strictly inside a frozen hit part, and abstains on ambiguity. References/missing
+  observations clear history. Scan references are never compared to muzzle flames.
+- Output is CHANGE with measured camera/game XY; the existing game-owned frozen
+  ray/mesh verdict remains authoritative. No snapping to target centres or direct awards.
+- Offline real2: the two operator-confirmed high misses remain rejected; one late
+  candidate at (282.8,295.8) is added, the other suspected late hit still abstains.
+  Real1 adds two provisional image-proxy matches. No independent board-photo truth.
+- 33 negative controls / 14 actual fallback challenges: zero additional lenient
+  emissions. Four additional synthetic positions match GT. This is DEV/control
+  evidence, not a demonstrated physical false-positive rate or automatic promotion.
+- Replay now joins unique accepted frozen-frame contexts, records negative labels,
+  handles historical flash versus native scan windows, and invalidates lenient
+  history across untimestamped legacy reference boundaries. Per-shot results for
+  all recordings: `/tmp/trench_lenient_20261129/NOTES.md`.
+- 23 trench selftests, py_compile and diff checks pass; real2 default-OFF results
+  match HEAD excluding timing. No hardware/TCP, AI-settings changes or commits.
+
 ## 2026-11-29 evening — Trench real-shot recall experiment (default OFF)
 
 - Added timestamped-reference and calibration-timeline support to the offline trench replay,

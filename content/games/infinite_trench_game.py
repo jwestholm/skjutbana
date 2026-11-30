@@ -271,7 +271,7 @@ class InfiniteTrenchGame:
                 self._detect_queue.append((started, truth, 'shot', epoch))
             print('[SKYTTEGRAV-CONTROL] ' + json.dumps(event), flush=True)
 
-    def _shot_targets(self, shot_mono):
+    def _shot_targets(self, shot_mono, *, props=False):
         """Enemy hit parts (game px circles) of the frozen shot frame, from the 3D game's shot log."""
         path = getattr(self, "shot_log_path", None)
         if not path:
@@ -288,6 +288,9 @@ class InfiniteTrenchGame:
                 continue
             if "enemies" in rec and abs(float(rec.get("shot_monotonic", 0)) - shot_mono) < 0.05:
                 w, h = self.viewport.width, self.viewport.height
+                if props:
+                    if rec.get('accepted') is not True or rec.get('width')!=w or rec.get('height')!=h:return []
+                    return [(p['x'],p['y'],p['r']) for p in rec.get('props',[])]
                 return [(p["x"], p["y"], p["r"]) for parts in rec["enemies"].values() for p in parts
                         if -p["r"] <= p["x"] <= w + p["r"] and -p["r"] <= p["y"] <= h + p["r"]]
         return None
@@ -311,14 +314,14 @@ class InfiniteTrenchGame:
                     if not self._send(f'REFERENCE_READY {epoch}\n'):
                         self._reference_retry_at = time.monotonic() + 3.0
                 return
-            if res.get("status") == "HOLE":
+            if res.get("status") in ("HOLE", "CHANGE"):
                 self._send(f"DETECT {res['x']:.2f} {res['y']:.2f} {res['score']:.1f} {shot_mono:.6f}\n")
             else:
                 self._send(f"DETECT NONE 0 0 {shot_mono:.6f}\n")
             if res.get('status') in ('NO_FLASH', 'NO_FRAMES', 'NO_CALIBRATION', 'ERROR'):
                 self.request_reference()  # an unmeasured hole must be in the next reference
             err = None
-            if truth and res.get("status") == "HOLE":
+            if truth and res.get("status") in ("HOLE", "CHANGE"):
                 err = round(math.hypot(res["x"] - truth[0], res["y"] - truth[1]), 1)
             print("[SKYTTEGRAV-DETECT] " + json.dumps(dict(shot_monotonic=round(shot_mono, 4), test_hole=truth,
                                                            error_px=err, **res)), flush=True)
@@ -330,7 +333,8 @@ class InfiniteTrenchGame:
             def work():
                 try:
                     targets = None if kind == "reference" else self._shot_targets(shot_mono)
-                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"), targets=targets)
+                    secondary=None if kind=='reference' else self._shot_targets(shot_mono,props=True)
+                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"), targets=targets,secondary_targets=secondary)
                 except Exception as exc:
                     res = dict(status="ERROR", error=f"{type(exc).__name__}: {exc}")
                 self._detect_result = (shot_mono, truth, res, kind, epoch)

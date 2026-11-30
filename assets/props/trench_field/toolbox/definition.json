@@ -1,0 +1,62 @@
+{
+  "label": "Verktygsl\u00e5da",
+  "span_m": 0.95,
+  "height_m": 0.27,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 3,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented",
+      "layer": 5
+    },
+    "lid": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [
+        "hammer",
+        "screwdriver"
+      ],
+      "effect": "metal_dent",
+      "layer": 10
+    },
+    "hammer": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "layer": 0
+    },
+    "screwdriver": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "layer": 0
+    }
+  },
+  "model_3d": "toolbox/toolbox.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -9.605582107496957e-09,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.21530145406723022,
+      0.9186566472053528,
+      -0.3312329053878784
+    ],
+    "center": [
+      0,
+      0.12420000000000002,
+      0
+    ],
+    "span_m": 0.95
+  }
+}

@@ -32,6 +32,8 @@ MIN_LIT_DIP = float(os.environ.get("SKYTTEGRAV_DETECT_MIN_LIT_DIP", "12"))  # ca
 TARGET_MIN_SCORE = float(os.environ.get("SKYTTEGRAV_TARGET_MIN_SCORE", "0") or 0)
 TARGET_MARGIN_PX = float(os.environ.get("SKYTTEGRAV_TARGET_MARGIN_PX", "25"))   # game px around enemy parts
 COMPACT_WEAK_ENABLED = os.environ.get('SKYTTEGRAV_DETECT_COMPACT_WEAK', '') == '1'
+LENIENT_CHANGE_ENABLED = os.environ.get('SKYTTEGRAV_LENIENT_CHANGE', '') == '1'
+LENIENT_MIN_CHANGE_DN = 12.0         # independent lower bound; never softened by normal detector tuning
 WEAK_SCORE_FLOOR = 12.0              # experimental, default OFF; requires an actual reference
 WEAK_COMPONENT_MAX_AREA = 64         # camera px at this 4K rig; not a universal pellet-size model
 MAX_PRE_BRIGHT = 8.0                 # camera levels: a bright dot BEFORE the shot is a scene light, not a hole
@@ -73,16 +75,85 @@ def compact_weak_evidence(novelty, cx, cy, score):
     return dict(area_camera_px=area, bbox_patch_px=[x, y, w, h], half_height_score=round(score * 0.5, 3))
 
 
+def surface_change_bounds(pre_images, lit):
+    """Conservative local-contrast interval for light carry-through a in [0,1].
+
+    Gaussian differences are linear: extrema of DoG(lit - a*PRE) occur at
+    the endpoints. Include every PRE frame instead of choosing a favourable
+    actor pose. This is a measured nuisance model, not proof of invariant optics.
+    """
+    import cv2
+    def contrast(image):
+        return cv2.GaussianBlur(image, (0, 0), 1.5) - cv2.GaussianBlur(image, (0, 0), 10)
+    first = contrast(lit)
+    low, high = first.copy(), first.copy()
+    samples = [first[::16, ::16].copy()]
+    for image in pre_images:
+        response = contrast(lit - image.astype(np.float32))
+        np.minimum(low, response, out=low)
+        np.maximum(high, response, out=high)
+        samples.append(response[::16, ::16].copy())
+    samples = np.asarray(samples)
+    noise = 1.4826 * float(np.median(np.abs(samples - np.median(samples, axis=0))))
+    return dict(low=low, high=high, noise=noise)
+
+
 class FlashHoleFinder:
     def __init__(self, width: int, height: int):
         self.width, self.height = int(width), int(height)
         self.known: list[tuple[float, float]] = []   # diagnostic context, never a spatial veto
         self._area = None                            # (x0, y0, x1, y1, mask) on the camera frame
+        self._lenient_previous = None
 
     def reset(self):
         self.known.clear()
         self.q_ref = None
         self._area = None                            # recalibrated at game start -> rebuild the mask
+        self._lenient_previous = None
+
+    def _lenient_change(self, previous, current, targets):
+        """Only an observed pixel strictly inside a frozen part may be proposed.
+
+        Normal detection owns scoring priority. A scan reference is never used
+        as a comparable flame observation; ambiguity remains abstention.
+        """
+        import cv2
+        if previous is None or previous['box'] != current['box']:
+            return dict(reason='no_comparable_shot')
+        if not targets:
+            return dict(reason='no_frozen_parts')
+        old, new = previous['bounds'], current['bounds']
+        gap = np.maximum(np.maximum(old['low'] - new['high'], new['low'] - old['high']), 0)
+        threshold = max(LENIENT_MIN_CHANGE_DN, MIN_LIT_DIP, 6.0 * math.hypot(old['noise'], new['noise']))
+        search = gap.copy()
+        search[~(previous['valid'] & current['valid'])] = -1e9
+        x0, y0, _, _ = current['box']
+        candidates = []
+        for _ in range(100):
+            cy, cx = np.unravel_index(int(np.argmax(search)), search.shape)
+            value = float(search[cy, cx])
+            if value < threshold:
+                break
+            search[max(0, cy - 10):cy + 11, max(0, cx - 10):cx + 11] = -1e9
+            g = self._to_game(cx + x0, cy + y0)
+            if not self._inside(g) or not any(math.hypot(g[0] - tx, g[1] - ty) <= r for tx, ty, r in targets):
+                continue
+            if cx < 20 or cy < 20 or cx + 21 > gap.shape[1] or cy + 21 > gap.shape[0]:
+                continue
+            patch = gap[cy - 20:cy + 21, cx - 20:cx + 21]
+            _, labels, stats, _ = cv2.connectedComponentsWithStats((patch >= value * 0.5).astype(np.uint8))
+            label = labels[20, 20]
+            if label == 0:
+                continue
+            x, y, w, h, area = map(int, stats[label])
+            if not (4 <= area <= 256 and x > 0 and y > 0 and x + w < 41 and y + h < 41):
+                continue
+            candidates.append(dict(x=round(g[0], 1), y=round(g[1], 1), score=round(value, 2),
+                                   cam=[int(cx + x0), int(cy + y0)], area_camera_px=area))
+            if len(candidates) > 1:
+                break
+        return dict(reason='accepted' if len(candidates) == 1 else 'ambiguous' if candidates else 'no_proven_change',
+                    threshold_dn=round(threshold, 3), candidates=candidates)
 
     # ------------------------------------------------------------------ geometry
     def _to_game(self, cx, cy):
@@ -127,16 +198,16 @@ class FlashHoleFinder:
         return x0, y0, x1, y1, full[y0:y1, x0:x1] > 0
 
     # ------------------------------------------------------------------ detection
-    def find(self, shot_mono: float, reference: bool = False, targets=None) -> dict:
+    def find(self, shot_mono: float, reference: bool = False, targets=None, secondary_targets=None) -> dict:
         """Run once the lit window has passed (time.monotonic() >= shot_mono + READY_AFTER_S).
 
         reference=True: a flash without a shot (game start, or after a shot that got no flash) - its q map, which
         contains every old hole on the paper, becomes the reference.  A shot's new hole is then where q dropped
         against the reference (old holes cancel), and that shot's q becomes the next reference."""
         from src.engine.camera.camera_manager import camera_manager
-        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference, targets=targets)
+        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference, targets=targets,secondary_targets=secondary_targets)
 
-    def find_frames(self, ring, shot_mono: float, reference: bool = False, targets=None) -> dict:
+    def find_frames(self, ring, shot_mono: float, reference: bool = False, targets=None,secondary_targets=None) -> dict:
         """targets: [(x, y, r)] game-px circles of the enemies' hit parts in the FROZEN shot frame (Jimmy
         2026-11-29: only look for the new hole around the enemies - a hole at the horizon or in the trees is a miss
         anyway, and scene edges there produced false holes).  None = whole game area; [] = no enemy on screen."""
@@ -153,10 +224,12 @@ class FlashHoleFinder:
         lit_f = [g for t, g in frames if lit_window[0] <= t <= lit_window[1]]
         info = dict(pre_frames=len(pre_f), lit_frames=len(lit_f))
         if len(pre_f) < 2 or len(lit_f) < 4:
+            self._lenient_previous = None
             return dict(info, status="NO_FRAMES")
         if self._area is None:
             self._area = self._build_area(pre_f[0].shape)
         if self._area is None:
+            self._lenient_previous = None
             return dict(info, status="NO_CALIBRATION")
         x0, y0, x1, y1, area = self._area
         pre = np.mean([g[y0:y1, x0:x1, 1].astype(np.float32) for g in pre_f], axis=0)
@@ -167,11 +240,19 @@ class FlashHoleFinder:
         gain = cv2.GaussianBlur(lit - pre, (0, 0), 10)
         info["flash_gain"] = round(float(np.median(gain[area])), 1)
         if info["flash_gain"] < 10:                   # no muzzle light in the lit window (shot not frozen)
+            self._lenient_previous = None
             return dict(info, status="NO_FLASH")
         ref, self.q_ref = getattr(self, "q_ref", None), qs
         if reference:
+            self._lenient_previous = None  # reference scan and muzzle flame are different observations
             self.known.clear()
             return dict(info, status="REFERENCE", ms=round((time.monotonic() - t_start) * 1000))
+        previous_change = self._lenient_previous
+        current_change = None
+        if LENIENT_CHANGE_ENABLED:
+            current_change = dict(box=(x0, y0, x1, y1), valid=area & (gain >= 10),
+                bounds=surface_change_bounds([g[y0:y1, x0:x1, 1] for g in pre_f], lit))
+            self._lenient_previous = current_change
         novelty = None
         dip = 100.0 * (cv2.GaussianBlur(q, (0, 0), 10) - qs)      # small dark dot in THIS flash
         if ref is not None and ref.shape == qs.shape:
@@ -192,9 +273,9 @@ class FlashHoleFinder:
         dip[pre_bright > MAX_PRE_BRIGHT] = -1e9
         if targets is not None:
             info["target_parts"] = len(targets)
-            if not targets:                           # nothing to hit on screen: q_ref is updated, search skipped
+            if not targets and not secondary_targets: # no eligible target; reference still updates
                 return dict(info, status="NO_TARGET")
-        cands = []
+        cands = [];secondary=[]
         for _ in range(60 if targets is not None else 12):
             cy, cx = np.unravel_index(int(np.argmax(dip)), dip.shape)
             s = float(dip[cy, cx])
@@ -205,27 +286,42 @@ class FlashHoleFinder:
                 break
             dip[max(0, cy - 14):cy + 15, max(0, cx - 14):cx + 15] = -1e9
             weak_evidence = None
-            target_floor = targets is not None and TARGET_MIN_SCORE > 0 and s >= TARGET_MIN_SCORE
+            g = self._to_game(cx + x0, cy + y0)
+            primary=(targets is None or any(math.hypot(g[0]-tx,g[1]-ty)<=tr+TARGET_MARGIN_PX for tx,ty,tr in targets))
+            secondary_hit=bool(secondary_targets) and any(math.hypot(g[0]-tx,g[1]-ty)<=tr for tx,ty,tr in secondary_targets)
+            if not primary and not secondary_hit:continue
+            target_floor = primary and targets is not None and TARGET_MIN_SCORE > 0 and s >= TARGET_MIN_SCORE
+            if not primary and s<MIN_SCORE and not COMPACT_WEAK_ENABLED:continue
             if s < MIN_SCORE and not target_floor:
                 weak_evidence = compact_weak_evidence(novelty, cx, cy, s)
                 if weak_evidence is None:
                     continue
-            g = self._to_game(cx + x0, cy + y0)
             if not self._inside(g):
                 continue
-            if targets is not None and not any(math.hypot(g[0] - tx, g[1] - ty) <= tr + TARGET_MARGIN_PX
-                                               for tx, ty, tr in targets):
-                continue
             old = any(math.hypot(g[0] - k[0], g[1] - k[1]) < OLD_HOLE_PX for k in self.known)
-            cands.append(dict(x=round(g[0], 1), y=round(g[1], 1), score=round(s, 1), old=old,
+            (cands if primary else secondary).append(dict(x=round(g[0], 1), y=round(g[1], 1), score=round(s, 1), old=old,
                               cam=[int(cx + x0), int(cy + y0)],
                               **({'weak_compact': weak_evidence} if weak_evidence is not None else {})))
+        if secondary_targets is not None:
+            info['secondary_candidates']=secondary[:6]
+            info['selection_scope']='enemy' if cands else 'prop' if secondary else 'none'
+        # Enemy candidates retain first priority. Prop search never lowers a
+        # threshold or changes the measured XY, and never promotes an enemy.
+        if not cands:cands=secondary
         info["candidates"] = cands[:6]
         info["ms"] = round((time.monotonic() - t_start) * 1000)
         # The reference-difference test above supplies novelty evidence. Distance
         # to an old hole cannot reject a separately measured change beside it.
         new = cands
         if not new:
+            if LENIENT_CHANGE_ENABLED:
+                change = self._lenient_change(previous_change, current_change, targets)
+                info['lenient'] = change
+                info['ms'] = round((time.monotonic() - t_start) * 1000)
+                if change['reason'] == 'accepted':
+                    best = change['candidates'][0]
+                    return dict(info, status='CHANGE', evidence_kind='surface_change',
+                                x=best['x'], y=best['y'], score=best['score'])
             return dict(info, status="NO_HOLE")
         best = new[0]
         self.known.append((best["x"], best["y"]))

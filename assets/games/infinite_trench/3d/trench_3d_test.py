@@ -5,6 +5,7 @@ Run: python3 trench_3d_test.py
 from __future__ import annotations
 
 import math
+import json
 from collections import OrderedDict, deque
 import queue
 import threading
@@ -30,6 +31,7 @@ from gltf_actor import GLBSkinnedRenderer, TacticalEnemyRenderer
 from skeletal_pose import POSE_LAB, PoseTransition
 from shot_geometry import WorldShotMesh, trace_world, cover_name
 from battlefield_events import BattlefieldEventDirector, BattlefieldEffectRenderer, blast_reaction_level
+from field_props import FieldProps,scene_shot_outcome
 
 try:
     import moderngl
@@ -2087,42 +2089,8 @@ def dugout_furnishings(mesh,index,side,outer):
             def repair_spot(x,z,y):
                 return spot(section+x,edge+z,floor_level+y-.006)
             fieldwork_prop(mesh,repair_spot,{'bunk':3,'supply':0,'aid':1,'signal':2}[dugout_style(index)],index+70000)
-    for section in (3.4,5.6,7.4):
-        if section>outer-2.1:continue
-        flank=(-1 if rng.random()<.5 else 1)
-        # Supply piles and military kit pressed against an excavated side wall.
-        lateral=flank*(.82+.045*rng.random())
-        choice=rng.randrange(4)
-        if choice==0:
-            anchor=spot(section,lateral,.23)
-            box(mesh,anchor,(.56,.43,.48),15)
-            box(mesh,spot(section,lateral,.47),(.60,.055,.49),18)
-            for dz in (-.21,.21):
-                box(mesh,spot(section,lateral+dz,.32),(.045,.40,.03),10)
-        elif choice==1:
-            # Rolled blankets / sandbag bedding.
-            for j in range(3):
-                p=spot(section+(j-1)*.24,lateral,.11+rng.random()*.04)
-                blob(mesh,p,(.21,.12,.20),19,13,5,j*1.2)
-            bar(mesh,spot(section-.26,lateral,.26),spot(section+.28,lateral,.28),.021,8,8)
-        elif choice==2:
-            # Timber pallet / improvised short shelf.
-            for end in (-1,1):
-                beam_world(mesh,spot(section+end*.42,lateral,.05),
-                           spot(section+end*.42,lateral,.48),.035,14)
-            for j in range(3):
-                box(mesh,spot(section+(j-1)*.24,lateral,.46),(.20,.045,.45),
-                    (15,16,18)[j])
-            box(mesh,spot(section,lateral,.59),(.35,.22,.23),19)
-        else:
-            # Spent bedding and rope coil, not a raw grey cube.
-            box(mesh,spot(section,lateral,.07),(.8,.10,.38),8)
-            blob(mesh,spot(section,lateral,.17),(.31,.11,.18),9,13,5,section)
-            for j in range(5):
-                a=j*math.tau/5
-                p=spot(section+math.sin(a)*.13,lateral+math.cos(a)*.10,.24)
-                q=spot(section+math.sin(a+.9)*.13,lateral+math.cos(a+.9)*.10,.24)
-                bar(mesh,p,q,.012,10,5)
+    # Former baked loose piles are now themed, individually breakable daily
+    # kit in dugout_shared_props. Fixed room furniture remains below.
     # Four actual room identities. Keep everything flush to the side wall,
     # away from SoldierBrain's centre corridor and the curved entrance.
     # All props are deterministic for this index and remain chunk-local.
@@ -2145,20 +2113,17 @@ def dugout_furnishings(mesh,index,side,outer):
         for end in (-.41,.41):
             beam_world(mesh,spot(anchor+end,.91,.10),
                        spot(anchor+end,.91,1.40),.036,13)
-        for n in range(3):
-            box(mesh,spot(anchor-.32+n*.31,.78,.68),(.22,.19,.25),8)
+        # Contents are separate props resting on the actual shelf top.
     elif style=='aid':
         # Improvised first-aid corner: stained cloth on a cot and kit chest.
         box(mesh,spot(anchor,.77,.25),(1.20,.14,.68),15)
         box(mesh,spot(anchor,.76,.36),(1.03,.075,.60),19)
-        box(mesh,spot(anchor-.34,.82,.58),(.24,.29,.26),9)
-        box(mesh,spot(anchor-.34,.62,.74),(.12,.038,.16),18)
-        box(mesh,spot(anchor-.34,.62,.74),(.035,.10,.16),18)
+        # Separate first-aid bag on the cot, not a painted cube/cross.
     else:
         # Message board and small communications shelf with bulky handset.
         box(mesh,spot(anchor,.91,1.29),(1.20,.80,.055),8)
         box(mesh,spot(anchor,.72,.66),(.87,.075,.29),13)
-        box(mesh,spot(anchor+.20,.70,.80),(.26,.15,.22),10)
+        # Radio and handset are shared breakable parts on this shelf.
         for j in range(5):
             box(mesh,spot(anchor-.45+j*.19,.88,1.30),(.10,.13,.027),
                 15 if j%2 else 19)
@@ -2168,14 +2133,7 @@ def dugout_furnishings(mesh,index,side,outer):
     # Substitute the existing rear cover pile, beyond the inspection stop;
     # never add an appliance to the playable passage or a room entrance.
     if index==0 or (index>2 and noise(index,82931)<.025):
-        def appliance(x,z,y):return spot(cover_along+x,-.22+z,floor_level+y)
-        fieldwork_prop(mesh,appliance,9,index)
-        def stores(x,z,y):return spot(cover_along+x,.51+z,floor_level+y)
-        fieldwork_prop(mesh,stores,8,index)
-        def refuse(x,z,y):return spot(cover_along-.95+x,-.70+z,floor_level+y)
-        fieldwork_prop(mesh,refuse,5,index+809)
-        def meal(x,z,y):return spot(cover_along-.80+x,.67+z,floor_level+y)
-        fieldwork_prop(mesh,meal,6,index+910)
+        pass # Appliance, stores and rations are now uniquely identified props.
     else:
         center=spot(cover_along,.08,.52)
         box(mesh,center,(1.08,1.06,.73),16)
@@ -2312,7 +2270,7 @@ def environment_chunk(mesh,start):
             base=world(s,side*(w-.44),h-.30)
             box(mesh,base,(.18,.055,.18),10)
             flame=world(s,side*(w-.45),h-.18)
-            oil_lantern(mesh,flame,.90)
+            # Shared instance supplies the lamp mesh, light and damage state.
     # A few patchy, muddy drapes, never a full corridor of identical canvas.
     # Positions are seed-stable and never obstruct the soldier's route.
     first=int(start//29)-1
@@ -2529,6 +2487,13 @@ def trench_detail_props(mesh, start):
     clusters={p[3]:p for p in modern_fieldwork_layout(start)}
     for s,edge,family,index in fieldwork_layout(start):
         if index in clusters:s,edge,family,index=clusters[index]
+        if shared_field_item(s,edge,family,index) is not None:
+            # This complete item is rendered by FieldProps, with exact frozen
+            # mesh picking. Never leave an invisible baked duplicate behind.
+            if index in clusters:
+                def litter(x,z,y):return world(s+x+.72,edge+z,floor_y(s+x+.72,edge+z)+y-.006)
+                fieldwork_prop(mesh,litter,6,index+19000)
+            continue
         def spot(x,z,y):
             return world(s+x,edge+z,floor_y(s+x,edge+z)+y-.006)
         # Quiet stretches retain existing field repairs; activity clusters are
@@ -2539,6 +2504,141 @@ def trench_detail_props(mesh, start):
             fieldwork_prop(mesh,litter,6,index+19000)
         else:
             fieldwork_prop(mesh,spot,family,index)
+
+def shared_field_item(s,edge,family,index):
+    """Reuse existing seeded anchors; fit complete realistic item footprints."""
+    kinds={0:('ammo_crate_wood','ammo_box_steel','ammo_tin_small','toolbox','battery_box','cardboard_box')[index%6],
+           1:('enamel_bucket','metal_mug','cook_pot','wood_bucket','plastic_basin')[index%5],
+           2:'wire_spool',5:('sandbag_jute','sandbag_olive','sandbag_pair','water_jerrycan','bedroll')[index%5],
+           7:('ammo_box_steel','toolbox','battery_box')[index%3],
+           8:('fuel_jerrycan','water_jerrycan')[(index//4)%2],9:'washing_machine'}
+    kind='washing_machine' if index==4 else kinds.get(family)
+    if kind is None:return None
+    depth={'washing_machine':.62,'ammo_crate_wood':.40,'ammo_box_steel':.29,
+           'ammo_tin_small':.19,'field_radio':.23,'enamel_bucket':.31,
+           'fuel_jerrycan':.18,'sandbag_jute':.34,'sandbag_olive':.34,'sandbag_pair':.34,
+           'metal_mug':.13,'cook_pot':.31,'wood_bucket':.28,'plastic_basin':.46,
+           'wire_spool':.29,'water_jerrycan':.21,'toolbox':.26,'battery_box':.23,
+           'cardboard_box':.31,'bedroll':.23}[kind]
+    side=1 if edge>0 else -1
+    bank=min(lining_bank(t,side) for t in (s-.5,s,s+.5))
+    center=side*min(abs(edge),bank-depth/2-.06)
+    if abs(center)-depth/2<.68:return None
+    floor=floor_y(s,center)
+    return (f'field:{index}:{s:.6f}',kind,world(s,center,floor),route(s)[2]-side*math.pi/2,1.,floor)
+
+def shared_prop_layout(start,end):
+    """Stable identities survive chunk eviction and revisiting an old item."""
+    for chunk in range(max(0,int(start//CHUNK_LEN)),int(end//CHUNK_LEN)+1):
+        at=chunk*CHUNK_LEN;clusters={p[3]:p for p in modern_fieldwork_layout(at)}
+        for s,edge,family,index in fieldwork_layout(at):
+            if index in clusters:s,edge,family,index=clusters[index]
+            item=shared_field_item(s,edge,family,index)
+            if item and start<=s<end:yield item
+    for n in range(max(0,int((start-16)//37)-1),int((end-16)//37)+2):
+        s=16+n*37
+        if not start<=s<end or scene_at(s)!='fortified' or tunnel_drop(s)<=-.10:continue
+        side=lantern_side(s);w=wall_width(s,side);h=min(1.8,wall_height(s,side)-.1)
+        yield (f'lamp:main:{s:.6f}','field_lantern',world(s,side*(w-.45),h-.18-.19*.90),0.,.90,floor_y(s,0.))
+    for cycle in range(max(0,int((start-323)//504)-1),max(0,int((end-307)//504))+2):
+        for local in (27.,35.,43.):
+            s=280.+cycle*504.+local
+            if start<=s<end:
+                yield (f'lamp:tunnel:{s:.6f}','field_lantern',world(s,-(wall_width(s,-1)-.26),1.66+tunnel_drop(s)-.19*.90),0.,.90,floor_y(s,0.))
+    for i in range(max(0,int((start-JUNCTION_FIRST)//JUNCTION_SPACING)-1),max(0,int((end-JUNCTION_FIRST)//JUNCTION_SPACING))+2):
+        s=junction_marker(i)
+        if not start<=s<end or branch_type(i)!='dugout':continue
+        for side in junction_sides(i):
+            pos=list(branch_point(i,side,5.,-.78,1.72));pos[1]-=.19*.78
+            yield (f'lamp:branch:{i}:{side}:{s:.6f}','field_lantern',tuple(pos),0.,.78,dugout_ground_height(i,5.,-.78))
+            yield from dugout_shared_props(i,side,branch_length(i))
+
+DAILY_FOOTPRINTS={
+    'water_bottle':(.11,.11),'water_jerrycan':(.31,.20),'thermos':(.15,.11),
+    'metal_mug':(.19,.12),'cook_pot':(.43,.31),'ration_pouch':(.16,.05),
+    'toolbox':(.46,.25),'firstaid_bag':(.31,.15),'backpack':(.35,.23),
+    'bedroll':(.57,.23),'helmet':(.31,.31),'battery_box':(.33,.23),
+    'work_lamp':(.33,.20),'wood_bucket':(.29,.29),'plastic_basin':(.46,.46),
+    'cardboard_box':(.42,.31),'wire_spool':(.25,.29),'field_radio':(.48,.22),
+    'ammo_tin_small':(.30,.19),'ammo_crate_wood':(.65,.40),'fuel_jerrycan':(.35,.18),
+    'washing_machine':(.61,.62)}
+
+def dugout_ground_height(index,along,across):
+    a=math.floor(along);t=along-a;base=floor_y(junction_marker(index),0.)
+    y=base+.025*((1-t)*math.sin(a*.79+index*.73)+t*math.sin((a+1)*.79+index*.73))-.004
+    if a>2 and a%3==1 and t<=.58:
+        width=max(.9,2*min(branch_half_width(index,a),branch_half_width(index,a+1))-.17)
+        if abs(across)<=width/2:y=max(y,base+.017)
+    return y
+
+def dugout_shared_props(index,side,outer):
+    """Themed daily-life kit replaces baked loose piles, with real supports.
+
+    Ground clusters occupy the existing 3.4/5.6/7.4 m furnishing bays. Fixed
+    furniture stays in the terrain mesh; shelf/cot contents get their actual
+    support rectangles so fragments fall to the floor after leaving an edge.
+    """
+    s=junction_marker(index);floor=floor_y(s,0.);style=dugout_style(index)
+    anchor=min(outer-2.35,9.15)
+    # Reserve fixed furniture and already placed loose items. Unsupported
+    # stacks and intersecting decorative objects are never generated.
+    occupied=[(anchor,.77+branch_center_shift(index,anchor),1.8,1.25)]
+    def record(slot,kind,position,heading,scale=1.,support=None):
+        return (f'room:{index}:{side}:{slot}:{s:.6f}',kind,tuple(position),heading,scale,
+                floor if support is None else support)
+    def ground(slot,kind,along,flank,scale=1.):
+        width,depth=DAILY_FOOTPRINTS[kind];width*=scale;depth*=scale
+        bank=min(branch_half_width(index,t) for t in (along-width/2,along,along+width/2))
+        across=flank*min(.88,bank-depth/2-.06)
+        if abs(across)-depth/2<.60:return None
+        if not 2.7+width/2<along<outer-.65-width/2:return None
+        shifted=across+branch_center_shift(index,along)
+        if any(abs(along-a)<(width+w)/2+.045 and abs(shifted-c)<(depth+d)/2+.035 for a,c,w,d in occupied):return None
+        occupied.append((along,shifted,width,depth))
+        ground_y=dugout_ground_height(index,along,across)
+        pos=branch_point(index,side,along,across,ground_y)
+        heading=route(s)[2]+(math.pi if across>0 else 0.)
+        return record(slot,kind,pos,heading,scale,ground_y)
+    themed={
+        'bunk':(('backpack','helmet'),('bedroll','water_bottle'),('thermos','metal_mug')),
+        'supply':(('toolbox','wire_spool'),('battery_box','work_lamp'),('cardboard_box','ammo_crate_wood')),
+        'aid':(('water_jerrycan','plastic_basin'),('firstaid_bag','water_bottle'),('ration_pouch','metal_mug')),
+        'signal':(('battery_box','wire_spool'),('work_lamp','thermos'),('cardboard_box','water_bottle'))}[style]
+    for bay,(section,pair) in enumerate(zip((3.4,5.6,7.4),themed)):
+        if section>outer-2.1:continue
+        flank=-1 if noise(index*17+bay+side,82210)<.5 else 1
+        for j,kind in enumerate(pair):
+            item=ground(f'bay{bay}-{j}',kind,section+(-.32 if j==0 else .32),flank,
+                        .85 if kind=='ammo_crate_wood' else 1.)
+            if item:yield item
+    # Additional compact cooking kit fits between the furnishing bays.
+    for slot,kind,at,flank in (('cooking','cook_pot',4.47,1),('pail','wood_bucket',6.5,-1),
+                                ('ration','ration_pouch',8.25,-1)):
+        item=ground(slot,kind,at,flank)
+        if item:yield item
+    def supported(slot,kind,across,up,center,half,dx=0.,scale=1.):
+        pos=list(branch_point(index,side,anchor,across,up));pos[0]+=dx
+        support=dict(ground_y=dugout_ground_height(index,anchor,across),surface_y=up,center_x=center[0],center_z=center[2],half_x=half[0],half_z=half[1])
+        return record(slot,kind,pos,0.,scale,support)
+    if style=='supply':
+        center=branch_point(index,side,anchor,.78,.5575)
+        for n,kind in enumerate(('ammo_tin_small','food_tin','water_bottle')):
+            yield supported(f'shelf{n}',kind,.78,.5575,center,(.48,.16),dx=(n-1)*.28,scale=.8)
+    elif style=='aid':
+        center=branch_point(index,side,anchor,.76,.3975)
+        yield supported('cot-kit','firstaid_bag',.76,.3975,center,(.515,.30),scale=1.)
+    elif style=='signal':
+        center=branch_point(index,side,anchor,.72,.6975)
+        yield supported('radio','field_radio',.72,.6975,center,(.435,.145),scale=1.)
+    if index==0 or (index>2 and noise(index,82931)<.025):
+        at=outer-1.15
+        y=dugout_ground_height(index,at,-.22)
+        yield record('rear-washer','washing_machine',branch_point(index,side,at,-.22,y),route(s)[2],support=y)
+        y=dugout_ground_height(index,at,.51)
+        yield record('rear-stores','water_jerrycan',branch_point(index,side,at,.51,y),route(s)[2],support=y)
+        for slot,kind,along,flank in (('rear-box','cardboard_box',at-.95,-1),('rear-meal','ration_pouch',at-.8,1)):
+            item=ground(slot,kind,along,flank)
+            if item:yield item
 
 def lining_section(s):
     """Render-only roughly 14–34m construction runs: dense, wattle, repair, sparse, earth, heavy.
@@ -3013,7 +3113,7 @@ def make_chunk(start):
             foot=world(m,-(wall_width(m,-1)-.08),1.70+tunnel_drop(m))
             flame=world(m,-(wall_width(m,-1)-.26),1.66+tunnel_drop(m))
             beam_world(mesh,foot,flame,.023,10)
-            oil_lantern(mesh,flame,.90)
+            # Lamp is a shared breakable instance; retain its wall bracket.
         # V3.9.7: distinct service/ruined/damp variants per seeded tunnel.
         # Attached to existing bank, never crossing the walkable centre lane.
         sector=int(math.floor((a-280.)/504.))
@@ -3119,7 +3219,7 @@ def make_chunk(start):
                     anchor=bp(a,-.78,1.68)
                     bracket=bp(a,-.78,1.88)
                     beam_world(mesh,anchor,bracket,.018,10)
-                    oil_lantern(mesh,bp(a,-.78,1.72),.78)
+                    # Shared breakable lamp occupies this existing anchor.
                     box(mesh,bp(a,-.78,1.52),(.19,.06,.21),8)
                 if roofed:
                     # Curved vaulted roof: 10 subdivisions, with uneven timber
@@ -4439,7 +4539,7 @@ class Trench:
                 tactical.ground_height=self.enemy_visual_ground
                 self.enemy_renderer.release()
                 self.enemy_renderer=tactical
-                print('LIVE: taktisk soldat aktiv (befintlig rörelse- och träffmekanik)')
+                print('LIVE: modern rysk soldat aktiv (16-bensrigg, befintlig träffmekanik)')
             except Exception as exc:
                 print(f'Taktisk soldat kunde inte laddas; reservsoldat kvar: {exc}',file=sys.stderr)
         self.pose_lab_index=-1
@@ -4479,6 +4579,7 @@ class Trench:
         # Renderer allocates GPU geometry ONCE and reuses it every frame.
         self.battlefield=BattlefieldEventDirector(seed=SEED)
         self.battlefield_renderer=BattlefieldEffectRenderer(self.ctx)
+        self.field_props=FieldProps(self.ctx,shared_prop_layout)
         self.hit_notification=''
         self.hit_notification_until=0.
         self.enemy_death_pause=0.0
@@ -5122,6 +5223,7 @@ class Trench:
         if frame is None or not self.arcade.alive:return None
         actor_routes=dict(frame.actor_routes)
         self.last_shot_cover=None
+        prop_hit=None
         result=self.enemies.resolve_frozen_hit(float(x),float(y),frame,
             lambda agent,t,origin,direction:self._enemy_shot_occluded(
                 agent,t,origin,direction,route_at_shot=frame.route_m,
@@ -5147,6 +5249,9 @@ class Trench:
             # A non-lethal round can still strike the REAL rendered wall,
             # timber, stone or sandbag. Never fabricate an impact near the
             # crosshair; require an actual ray/triangle intersection first.
+            origin,direction=ray_from_screen(float(x),float(y),frame.width,frame.height,frame.view_projection)
+            prop_hit=(self.field_props.hit(float(x),float(y),frame,origin,direction)
+                      if hasattr(self,'field_props') else None)
             impact=None
             meshes=getattr(frame,'world_shot_meshes',None)
             if meshes is None:meshes=getattr(self,'last_world_shot_meshes',())
@@ -5160,13 +5265,18 @@ class Trench:
                     splash='wood' if label=='TRÄ' else 'stone' if label in ('STEN','METALL') else 'earth'
                     self.battlefield.bullet_splash(point,material=splash)
                     self.last_shot_cover=label
-            if self.last_shot_cover:
+            if prop_hit is not None:
+                self.hit_notification='TRÄFF: '+prop_hit.metadata['prop_kind'].replace('_',' ').upper()
+                print(f'{source}: {self.hit_notification} [{prop_hit.entity_id}/{prop_hit.part_id}: {prop_hit.state}]')
+            elif self.last_shot_cover:
                 self.hit_notification=f'SKOTT I {self.last_shot_cover}'
                 print(f'{source}: {self.hit_notification}')
             else:
                 self.hit_notification='MISS'
                 print(f'{source}: MISS – ingen synlig 3D-träffzon träffades')
         self.hit_notification_until=time.monotonic()+2.2
+        self.last_scene_shot=scene_shot_outcome(frame,(x,y),source,enemy=result,prop=prop_hit)
+        print('SCENE-SHOT '+json.dumps(self.last_scene_shot,ensure_ascii=False))
         return result
 
     def submit_verified_hit_event(self,hit,frame):
@@ -5299,6 +5409,7 @@ class Trench:
     def _restart_world(self,new_seed=None):
         """Existing full restart, with optional explicit seed and world-cache reset."""
         global SEED
+        if hasattr(self,'field_props'):self.field_props.reset()
         if getattr(self,'demo_pending',False):
             self.demo_notice='Bedöm skottet med SPACE eller M före omstart.'
             return False
@@ -5528,6 +5639,7 @@ class Trench:
             self.pose_lab_controller.advance(dt)
             return
         if self.paused:return
+        if hasattr(self,'field_props'):self.field_props.update(self.last_dt)
         if not self.arcade.alive:
             self.death_age+=dt
             return
@@ -5868,7 +5980,9 @@ class Trench:
         self.prog['camera_position'].value=eye
         self.prog['fog_strength'].value=self.fog_strength
         # Eight nearest deterministic lights; GPU only gets a bounded payload.
-        emitters=nearby_lanterns(self.distance,35.0)
+        self.field_props.sync(max(0.,self.distance-90.),self.distance+90.)
+        emitters=sorted(self.field_props.lights(self.distance-35.,self.distance+35.),
+                        key=lambda p:sum((p[i]-eye[i])**2 for i in range(3)))[:8]
         self.prog['lamp_count'].value=len(emitters)
         if emitters:
             # ModernGL array members may be exposed via base name or [0].
@@ -5911,11 +6025,14 @@ class Trench:
         # for the image whose actor hit spheres were also frozen above.
         self.last_world_shot_meshes=tuple(self.shot_chunk_meshes[i]
             for i in sorted(self.chunks) if i in self.shot_chunk_meshes)
+        frozen_props=self.field_props.freeze(self.distance-65.,self.distance+65.)
+        self.last_world_shot_meshes+=tuple(p.mesh for p in frozen_props)
         # Immutable pose + immutable world references in ONE displayed-frame
         # snapshot. Delayed shot resolution may never use later streamed walls.
         self.last_enemy_frame=replace(self.last_enemy_frame,
-                                      world_shot_meshes=self.last_world_shot_meshes)
+                                      world_shot_meshes=self.last_world_shot_meshes,prop_parts=frozen_props)
         for i in sorted(self.chunks):self.chunks[i][1].render()
+        self.field_props.draw(mat,eye,self.fog_strength,emitters,self.distance-65.,self.distance+65.)
         self._stream_frame('main_draw')
         # All actors share GPU-resident geometry and materials; one set of
         # instance transforms per frame. World depth buffer occludes enemies.
@@ -6033,6 +6150,7 @@ class Trench:
             self.enemy_renderer.release()
             if self.glb_renderer is not None:self.glb_renderer.release()
             self.battlefield_renderer.release()
+            self.field_props.release()
             self.death_screen.release()
             self.normal_texture.release();self.texture.release();self.prog.release();self.sky_prog.release()
             pygame.quit()

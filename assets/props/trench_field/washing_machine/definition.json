@@ -1,0 +1,56 @@
+{
+  "label": "Sliten tv\u00e4ttmaskin",
+  "span_m": 1.6,
+  "height_m": 0.87,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "metal",
+      "integrity": 6,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "door_frame": {
+      "material": "metal",
+      "integrity": 3,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    },
+    "door_glass": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "drawer": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "washing_machine/washing_machine.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -6.000978203246632e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.16342411935329437,
+      0.9539809226989746,
+      -0.2514217793941498
+    ],
+    "center": [
+      0,
+      0.4002,
+      0
+    ],
+    "span_m": 1.6
+  }
+}

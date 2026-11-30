@@ -66,13 +66,16 @@ class QueryTests(unittest.TestCase):
         self.assertEqual(len(r['per_object']),4)
         self.assertEqual(manager.resolve_object_query(r,can.GAME_PROJECTILE),(None,None))
 
-    def test_duck_visible_beak_is_in_frozen_shape(self):
+    def test_teddy_visible_arm_is_in_frozen_shape(self):
         from src.engine.game_objects.geometry import shape_contains,shape_bounds
         game=can.ShootStuffGame('',pygame.Rect(0,0,800,600))
         spec=next(s for s in can.TARGET_SPECS if s.target_id=='rubber_duck')
-        shape=game._shape_for_spec(spec).snapshot(ObjectGeometry(0,0,115,100))
-        self.assertTrue(shape_contains(shape,119,26))
-        self.assertGreater(shape_bounds(shape)[2],115)
+        from src.engine.game_objects.props import prop_definition
+        g=ObjectGeometry(0,0,150,200);shape=game._shape_for_spec(spec).snapshot(g)
+        arm=HitShapeSpec.polygon(prop_definition('teddy_bear')['parts']['left_arm']['polygons'][0]).snapshot(g)
+        x,y,w,h=shape_bounds(arm)
+        self.assertTrue(shape_contains(shape,x+w/2,y+h/2))
+        self.assertFalse(shape_contains(shape,160,100))
 
     def test_merged_crop_reserves_components_for_each_object(self):
         # More than 24 stronger components around one target, weaker new change
@@ -114,14 +117,14 @@ class QueryTests(unittest.TestCase):
             self.assertEqual(len(q.per_object),7)
             self.assertFalse(next(r for r in q.per_object if r['object_id']=='6')['candidates'][0]['confirmed'])
 
-    def test_duck_drawn_interior_matches_shape_at_multiple_sizes(self):
+    def test_prop_drawn_interior_matches_shape_at_multiple_sizes(self):
         import cv2
         from src.engine.game_objects.geometry import shape_contains
         game=can.ShootStuffGame('',pygame.Rect(0,0,800,600));spec=can.TARGET_SPECS[4]
         for w,h in ((115,100),(31,27),(23,20),(11,10)):
-            geometry=ObjectGeometry(20.2,20.2,w+.1,h+.1)
+            geometry=ObjectGeometry(20,20,w,h)
             shape=game._shape_for_spec(spec,geometry).snapshot(geometry)
-            surf=pygame.Surface((180,150));game._draw_duck(surf,pygame.Rect(20,20,w,h),spec)
+            surf=pygame.Surface((180,150));game._draw_target(surf,pygame.Rect(20,20,w,h),spec)
             rgb=pygame.surfarray.array3d(surf)
             solid=np.any(rgb!=0,axis=2)&np.any(rgb!=np.array(getattr(can,"SHADOW_LIGHT",(55,53,40))),axis=2)  # exclude the drop shadow
             # Exclude the one-pixel raster boundary, not an added collision margin.
@@ -454,7 +457,8 @@ class CanTests(unittest.TestCase):
         width=game._projected_size_px(can.TARGET_SPECS[0])[0]
         game._change_distance(5);self.assertEqual(game.distance_m,25)
         self.assertLess(game._projected_size_px(can.TARGET_SPECS[0])[0],width)
-        self.assertEqual(game.shots_used,{1:0,2:0});self.assertEqual(len(game.manager.objects),7)
+        self.assertEqual(game.shots_used,{1:0,2:0})
+        self.assertEqual(len({o.entity_id for o in game.manager.objects}),7)
 
 
 if __name__=='__main__':

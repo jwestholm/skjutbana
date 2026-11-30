@@ -1,0 +1,50 @@
+{
+  "label": "Ammol\u00e5da \u2014 st\u00e5l",
+  "span_m": 0.8280000000000001,
+  "height_m": 0.335,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 4,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "lid": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    },
+    "latch": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "ammo_box_steel/ammo_box_steel.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      1.1541960986960476e-07,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.20996932685375214,
+      0.9228026866912842,
+      -0.323029488325119
+    ],
+    "center": [
+      0,
+      0.15410000000000001,
+      0
+    ],
+    "span_m": 0.8280000000000001
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "label": "Portabel arbetslampa",
+  "span_m": 0.85,
+  "height_m": 0.36,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "lens"
+      ],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    },
+    "lens": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "work_lamp/work_lamp.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "light": {
+    "part": "lens",
+    "requires": [
+      "frame",
+      "lens"
+    ],
+    "offset_m": [
+      0,
+      0.21,
+      0.1
+    ],
+    "color": [
+      1.0,
+      0.69,
+      0.27
+    ],
+    "power": 12.0,
+    "radius_m": 3.0
+  },
+  "projection": {
+    "right": [
+      0.8384436368942261,
+      2.6961675558823117e-08,
+      -0.5449883341789246
+    ],
+    "up": [
+      -0.207899272441864,
+      0.924379289150238,
+      -0.3198450207710266
+    ],
+    "center": [
+      0,
+      0.1656,
+      0
+    ],
+    "span_m": 0.85
+  }
+}

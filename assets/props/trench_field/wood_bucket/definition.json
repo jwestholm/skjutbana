@@ -1,0 +1,43 @@
+{
+  "label": "Tr\u00e4hink",
+  "span_m": 0.75,
+  "height_m": 0.38,
+  "fps": 10,
+  "parts": {
+    "staves": {
+      "material": "wood",
+      "integrity": 1,
+      "detach": [
+        "handle"
+      ],
+      "effect": "wood_split"
+    },
+    "handle": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "wood_bucket/wood_bucket.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384436368942261,
+      -2.206576255048276e-09,
+      -0.5449883341789246
+    ],
+    "up": [
+      -0.20623557269573212,
+      0.9256331920623779,
+      -0.3172855079174042
+    ],
+    "center": [
+      0,
+      0.1748,
+      0
+    ],
+    "span_m": 0.75
+  }
+}

@@ -303,6 +303,8 @@ class SkjutbanaTrench(Trench):
                        eye=[round(v, 4) for v in entry["eye"]],
                        view_projection=[[round(v, 6) for v in row] for row in fr.view_projection],
                        enemies=enemy_silhouettes(fr))
+            from field_props import projected_prop_regions
+            rec['props']=projected_prop_regions(fr)
             sf = self.shot_freeze
             if sf is not None and sf.frozen is entry:
                 t0 = sf.started
@@ -377,6 +379,18 @@ class SkjutbanaTrench(Trench):
             self.demo_targets = (hit[0],)
             self.demo_target_agent = self.enemies.active[hit[0]]
         ok = self.decide_demo_shot(bool(hit))
+        prop_hit=None;prop_obj=None
+        props=getattr(self,'field_props',None)
+        if ok and not hit and props is not None and xy is not None and frame is not None:
+            from enemy_system import ray_from_screen
+            origin,direction=ray_from_screen(xy[0],xy[1],frame.width,frame.height,frame.view_projection)
+            # The accepted XY and immutable shot frame are unchanged. Damage
+            # releases only after decide_demo_shot closed its protected window.
+            obj=props.hit(xy[0],xy[1],frame,origin,direction)
+            if obj is not None:
+                prop_obj=obj
+                prop_hit=dict(instance_id=obj.entity_id,part_id=obj.part_id,kind=obj.metadata['prop_kind'],state=obj.state)
+                self.hit_notification='TRÄFF: '+obj.metadata['prop_kind'].replace('_',' ').upper()
         self.last_click = None
         self.detect_msg = None
         self._verdict_frame = None
@@ -386,6 +400,10 @@ class SkjutbanaTrench(Trench):
                    shot_monotonic=round(getattr(self, "last_shot_at", 0.0), 4), ok=ok,
                    lookup_reason=self._lookup_reason,
                    frame_monotonic=getattr(self, '_verdict_frame_ts', None))
+        if prop_hit is not None:rec['prop_hit']=prop_hit
+        from field_props import scene_shot_outcome
+        self.last_scene_shot=scene_shot_outcome(frame,xy,source,enemy=hit,prop=prop_obj)
+        rec['scene_hit']=self.last_scene_shot
         if xy is not None and click is not None:
             rec["click_error_px"] = round(math.hypot(xy[0] - click[0], xy[1] - click[1]), 1)
         print("[BRIDGE] VERDICT " + json.dumps(rec, ensure_ascii=False), flush=True)

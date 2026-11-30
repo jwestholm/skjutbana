@@ -1,0 +1,36 @@
+{
+  "label": "L\u00e4skburk",
+  "span_m": 0.25300000000000006,
+  "height_m": 0.115,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "drink_can/drink_can.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -8.135128126696145e-09,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.22772426903247833,
+      0.9085153341293335,
+      -0.3503449261188507
+    ],
+    "center": [
+      0,
+      0.0529,
+      0
+    ],
+    "span_m": 0.25300000000000006
+  }
+}

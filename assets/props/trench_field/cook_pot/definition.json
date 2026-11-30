@@ -1,0 +1,50 @@
+{
+  "label": "F\u00e4ltkastrull med lock",
+  "span_m": 0.85,
+  "height_m": 0.24,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    },
+    "handle": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "cook_pot/cook_pot.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -2.8000887719592527e-10,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.217738077044487,
+      0.9167210459709167,
+      -0.3349815607070923
+    ],
+    "center": [
+      0,
+      0.1104,
+      0
+    ],
+    "span_m": 0.85
+  },
+  "fall_together": true
+}

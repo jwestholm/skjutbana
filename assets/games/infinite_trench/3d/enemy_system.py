@@ -582,6 +582,7 @@ class FrozenEnemyFrame:
     hit_spheres: tuple  # (enemy_id, part_name, world_center, radius)
     actor_routes: tuple = ()  # immutable (enemy_id, frozen route_m) for LOS
     world_shot_meshes: tuple = ()  # actual PRESENTED static triangles; refs, no copy
+    prop_parts: tuple = ()  # immutable rendered part meshes + object generations
 
 
 class EnemyDirector:

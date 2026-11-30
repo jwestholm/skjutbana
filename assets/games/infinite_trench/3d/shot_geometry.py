@@ -36,6 +36,7 @@ def cover_name(layer: int) -> str:
 class ShotIntersection:
     distance: float
     layer: int
+    triangle_index: int = -1
 
 
 class WorldShotMesh:
@@ -115,7 +116,7 @@ class WorldShotMesh:
         if not np.any(valid):
             return None
         best = np.flatnonzero(valid)[np.argmin(distances[valid])]
-        return ShotIntersection(float(distances[best]), int(layers[best]))
+        return ShotIntersection(float(distances[best]), int(layers[best]),int(np.flatnonzero(eligible)[best]))
 
 
 def trace_world(origin, direction, target_distance, visible_chunk_meshes):

@@ -1,0 +1,47 @@
+{
+  "label": "Tv\u00e5 l\u00f6sa sands\u00e4ckar",
+  "span_m": 1.5,
+  "height_m": 0.23,
+  "fps": 10,
+  "parts": {
+    "left_bag": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_sag",
+      "terminal_state": "punctured",
+      "settle_on_damage": true,
+      "mass_kg": 18.0
+    },
+    "right_bag": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_sag",
+      "terminal_state": "punctured",
+      "settle_on_damage": true,
+      "mass_kg": 18.0
+    }
+  },
+  "model_3d": "sandbag_pair/sandbag_pair.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      1.6140420555643686e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.21854689717292786,
+      0.9160728454589844,
+      -0.33622583746910095
+    ],
+    "center": [
+      0,
+      0.1058,
+      0
+    ],
+    "span_m": 1.5
+  }
+}

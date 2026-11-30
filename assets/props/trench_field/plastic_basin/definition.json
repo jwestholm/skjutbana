@@ -1,0 +1,36 @@
+{
+  "label": "Sliten plastbalja",
+  "span_m": 0.95,
+  "height_m": 0.17,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    }
+  },
+  "model_3d": "plastic_basin/plastic_basin.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -2.8827813025600335e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.2233635038137436,
+      0.912152886390686,
+      -0.3436361849308014
+    ],
+    "center": [
+      0,
+      0.0782,
+      0
+    ],
+    "span_m": 0.95
+  }
+}

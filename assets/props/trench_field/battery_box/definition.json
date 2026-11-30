@@ -1,0 +1,50 @@
+{
+  "label": "Batteri- och laddl\u00e5da",
+  "span_m": 0.8,
+  "height_m": 0.25,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "plastic",
+      "integrity": 2,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    },
+    "cable": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "battery_box/battery_box.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.7209169079233106e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.21692758798599243,
+      0.917367696762085,
+      -0.33373475074768066
+    ],
+    "center": [
+      0,
+      0.115,
+      0
+    ],
+    "span_m": 0.8
+  },
+  "fall_together": true
+}

@@ -1,0 +1,44 @@
+{
+  "label": "Br\u00e4nsledunk \u2014 st\u00e5l",
+  "span_m": 0.95,
+  "height_m": 0.49,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "cap": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "fuel_jerrycan/fuel_jerrycan.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384436368942261,
+      1.2927721115829627e-09,
+      -0.5449883341789246
+    ],
+    "up": [
+      -0.19696544110774994,
+      0.9324061274528503,
+      -0.3030237853527069
+    ],
+    "center": [
+      0,
+      0.22540000000000002,
+      0
+    ],
+    "span_m": 0.95
+  },
+  "fall_together": true
+}

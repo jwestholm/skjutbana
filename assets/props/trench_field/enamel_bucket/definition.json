@@ -1,0 +1,44 @@
+{
+  "label": "Emaljhink",
+  "span_m": 0.8,
+  "height_m": 0.42,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "handle": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "enamel_bucket/enamel_bucket.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -2.7248205469732056e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.2028881162405014,
+      0.9281205534934998,
+      -0.3121355473995209
+    ],
+    "center": [
+      0,
+      0.1932,
+      0
+    ],
+    "span_m": 0.8
+  },
+  "fall_together": true
+}

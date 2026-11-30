@@ -37,6 +37,9 @@ from src.engine.game_objects import (
     WorldPlacement,
     make_breakable_object,
 )
+from src.engine.game_objects.props import (spawn_prop, prop_definition, PropEffects,
+    prepare_prop_images, draw_prop_parts, draw_prop_debris, draw_prop_preview)
+from src.engine.game_objects.physics import DebrisPhysics
 from src.engine.input.hit_input import HitEvent, hit_input
 from src.engine.input.hit_regions import object_hit_regions, hit_context_snapshot_for_shot
 from src.engine.input.object_hit_v2223 import object_hit_registry_v2223
@@ -93,7 +96,11 @@ HORIZON_Y_NORM = 0.43
 HUD_HEIGHT = 132
 
 INTRO_SECONDS = 1.55
-SHOT_RESULT_SECONDS = 1.15
+SHOT_RESULT_SECONDS = 1.8
+# Presentation profile: allow the player to follow a fall on the projected rack.
+# Engine default remains Earth gravity; this game deliberately uses a softer fall.
+CAN_PROP_GRAVITY = 6.5
+CAN_PROP_TIME_SCALE = .85
 PLAYER_RESULT_SECONDS = 2.15
 
 PERFECT_FIVE_BONUS = 500
@@ -148,8 +155,8 @@ TARGET_SPECS = (
         (240, 120, 110), (205, 115, 100), "can",
     ),
     TargetSpec(
-        "toilet_roll", "TOARULLE", "Krisberedskap",
-        10.5, 10.0, 175, "roll",
+        "toilet_roll", "GLASFLASKA", "Krossbart glas",
+        7.5, 22.0, 175, "bottle",
         (235, 229, 210), (176, 165, 146), "ellipse",
     ),
     TargetSpec(
@@ -158,8 +165,8 @@ TARGET_SPECS = (
         (245, 191, 57), (205, 160, 70), "can",
     ),
     TargetSpec(
-        "rubber_duck", "GUMMIANKA", "Kvack +250",
-        11.5, 10.0, 250, "duck",
+        "rubber_duck", "NALLEBJÖRN", "Lösa armar, mjuk landning",
+        16.0, 24.0, 250, "teddy",
         (250, 211, 56), (240, 170, 70), "ellipse",
     ),
     TargetSpec(
@@ -220,21 +227,6 @@ class ScorePop:
 
 
 @dataclass
-class KnockedTarget:
-    x: float
-    y: float
-    width: float
-    height: float
-    spec_index: int
-    vx: float
-    vy: float
-    angle: float
-    angular_velocity: float
-    age: float = 0.0
-    lifetime: float = 1.75
-
-
-@dataclass
 class Particle:
     x: float
     y: float
@@ -252,16 +244,15 @@ def hit_sound_wave(target_id, rate):
     t = np.arange(int(rate*duration), dtype=np.float64)/rate
     rng = np.random.default_rng(250)
     if target_id == 'rubber_duck':
-        # Falling voiced reed buzz with nasal formants and a short raspy attack.
-        phase = 2*np.pi*(210*t-150*t*t)
-        wave = sum(np.sin(k*phase)*np.exp(-((k*185-1100)/650)**2)/np.sqrt(k)
-                   for k in range(1,18))
-        wave += .10*rng.standard_normal(len(t))*np.exp(-30*t)
-        envelope = np.minimum(1,t/.012)*np.exp(-11*t)*(1+.15*np.sin(2*np.pi*29*t))
+        # Soft fabric/wood thud for the teddy; legacy ids remain stable for logs.
+        noise=np.convolve(rng.standard_normal(len(t)),np.ones(21)/21,mode='same')
+        wave=.55*noise+.45*np.sin(2*np.pi*95*t)
+        envelope=np.minimum(1,t/.006)*np.exp(-24*t)
     elif target_id == 'toilet_roll':
-        noise = np.convolve(rng.standard_normal(len(t)),np.ones(15)/15,mode='same')
-        wave = .7*noise + .35*np.sin(2*np.pi*95*t)
-        envelope = np.minimum(1,t/.003)*np.exp(-35*t)
+        # Short inharmonic glass scatter, not the old paper-roll thump.
+        wave=.35*rng.standard_normal(len(t))*np.exp(-35*t)
+        for frequency in (1900,2710,3670,4930):wave+=.2*np.sin(2*np.pi*frequency*t)*np.exp(-30*t)
+        envelope=np.minimum(1,t/.001)*np.exp(-8*t)
     else:
         frequency = dict(mini_can=1450,soda_can=950,gold_can=1250,
                          beans_xxl=420,sardines=2100).get(target_id,950)
@@ -327,7 +318,7 @@ class ShootStuffGame:
 
         self.markers: list[ImpactMarker] = []
         self.score_pops: list[ScorePop] = []
-        self.knocked_targets: list[KnockedTarget] = []
+        self.knocked_targets = []
         self.particles: list[Particle] = []
 
         self._subscribed = False
@@ -384,6 +375,7 @@ class ShootStuffGame:
 
     def on_exit(self) -> None:
         self._retire_object_queries('game_exit')
+        if hasattr(self,"_prop_effects"):self._prop_effects.close()
         for sound in self._hit_sounds.values():
             try: sound.stop()
             except (pygame.error,RuntimeError): pass
@@ -603,42 +595,22 @@ class ShootStuffGame:
         r = self._touch_radius_px()
         return replace(shape, touch_radius=r) if r > 0 else shape
 
-    def _shape_for_spec(self, spec: TargetSpec, geometry=None) -> HitShapeSpec:
-        if spec.draw_kind == 'duck':
-            # Preserve the existing pixel-art primitives, including their integer
-            # rounding. Express those SAME body/head/beak parts as frozen shapes.
-            g=geometry or ObjectGeometry(0,0,spec.width_cm*10,spec.height_cm*10)
-            r=pygame.Rect(round(g.x),round(g.y),max(2,round(g.width)),max(2,round(g.height)))
-            body=pygame.Rect(r.x,r.y+r.height//3,r.width,r.height*2//3)
-            hd=max(3,int(min(r.width,r.height)*.52))
-            head=pygame.Rect(r.x+int(r.width*.52),r.y,hd,hd)
-            def normalized_ellipse(p):
-                return HitShapeSpec.ellipse(x=(p.x-g.x)/g.width,y=(p.y-g.y)/g.height,
-                    width=p.width/g.width,height=p.height/g.height)
-            beak=((head.right-1,head.centery-2),(head.right+max(2,r.width//5),head.centery),
-                  (head.right-1,head.centery+3))
-            return HitShapeSpec.union(
-                normalized_ellipse(body),normalized_ellipse(head),
-                HitShapeSpec.polygon(((x-g.x)/g.width,(y-g.y)/g.height) for x,y in beak))
-        if spec.shape_kind == "ellipse":
-            return HitShapeSpec.ellipse(x=0.04, y=0.04, width=0.92, height=0.92)
-        if spec.shape_kind == "can":
-            return HitShapeSpec.polygon(
-                (
-                    (0.12, 0.00),
-                    (0.88, 0.00),
-                    (0.97, 0.08),
-                    (0.97, 0.92),
-                    (0.88, 1.00),
-                    (0.12, 1.00),
-                    (0.03, 0.92),
-                    (0.03, 0.08),
-                )
-            )
-        return HitShapeSpec.rect(x=0.03, y=0.04, width=0.94, height=0.92)
+    @staticmethod
+    def _prop_kind(spec):
+        return {'bottle':'green_bottle','teddy':'teddy_bear','tin':'fish_tin'}.get(
+            spec.draw_kind,'food_tin' if spec.target_id=='beans_xxl' else 'drink_can')
+
+    def _shape_for_spec(self, spec, geometry=None):
+        definition=prop_definition(self._prop_kind(spec));pieces=[]
+        for part in definition['parts'].values():
+            pieces.extend(HitShapeSpec.polygon(p) for p in part['polygons'])
+        shape=pieces[0] if len(pieces)==1 else HitShapeSpec.union(*pieces)
+        return self._with_edge_rule(shape)
 
     def _build_rack(self) -> None:
+        if hasattr(self,"_prop_effects"):self._prop_effects.close()
         self.manager = ObjectManager()
+        self._prop_effects = PropEffects(self.manager,DebrisPhysics(gravity=CAN_PROP_GRAVITY,time_scale=CAN_PROP_TIME_SCALE))
         self._target_geometry.clear()
         self._shelf_y = self._projected_shelf_y()
 
@@ -654,55 +626,21 @@ class ShootStuffGame:
                 height=target_h,
             )
 
-            obj = make_breakable_object(
-                spec.target_id,
-                geometry,
-                integrity=1.0,
-                role="target",
-                owner=f"player_{self.player}",
-                entity_id=f"rack_p{self.player}",
-                part_id=spec.target_id,
-                shape=self._with_edge_rule(self._shape_for_spec(spec,geometry)),
-                tags={
-                    "shoot_stuff",
-                    f"distance_{int(self.distance_m)}m",
-                    f"points_{spec.points}",
-                    spec.draw_kind,
-                },
-                material_id="range_target",
-                penetration_mode=PenetrationMode.NEVER,
-                penetration_resistance=0.0,
-                break_sound="",
-                break_effect="",
-                hide_on_break=True,
-                z_index=5,
-                hit_depth=float(self.distance_m),
-            )
-            obj.world = WorldPlacement(
-                distance_m=self.distance_m,
-                world_x_m=float(lateral_m + self._rack_shift_m),
-                world_y_m=self._shelf_height_cm / 100.0,
-                world_z_m=self.distance_m,
-                metadata={
-                    "physical_width_cm": spec.width_cm,
-                    "physical_height_cm": spec.height_cm,
-                    "points": spec.points,
-                    "title": spec.title,
-                },
-            )
-            obj.metadata.update(
-                {
-                    "spec_index": index,
-                    "title": spec.title,
-                    "subtitle": spec.subtitle,
-                    "points": spec.points,
-                    "physical_width_cm": spec.width_cm,
-                    "physical_height_cm": spec.height_cm,
-                    "virtual_distance_m": self.distance_m,
-                }
-            )
-            self.manager.add(obj)
-            self._target_geometry[obj.object_id] = geometry.aabb
+            kind=self._prop_kind(spec)
+            world=WorldPlacement(distance_m=self.distance_m,
+                world_x_m=float(lateral_m+self._rack_shift_m),world_y_m=self._shelf_height_cm/100.,
+                world_z_m=self.distance_m)
+            scale=(spec.height_cm/100.)/prop_definition(kind)['height_m']
+            parts=spawn_prop(self.manager,kind,spec.target_id,geometry,
+                owner=f'player_{self.player}',world=world,scale=scale,touch_radius=self._touch_radius_px())
+            tint=spec.primary if kind=='drink_can' else None
+            prepare_prop_images(kind,tint)
+            for obj in parts:
+                obj.hit_depth=float(self.distance_m)+obj.z_index*.001
+                obj.metadata.update(spec_index=index,title=spec.title,subtitle=spec.subtitle,
+                    points=spec.points,physical_width_cm=spec.width_cm,physical_height_cm=spec.height_cm,
+                    virtual_distance_m=self.distance_m,prop_tint=tint)
+                self._target_geometry[obj.object_id]=geometry.aabb
 
     def get_hit_regions(self):
         regions = self.manager.get_hit_regions()
@@ -1035,9 +973,9 @@ class ShootStuffGame:
 
     def _hit_exclamation(self, spec: TargetSpec) -> str:
         if spec.target_id == "rubber_duck":
-            return "KVACK!"
+            return "NALLETRÄFF!"
         if spec.target_id == "toilet_roll":
-            return "PAPPERSKRIS!"
+            return "GLASKROSS!"
         if spec.target_id == "beans_xxl":
             return "BÖNOR ÖVERALLT!"
         if spec.target_id == "sardines":
@@ -1093,38 +1031,11 @@ class ShootStuffGame:
         hit_x: float,
         hit_y: float,
     ) -> None:
-        center_x = x + w * 0.5
-        side = -1.0 if hit_x >= center_x else 1.0
-
-        self.knocked_targets.append(
-            KnockedTarget(
-                x=x,
-                y=y,
-                width=w,
-                height=h,
-                spec_index=spec_index,
-                vx=side * self.rng.uniform(120.0, 215.0),
-                vy=-self.rng.uniform(175.0, 260.0),
-                angle=0.0,
-                angular_velocity=side * self.rng.uniform(260.0, 540.0),
-            )
-        )
-
-        for _ in range(16):
-            angle = self.rng.uniform(-math.pi, math.pi)
-            speed = self.rng.uniform(55.0, 180.0)
-            self.particles.append(
-                Particle(
-                    hit_x,
-                    hit_y,
-                    math.cos(angle) * speed,
-                    math.sin(angle) * speed - 40.0,
-                    self.rng.uniform(1.5, 3.2),
-                    self.rng.uniform(0.35, 0.8),
-                    0.8,
-                    "spark",
-                )
-            )
+        # The physical verdict has closed at the existing reaction boundary.
+        # Shared engine physics owns these pieces; there is no second can-game
+        # gravity/rotation implementation.
+        self._prop_effects.flush()
+        self.knocked_targets[:]=list(self._prop_effects.physics.bodies.values())
 
     def _spawn_miss_particles(self, x: float, y: float) -> None:
         for _ in range(8):
@@ -1158,17 +1069,10 @@ class ShootStuffGame:
         )
 
     def _update_animations(self, dt: float, now: float) -> None:
-        gravity = 430.0
-        for target in self.knocked_targets:
-            target.age += dt
-            target.x += target.vx * dt
-            target.y += target.vy * dt
-            target.vy += gravity * dt
-            target.angle += target.angular_velocity * dt
-        self.knocked_targets = [
-            target for target in self.knocked_targets
-            if target.age <= target.lifetime
-        ]
+        # Keep the next shot's projected baseline static. Debris remains where
+        # it settled, but never animates during a live/processing query window.
+        if self.phase not in ('live','processing') and not self._pending_object_shots:
+            self._prop_effects.physics.update(dt)
 
         for p in self.particles:
             p.x += p.vx * dt
@@ -1306,7 +1210,7 @@ class ShootStuffGame:
 
         if self.font_tiny is not None:
             joke = self.font_tiny.render(
-                "SKJUTBANA • inga ankor har godkänt denna aktivitet",
+                "SKJUTBANA • burkar bucklas, glas krossas",
                 True,
                 (225, 218, 192),
             )
@@ -1374,122 +1278,25 @@ class ShootStuffGame:
         screen.blit(surf, self.viewport.topleft)
 
     def _draw_targets(self, surf: pygame.Surface) -> None:
+        draw_prop_parts(surf,self.manager.objects)
+        shown=set()
         for obj in self.manager.objects:
-            if not obj.visible:
-                continue
-            spec_index = int(obj.metadata.get("spec_index", 0))
-            spec = TARGET_SPECS[spec_index]
-            g = obj.geometry
-            rect = pygame.Rect(
-                int(round(g.x)),
-                int(round(g.y)),
-                max(2, int(round(g.width))),
-                max(2, int(round(g.height))),
-            )
-            self._draw_target(surf, rect, spec)
-
+            if obj.entity_id in shown:continue
+            shown.add(obj.entity_id)
+            spec=TARGET_SPECS[int(obj.metadata['spec_index'])];g=obj.geometry
             if self.font_tiny is not None:
-                points = self.font_tiny.render(str(spec.points), True, (70, 60, 45))
-                plate_w = max(24, points.get_width() + 8)
-                plate = pygame.Rect(
-                    rect.centerx - plate_w // 2,
-                    int(self._shelf_y + 6),
-                    plate_w,
-                    max(17, points.get_height() + 3),
-                )
-                pygame.draw.rect(surf, (238, 232, 210), plate, border_radius=3)
-                surf.blit(points, points.get_rect(center=plate.center))
+                points=self.font_tiny.render(str(spec.points),True,(70,60,45))
+                plate=pygame.Rect(round(g.center[0]-max(24,points.get_width()+8)/2),
+                    round(self._shelf_y+6),max(24,points.get_width()+8),max(17,points.get_height()+3))
+                pygame.draw.rect(surf,(238,232,210),plate,border_radius=3)
+                surf.blit(points,points.get_rect(center=plate.center))
 
-    def _draw_target(self, surf: pygame.Surface, rect: pygame.Rect, spec: TargetSpec) -> None:
-        if spec.draw_kind == "can":
-            self._draw_can(surf, rect, spec)
-        elif spec.draw_kind == "roll":
-            self._draw_roll(surf, rect, spec)
-        elif spec.draw_kind == "duck":
-            self._draw_duck(surf, rect, spec)
-        elif spec.draw_kind == "tin":
-            self._draw_tin(surf, rect, spec)
-        else:
-            pygame.draw.rect(surf, spec.primary, rect, border_radius=max(2, rect.width // 6))
-            pygame.draw.rect(surf, WHITE, rect, 1, border_radius=max(2, rect.width // 6))
-
-    def _draw_can(self, surf, rect, spec) -> None:
-        radius = max(2, rect.width // 5)
-        shadow = rect.move(max(1, rect.width // 8), max(1, rect.height // 18))
-        pygame.draw.rect(surf, SHADOW_LIGHT, shadow, border_radius=radius)
-        pygame.draw.rect(surf, spec.secondary, rect, border_radius=radius)
-        inner = rect.inflate(-max(2, rect.width // 7), -max(2, rect.height // 18))
-        if inner.width > 1 and inner.height > 1:
-            pygame.draw.rect(surf, spec.primary, inner, border_radius=max(1, radius - 1))
-        rim_h = max(2, rect.height // 11)
-        pygame.draw.ellipse(surf, (215, 222, 218), pygame.Rect(rect.x, rect.y, rect.width, rim_h))
-        pygame.draw.ellipse(
-            surf,
-            (118, 129, 128),
-            pygame.Rect(rect.x, rect.bottom - rim_h, rect.width, rim_h),
-        )
-        stripe_h = max(2, rect.height // 5)
-        pygame.draw.rect(
-            surf,
-            spec.secondary,
-            pygame.Rect(rect.x + 1, rect.centery - stripe_h // 2, max(1, rect.width - 2), stripe_h),
-        )
-
-    def _draw_roll(self, surf, rect, spec) -> None:
-        pygame.draw.ellipse(surf, SHADOW_LIGHT, rect.move(2, 2))
-        pygame.draw.ellipse(surf, spec.primary, rect)
-        inner = rect.inflate(-max(4, rect.width // 3), -max(4, rect.height // 3))
-        if inner.width > 0 and inner.height > 0:
-            pygame.draw.ellipse(surf, (180, 168, 140), inner)
-            pygame.draw.ellipse(surf, (150, 140, 115), inner, 1)
-        pygame.draw.arc(surf, spec.secondary, rect.inflate(-2, -2), 0.5, 4.7, 2)
-
-    def _draw_duck(self, surf, rect, spec) -> None:
-        geometry=ObjectGeometry(rect.x,rect.y,rect.width,rect.height)
-        parts=self._shape_for_spec(spec,geometry).snapshot(geometry)['parts']
-        def ellipse_rect(p):
-            return pygame.Rect(round(p['x']),round(p['y']),max(1,round(p['width'])),max(1,round(p['height'])))
-        body,head=map(ellipse_rect,parts[:2])
-        pygame.draw.ellipse(surf, SHADOW_LIGHT, body.move(2, 2))
-        pygame.draw.ellipse(surf, spec.primary, body)
-        pygame.draw.ellipse(surf, spec.primary, head)
-        beak = [(round(x),round(y)) for x,y in parts[2]['points']]
-        pygame.draw.polygon(surf, spec.secondary, beak)
-        eye_r = max(1, rect.width // 18)
-        pygame.draw.circle(
-            surf,
-            BLACK,
-            (head.x + int(head.width * 0.65), head.y + int(head.height * 0.35)),
-            eye_r,
-        )
-
-    def _draw_tin(self, surf, rect, spec) -> None:
-        pygame.draw.rect(surf, SHADOW_LIGHT, rect.move(2, 2), border_radius=3)
-        pygame.draw.rect(surf, spec.primary, rect, border_radius=3)
-        pygame.draw.rect(surf, spec.secondary, rect, 2, border_radius=3)
-        inset = rect.inflate(-max(2, rect.width // 10), -max(2, rect.height // 4))
-        if inset.width > 0 and inset.height > 0:
-            pygame.draw.rect(surf, (193, 206, 209), inset, 1, border_radius=2)
-        pygame.draw.line(surf, spec.secondary, (rect.centerx, rect.top + 2), (rect.centerx, rect.bottom - 2), 1)
+    def _draw_target(self,surf,rect,spec):
+        kind=self._prop_kind(spec)
+        draw_prop_preview(surf,kind,rect,spec.primary if kind=='drink_can' else None)
 
     def _draw_knocked_targets(self, surf) -> None:
-        for target in self.knocked_targets:
-            spec = TARGET_SPECS[target.spec_index]
-            base = pygame.Surface(
-                (max(4, int(target.width)), max(4, int(target.height))),
-                pygame.SRCALPHA,
-            )
-            self._draw_target(
-                base,
-                pygame.Rect(0, 0, base.get_width(), base.get_height()),
-                spec,
-            )
-            rotated = pygame.transform.rotozoom(base, -target.angle, 1.0)
-            center = (
-                int(target.x + target.width * 0.5),
-                int(target.y + target.height * 0.5),
-            )
-            surf.blit(rotated, rotated.get_rect(center=center))
+        draw_prop_debris(surf,self._prop_effects.physics)
 
     def _draw_particles(self, surf) -> None:
         for p in self.particles:

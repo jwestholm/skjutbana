@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import math
+import inspect
 from pathlib import Path
 import types
 
@@ -84,10 +85,30 @@ def decode_green(data, acquisition, box):
 def summary(rows, arm):
     results = [r[arm] for r in rows]
     return dict(shots=len(rows), labelled_shots=sum(bool(r.get('truth_points')) for r in rows),
-                unverified_emissions=sum(r['status'] == 'HOLE' and 'error_px' not in r for r in results),
+                unverified_emissions=sum(r['status'] in ('HOLE', 'CHANGE') and 'error_px' not in r for r in results),
+                lenient_emissions=sum(r['status'] == 'CHANGE' for r in results),
+                lenient_false_fires=sum(row.get('negative_figure_change') is True and row[arm]['status'] == 'CHANGE'
+                                       for row in rows),
+                negative_shots=sum(row.get('negative_figure_change') is True for row in rows),
+                negative_lenient_evaluated=sum(row.get('negative_figure_change') is True and
+                    row[arm].get('lenient', {}).get('reason') in ('accepted', 'ambiguous', 'no_proven_change')
+                    for row in rows),
                 correct=sum(r.get('error_px', math.inf) <= 3 for r in results),
                 wrong=sum(r.get('error_px', 0) > 3 for r in results),
                 statuses={s: sum(r['status'] == s for r in results) for s in sorted({r['status'] for r in results})})
+
+
+def frozen_shot_context(rows, peak, width, height):
+    matches = [r for r in rows if r.get('accepted') and 'enemies' in r
+               and abs(float(r.get('shot_monotonic', 0)) - peak) < 0.05]
+    if len(matches) != 1:
+        return None, 'missing' if not matches else 'ambiguous'
+    if matches[0].get('width', width) != width or matches[0].get('height', height) != height:
+        return None, 'geometry_mismatch'
+    targets = [(float(p['x']), float(p['y']), float(p['r']))
+               for parts in matches[0]['enemies'].values() for p in parts
+               if -p['r'] <= p['x'] <= width + p['r'] and -p['r'] <= p['y'] <= height + p['r']]
+    return targets, 'frozen_frame'
 
 
 def run(args):
@@ -97,7 +118,14 @@ def run(args):
     index = reader.camera_index()
     logs = [json.loads(line.split('[SKYTTEGRAV-DETECT] ', 1)[1])
             for line in args.app_log.read_text().splitlines() if '[SKYTTEGRAV-DETECT] {' in line]
-    events = [r for r in logs if 'shot_monotonic' in r]
+    events = []
+    boundary = False
+    for row in logs:
+        if 'shot_monotonic' not in row:
+            boundary = boundary or bool(row.get('reference'))
+            continue
+        events.append(dict(row, legacy_reference_boundary=boundary))
+        boundary = False
     shots = [r for r in events if not r.get('reference')]
     complete_references = bool(events and events[0].get('reference')) and all(
         'shot_monotonic' in r for r in logs if r.get('reference'))
@@ -112,6 +140,15 @@ def run(args):
         raise ValueError('Unsupported proxy schema')
     mapper = make_mapper(settings)
     baseline = load_baseline(args.baseline_source)
+    modules = [('baseline', baseline), ('current', current)]
+    reference_mode = getattr(args, 'reference_mode', 'native')
+    if reference_mode == 'flash':
+        for _, module in modules:
+            module.REF_LIT_WINDOW = module.LIT_WINDOW
+    shot_log_path = getattr(args, 'shot_log', None)
+    shot_contexts = [json.loads(line) for line in shot_log_path.read_text().splitlines() if line.strip()] if shot_log_path else []
+    negative_path = getattr(args, 'negative_shots', None)
+    negative_labels = json.loads(negative_path.read_text()) if negative_path else []
     finders = {}
     for name, module in [('baseline', baseline), ('current', current)]:
         finder = module.FlashHoleFinder(*settings['viewport'][2:])
@@ -162,7 +199,8 @@ def run(args):
             times, greens = [], []
             for row in index:
                 timestamp = row['acquisition']['read_complete_monotonic']
-                if peak - 0.30 <= timestamp <= peak + 1.10:
+                end = max(getattr(module, 'REF_LIT_WINDOW', module.LIT_WINDOW)[1] for _, module in modules) if shot.get('reference') else 1.10
+                if peak - 0.30 <= timestamp <= peak + end:
                     camera.seek(row['offset'])
                     greens.append(decode_green(camera.read(row['length']), row['acquisition'], (x0, y0, x1, y1)))
                     times.append(timestamp)
@@ -185,17 +223,37 @@ def run(args):
                                     if h['confidence'] in ('high', 'medium')]
             rec = dict(index=number, peak=peak, truth=shot.get('test_hole'),
                        truth_points=truth_points, proxy_label=label, live=shot)
+            targets, context_state = frozen_shot_context(shot_contexts, peak, *cfg['viewport'][2:]) if shot_log_path and not shot.get('reference') else (None, 'not_requested')
+            rec['targets'] = targets
+            rec['target_context'] = context_state
+            rec['negative_figure_change'] = None
+            if targets is not None and shot.get('test_hole'):
+                tx, ty = shot['test_hole']
+                rec['negative_figure_change'] = all(math.hypot(tx - x, ty - y) > radius + 3 for x, y, radius in targets)
+            explicit_negative = [r for r in negative_labels if abs(float(r['shot_monotonic']) - peak) < .05]
+            if len(explicit_negative) > 1:
+                raise ValueError('Ambiguous explicit negative label')
+            if explicit_negative:
+                rec['negative_figure_change'] = True
+                rec['negative_basis'] = explicit_negative[0]['basis']
             for name, finder in finders.items():
+                if shot.get('legacy_reference_boundary'):
+                    finder._lenient_previous = None
                 if name == 'baseline' and not hasattr(finder, 'find_frames'):
                     finder._offline_ring = frames
                     result = finder.find(peak, reference=bool(shot.get('reference')))
                 else:
-                    result = finder.find_frames(frames, peak, reference=bool(shot.get('reference')))
-                if result['status'] == 'HOLE' and truth_points:
+                    kwargs = dict(reference=bool(shot.get('reference')))
+                    if shot_log_path and 'targets' in inspect.signature(finder.find_frames).parameters:
+                        kwargs['targets'] = targets
+                    result = finder.find_frames(frames, peak, **kwargs)
+                if result['status'] in ('HOLE', 'CHANGE') and truth_points:
                     result['error_px'] = min(math.hypot(result['x'] - tx, result['y'] - ty) for tx, ty in truth_points)
                 for candidate in result.get('candidates', []):
                     # find_frames sees a cropped view; published camera XY must
                     # remain canonical full-frame coordinates, not crop-local.
+                    candidate['cam'] = [int(candidate['cam'][0] + x0), int(candidate['cam'][1] + y0)]
+                for candidate in result.get('lenient', {}).get('candidates', []):
                     candidate['cam'] = [int(candidate['cam'][0] + x0), int(candidate['cam'][1] + y0)]
                 rec[name] = result
                 # Counterfactual single-step comparison: restore the historical
@@ -213,8 +271,13 @@ def run(args):
                   current_sha256=CURRENT_SOURCE_SHA256,
                   camera_index_sha256=digest(args.session / 'camera_index.jsonl'),
                   truth_proxy_sha256=digest(proxy_path) if proxy_path else None,
+                  shot_log_sha256=digest(shot_log_path) if shot_log_path else None,
+                  negative_labels_sha256=digest(negative_path) if negative_path else None,
+                  reference_mode=reference_mode,
                   detector_parameters={name: {key: getattr(module, key, None) for key in
-                      ('MIN_SCORE', 'MIN_LIT_DIP', 'COMPACT_WEAK_ENABLED', 'WEAK_SCORE_FLOOR', 'WEAK_COMPONENT_MAX_AREA')}
+                      ('MIN_SCORE', 'MIN_LIT_DIP', 'TARGET_MIN_SCORE', 'LENIENT_CHANGE_ENABLED', 'LENIENT_MIN_CHANGE_DN',
+                       'TARGET_MARGIN_PX', 'MAX_PRE_BRIGHT', 'LIT_WINDOW', 'REF_LIT_WINDOW',
+                       'COMPACT_WEAK_ENABLED', 'WEAK_SCORE_FLOOR', 'WEAK_COMPONENT_MAX_AREA')}
                       for name, module in [('baseline', baseline), ('current', current)]},
                   calibrations=calibration_records,
                   numpy=np.__version__, opencv=cv2.__version__,
@@ -238,6 +301,9 @@ def main():
         parser.add_argument('--' + flag, type=Path, required=True)
     parser.add_argument('--settings-timeline', type=Path)
     parser.add_argument('--truth-proxy', type=Path)
+    parser.add_argument('--shot-log', type=Path)
+    parser.add_argument('--negative-shots', type=Path)
+    parser.add_argument('--reference-mode', choices=('native', 'flash'), default='native')
     args = parser.parse_args()
     run(args)
 

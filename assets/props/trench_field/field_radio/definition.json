@@ -1,0 +1,55 @@
+{
+  "label": "F\u00e4ltradio",
+  "span_m": 1.05,
+  "height_m": 0.62,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "metal",
+      "integrity": 4,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "screen": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "antenna": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    },
+    "handset": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "field_radio/field_radio.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384435176849365,
+      -3.1390772647910126e-08,
+      -0.5449884533882141
+    ],
+    "up": [
+      -0.1857510209083557,
+      0.9401232004165649,
+      -0.2857707738876343
+    ],
+    "center": [
+      0,
+      0.2852,
+      0
+    ],
+    "span_m": 1.05
+  }
+}

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from content.games.infinite_trench_holes import FlashHoleFinder, brightest_two_mean, compact_weak_evidence
+from content.games.infinite_trench_holes import FlashHoleFinder, brightest_two_mean, compact_weak_evidence, surface_change_bounds
 from content.games import infinite_trench_holes as hole_module
 
 
@@ -43,6 +43,97 @@ Adapter = load_class('content/games/infinite_trench_game.py', 'InfiniteTrenchGam
 
 
 class Tests(unittest.TestCase):
+    def lenient_observation(self, pre, lit):
+        return dict(box=(0, 0, 200, 200), valid=np.ones((200, 200), dtype=bool),
+                    bounds=surface_change_bounds([pre, pre.copy()], lit))
+
+    def lenient_finder(self):
+        f = FlashHoleFinder(200, 200)
+        f._to_game = lambda x, y: (float(x), float(y))
+        return f
+
+    def test_lenient_moving_render_without_physical_change_abstains(self):
+        before = np.full((200, 200), 80, dtype='f4')
+        after = before.copy()
+        before[75:110, 70:85] = 20
+        after[75:110, 115:130] = 20
+        old = self.lenient_observation(before, .55 * before + 80)
+        new = self.lenient_observation(after, .55 * after + 80)
+        result = self.lenient_finder()._lenient_change(old, new, [(120, 95, 30)])
+        self.assertEqual(result['reason'], 'no_proven_change')
+
+    def test_lenient_signed_change_measures_pixel_not_target_centre(self):
+        pre = np.full((200, 200), 80, dtype='f4')
+        lit = np.full_like(pre, 140)
+        old = self.lenient_observation(pre, lit)
+        for sign in (-1, 1):
+            changed = lit.copy()
+            changed[97:104, 97:104] += sign * 40
+            new = self.lenient_observation(pre, changed)
+            f = self.lenient_finder()
+            result = f._lenient_change(old, new, [(110, 100, 15)])
+            self.assertEqual(result['reason'], 'accepted')
+            self.assertAlmostEqual(result['candidates'][0]['x'], 100., delta=1)
+            self.assertNotEqual(result['candidates'][0]['x'], 110.)
+            self.assertEqual(f._lenient_change(new, new, [(110, 100, 15)])['reason'], 'no_proven_change')
+            self.assertEqual(f._lenient_change(old, new, [(120, 100, 5)])['reason'], 'no_proven_change')
+            self.assertEqual(f._lenient_change(None, new, [(100, 100, 15)])['reason'], 'no_comparable_shot')
+            self.assertEqual(f._lenient_change(old, new, None)['reason'], 'no_frozen_parts')
+
+    def test_lenient_multiple_changes_abstain(self):
+        pre = np.full((200, 200), 80, dtype='f4')
+        lit = np.full_like(pre, 140)
+        changed = lit.copy()
+        changed[77:84, 77:84] -= 40
+        changed[127:134, 127:134] -= 40
+        result = self.lenient_finder()._lenient_change(self.lenient_observation(pre, lit),
+            self.lenient_observation(pre, changed), [(100, 100, 65)])
+        self.assertEqual(result['reason'], 'ambiguous')
+
+    def test_lenient_live_seam_is_opt_in_and_reference_resets_history(self):
+        pre = np.full((200, 200, 3), 40, dtype='u1')
+        lit = np.full_like(pre, 130)
+        changed = lit.copy()
+        changed[97:104, 97:104] = 170  # folded/brightened surface: no dark hole needed
+        def frames(post, peak):
+            return [types.SimpleNamespace(acquisition={'read_complete_monotonic': peak + t}, frame_bgr=image)
+                    for t, image in [(-.2, pre), (-.1, pre), (.2, post), (.3, post), (.4, post), (.5, post)]]
+        for enabled in (False, True):
+            f = self.lenient_finder()
+            f._area = (0, 0, 200, 200, np.ones((200, 200), dtype=bool))
+            with patch.object(hole_module, 'LENIENT_CHANGE_ENABLED', enabled):
+                self.assertEqual(f.find_frames(frames(lit, 10.), 10., targets=[(100, 100, 15)])['status'], 'NO_HOLE')
+                result = f.find_frames(frames(changed, 20.), 20., targets=[(100, 100, 15)])
+                self.assertEqual(result['status'], 'CHANGE' if enabled else 'NO_HOLE')
+                self.assertEqual(f.find_frames(frames(changed, 20.), 20., targets=[(100, 100, 15)])['status'], 'NO_HOLE')
+                f.find_frames(frames(lit, 30.), 30., reference=True)
+                self.assertIsNone(f._lenient_previous)
+                self.assertEqual(f.find_frames(frames(changed, 40.), 40., targets=[(100, 100, 15)])['status'], 'NO_HOLE')
+
+    def test_change_result_uses_existing_camera_verdict_channel(self):
+        a = self.adapter()
+        a._detect_thread = types.SimpleNamespace(is_alive=lambda: False)
+        a._detect_result = (100., None, dict(status='CHANGE', x=101.3, y=110.4, score=15.3), 'shot', 1)
+        sent = []
+        a._send = lambda command: sent.append(command) or True
+        a._step_detection()
+        self.assertEqual(sent, ['DETECT 101.30 110.40 15.3 100.000000\n'])
+
+    def test_frozen_context_join_is_unique_accepted_and_same_geometry(self):
+        from automation.trench_hole_replay import frozen_shot_context
+        row = dict(accepted=True, shot_monotonic=100., width=200, height=200,
+                   enemies={'one': [dict(x=100, y=100, r=15)]})
+        self.assertEqual(frozen_shot_context([row], 100., 200, 200), ([(100., 100., 15.)], 'frozen_frame'))
+        self.assertEqual(frozen_shot_context([row, row], 100., 200, 200)[1], 'ambiguous')
+        self.assertEqual(frozen_shot_context([dict(row, accepted=False)], 100., 200, 200)[1], 'missing')
+        self.assertEqual(frozen_shot_context([row], 100., 760, 580)[1], 'geometry_mismatch')
+
+    def test_missing_measurement_invalidates_lenient_history(self):
+        f = self.lenient_finder()
+        f._lenient_previous = object()
+        self.assertEqual(f.find_frames([], 10., targets=[(100, 100, 15)])['status'], 'NO_FRAMES')
+        self.assertIsNone(f._lenient_previous)
+
     def test_replay_loads_current_baseline_without_camera_import(self):
         from automation.trench_hole_replay import load_baseline, summary
         with tempfile.TemporaryDirectory() as directory:
@@ -127,9 +218,30 @@ class Tests(unittest.TestCase):
         bridge._frozen_lookup = lambda x, y, frame: seen.append(frame)
         bridge.decide_demo_shot = lambda hit: True
         bridge.shot_log_path = None
-        bridge._verdict((100, 100), 'camera')
+        classified=[]
+        def classify(frame,xy,source,**kwargs):
+            classified.append(frame);return dict(kind='unresolved')
+        with patch.dict(sys.modules,{'field_props':types.SimpleNamespace(scene_shot_outcome=classify)}):
+            bridge._verdict((100, 100), 'camera')
         self.assertEqual(seen, [frozen])
+        self.assertEqual(classified,[frozen])
         self.assertIsNone(bridge._verdict_frame)
+
+    def test_prop_damage_consumes_frozen_xy_after_query_closes(self):
+        bridge=Bridge.__new__(Bridge)
+        frozen=types.SimpleNamespace(width=200,height=200,view_projection=np.eye(4))
+        bridge._verdict_frame=frozen;bridge.demo_pending=True;bridge.shot_log_path=None
+        bridge.enemies=types.SimpleNamespace(active={});bridge._frozen_lookup=lambda *args:None
+        calls=[]
+        def close(hit):bridge.demo_pending=False;return True
+        def damage(x,y,frame,origin,direction):
+            self.assertFalse(bridge.demo_pending);self.assertIs(frame,frozen);calls.append((x,y))
+            return types.SimpleNamespace(entity_id='lamp-A',part_id='globe',state='broken',metadata={'prop_kind':'field_lantern'})
+        bridge.decide_demo_shot=close;bridge.field_props=types.SimpleNamespace(hit=damage)
+        modules={'field_props':types.SimpleNamespace(scene_shot_outcome=lambda *args,**kw:dict(kind='prop')),
+                 'enemy_system':types.SimpleNamespace(ray_from_screen=lambda *args:((0,0,0),(0,0,1)))}
+        with patch.dict(sys.modules,modules):bridge._verdict((31.25,64.75),'camera')
+        self.assertEqual(calls,[(31.25,64.75)]);self.assertEqual(bridge.last_scene_shot['kind'],'prop')
 
     def test_restart_requires_fresh_reference_and_clears_old_texture(self):
         bridge = Bridge.__new__(Bridge)

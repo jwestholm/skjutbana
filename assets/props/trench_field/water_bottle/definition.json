@@ -1,0 +1,44 @@
+{
+  "label": "Vattenflaska \u2014 PET",
+  "span_m": 0.6,
+  "height_m": 0.31,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [
+        "cap"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "punctured"
+    },
+    "cap": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "water_bottle/water_bottle.glb",
+  "animation_3d": "break",
+  "authoring": "trench_field_props.blend",
+  "projection": {
+    "right": [
+      0.8384436368942261,
+      -1.3096162376768916e-08,
+      -0.5449883341789246
+    ],
+    "up": [
+      -0.2120286375284195,
+      0.9212158918380737,
+      -0.32619795203208923
+    ],
+    "center": [
+      0,
+      0.1426,
+      0
+    ],
+    "span_m": 0.6
+  }
+}

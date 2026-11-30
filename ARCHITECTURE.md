@@ -1,5 +1,39 @@
 # Architecture
 
+## Shared prop presentation and debris mechanics — 2026-11-30
+
+`game_objects.props` extends the existing GameObject composition model with a
+small asset factory and scene-owned effect bridge. Catalog definitions are shared;
+identity, durability, state and released pieces are per instance. Frozen projected
+part silhouettes remain ordinary HitShapes. 3D games must supply their actual
+shot-time projection and mesh/ray occlusion, rather than reuse a 2D sprite mask
+as physical depth. Neither props nor their physics may create measured hit XY.
+
+`PropEffects` observes existing object.broken events and queues them. Games flush
+that queue only after their physical query/protected POST window has ended.
+`DebrisPhysics` then advances bounded metre/Y-up boxes at a fixed step against
+the game's floor-height callback. It is an opt-in effects service, separate from
+GameObject authority; DYNAMIC target motion/body-body/wall collision remain outside
+this first floor-contact implementation. `draw_prop_debris` and
+`fragment_transforms` are alternate 2D/3D presentations of the same body state.
+Light descriptors are derived from each instance's remaining functional parts.
+
+The first live consumer is Skjutprylar. Its existing frozen-frame/OBJECT decision
+and scoring path is retained; only selected prop damage releases presentation.
+During live/processing windows debris remains static. A separate local mouse-only
+preview and engine-sampled Blender review do not start camera/audio capture or
+certify physical hit detection. The trench adapter `field_props.py` now explicitly
+places selected existing seeded decorations and lamps, reads the same GLBs, and
+adds immutable part triangles to each presented FrozenEnemyFrame. Exact 3D mesh
+intersection selects a frozen triangle; its projection follows the existing
+pixel-centre convention, and ObjectManager applies generation-checked damage.
+The camera bridge closes the shot window before releasing physics. Scene results
+preserve enemy/prop/background/miss/unresolved separately from enemy scoring.
+Frozen prop search circles are secondary to enemy regions; they are search bounds,
+never damage hitboxes. Detector thresholds and experimental flags are unchanged.
+This region-scope extension has offline synthetic checks, not new physical accuracy
+measurements. Terrain/walls and remaining baked props are inventoried separately.
+
 ## PoseWithGuns / Kinect boundary — 2026-11-26
 
 `posewithguns/` is a standalone package. It runs in its own venv (`~/.venvs/posewithguns`) and owns the Kinect v1
