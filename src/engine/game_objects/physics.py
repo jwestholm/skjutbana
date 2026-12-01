@@ -144,29 +144,57 @@ class DebrisPhysics:
         b.orientation/=np.linalg.norm(b.orientation)
         rot=rotation_matrix(b.orientation)
         inv_i=(rot*b._inverse_inertia)@rot.T
-        corners=b.corners();heights=np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in corners])
+        corners=b._local_corners@rot.T+b.position
+        heights=np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in corners])
         gaps=corners[:,1]-heights;touch=float(gaps.min())<.002
         if touch:
             # Correct the actual rotated support, never just the body's origin.
             penetration=max(0.,-float(gaps.min()))
             b.position[1]+=penetration+.00005
             contacts=np.flatnonzero(gaps<.004)
+            if len(contacts)>4:
+                # All mesh points still determine penetration/support. Four
+                # well-spaced real contacts suffice for the impulse manifold;
+                # dense coplanar shard meshes must not multiply solver work.
+                footprint=corners[contacts][:,(0,2)]
+                selected=[int(np.argmin(gaps[contacts]))]
+                distances=np.full(len(contacts),np.inf)
+                for _ in range(3):
+                    delta=footprint-footprint[selected[-1]]
+                    distances=np.minimum(distances,np.sum(delta*delta,axis=1))
+                    distances[selected]=-1.
+                    selected.append(int(np.argmax(distances)))
+                contacts=contacts[selected]
+            inverse_mass=1/b.mass
+            # Tiny vector allocations dominated dense shard contacts. Keep the
+            # sequential impulse equations in scalar locals, then write back.
+            arms=(b._local_corners[contacts]@rot.T).tolist()
+            i00,i01,i02,i10,i11,i12,i20,i21,i22=inv_i.ravel().tolist()
+            v0,v1,v2=b.velocity.tolist();w0,w1,w2=b.angular_velocity.tolist()
             for _ in range(2):
-                for index in contacts:
-                    arm=rot@b._local_corners[index]
-                    point_velocity=b.velocity+_cross(b.angular_velocity,arm)
-                    normal=np.array((0.,1.,0.));vn=float(point_velocity[1])
+                for rx,ry,rz in arms:
+                    p0=v0+w1*rz-w2*ry
+                    vn=v1+w2*rx-w0*rz
+                    p2=v2+w0*ry-w1*rx
                     if vn>=0:continue
-                    effective=1/b.mass+normal@_cross(inv_i@_cross(arm,normal),arm)
+                    q0=-rz*i00+rx*i02;q1=-rz*i10+rx*i12;q2=-rz*i20+rx*i22
+                    effective=inverse_mass+q2*rx-q0*rz
                     bounce=b.restitution if vn<-.35 else 0.
                     impulse=-(1+bounce)*vn/max(effective,1.e-9)
-                    j=normal*impulse;b.velocity+=j/b.mass;b.angular_velocity+=inv_i@_cross(arm,j)
-                    tangent=point_velocity.copy();tangent[1]=0.;speed=np.linalg.norm(tangent)
+                    v1+=impulse*inverse_mass
+                    w0+=q0*impulse;w1+=q1*impulse;w2+=q2*impulse
+                    speed=math.hypot(p0,p2)
                     if speed>1.e-8:
-                        tangent/=speed
-                        denom=1/b.mass+tangent@_cross(inv_i@_cross(arm,tangent),arm)
+                        tx,tz=p0/speed,p2/speed
+                        t0,t1,t2=ry*tz,rz*tx-rx*tz,-ry*tx
+                        q0=i00*t0+i01*t1+i02*t2
+                        q1=i10*t0+i11*t1+i12*t2
+                        q2=i20*t0+i21*t1+i22*t2
+                        denom=inverse_mass+t0*q0+t1*q1+t2*q2
                         friction=min(speed/max(denom,1.e-9),b.friction*impulse)
-                        j=-tangent*friction;b.velocity+=j/b.mass;b.angular_velocity+=inv_i@_cross(arm,j)
+                        v0-=tx*friction*inverse_mass;v2-=tz*friction*inverse_mass
+                        w0-=q0*friction;w1-=q1*friction;w2-=q2*friction
+            b.velocity[:]=(v0,v1,v2);b.angular_velocity[:]=(w0,w1,w2)
             b.velocity*=math.exp(-3.*dt);b.angular_velocity*=math.exp(-12.*dt)
         local_spin=rot.T@b.angular_velocity
         # Thin shards have tiny inertia: angular-speed alone keeps them

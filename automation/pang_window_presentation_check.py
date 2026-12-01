@@ -16,6 +16,7 @@ def main():
     args=parser.parse_args();out=Path(args.output);out.mkdir(parents=True,exist_ok=False)
     os.environ['SDL_FRAMEBUFFER_ACCELERATION']='0'
     os.environ['SDL_AUDIODRIVER']='dummy'
+    if os.environ.get('DISPLAY'):os.environ['SDL_VIDEODRIVER']='x11'
     os.environ['SKJUTBANA_PANG_ROOM_HISTORY']=str(out/'history.json')
     import cv2
     import numpy as np
@@ -26,6 +27,7 @@ def main():
     from src.engine.scenes.overlay_scene import OverlayScene
     from src.engine.display_window import display_window
     pygame.init();screen=pygame.display.set_mode((800,600))
+    assert pygame.display.get_driver() not in ('dummy','offscreen'), 'real desktop video driver required'
     pygame.display.set_caption('PANG presentation regression')
     window=display_window();window.position=(100,100)
     game=LightTargetsGame(None,screen.get_rect());game.on_enter()
@@ -35,6 +37,7 @@ def main():
         scene.update(1/30);scene.render(screen);pygame.display.flip()
         scene.on_frame_presented(time.time());pygame.event.pump()
     def capture(name):
+        window.show();window.focus()
         for _ in range(5):draw();time.sleep(.05)
         expected=pygame.surfarray.array3d(screen).transpose(1,0,2).copy()
         actual=np.asarray(ImageGrab.grab())[:,:,:3].copy()

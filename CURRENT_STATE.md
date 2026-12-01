@@ -1,3 +1,39 @@
+## 2026-12-01 — Remove PANG animation stalls
+
+- Profiling twelve forced kitchen reaction frames found 8.207 of 9.176 seconds
+  in 888 JSON round-trips of caller-owned prop definitions. RoomMeshes now owns
+  one definition copy per kind; the shared catalog/instance state stays separate.
+- Keep framebuffer RGBA premultiplied and composite with SDL's matching blend
+  mode, and read a single R32F part-ID channel instead of four. Seven-room
+  before/after screenshots differed by at most one 8-bit colour step; simulated
+  visible window/lamp hits still passed in every room.
+- Cache unchanged settled meshes; include actual intact fish animation in the
+  cache key, but stop advancing released fish metadata. Fixed/protected frames
+  retain ordinary immutable visible-part HitShapes. Detector policy is unchanged.
+- Engine contact impulses now avoid repeated tiny vector allocations. All mesh
+  samples still determine penetration; at most four well-spaced real contacts
+  solve impulses, preventing dense coplanar meshes from multiplying work. The
+  fixed 120 Hz step, gravity, time scale, floor/shelf geometry and debris count
+  are retained. Dense rotating glass lands without penetration and sleeps.
+- New reproducible benchmark: `python3 -m automation.pang_room_performance
+  --output /tmp/NEW_RUN --window --frames 120`; optional `--baseline-ref ed573a3e`
+  loads the prior presentation code in that benchmark process only. Tests use
+  simulated hits and a fixed animation clock, not a physical detector accuracy
+  measurement or a full camera/audio workload FPS certification.
+- Desktop GTX 1070 run `/tmp/pang_perf_desktop_scalar_final_20261201/` measured
+  median frame costs 8.6 ms (window), 28.8 ms (39-piece aquarium), 22.4 ms (lamp).
+  Aquarium contact bursts remain heavier (p95 71.6 ms); no constant-60-FPS claim.
+  The final support lookup also avoids per-sample dictionary/list construction.
+- All 87 asset/game/physics/desktop/physical-query regression tests passed
+  (87.076 s), including unchanged warm-render part IDs and protected-frame
+  pixel freeze. Log: `/tmp/pang_perf_final2_regression_20261201.log`.
+- A final desktop screenshot check could not certify visible presentation: its
+  intro capture contained the desktop wallpaper rather than the test window,
+  even after requesting focus and explicit X11. Runs are preserved at
+  `/tmp/pang_perf_window_x11_final_20261201/`. This is not recorded as a pass;
+  the earlier SDL presentation fix remains unchanged. Benchmark window mode
+  now records the SDL driver and rejects dummy/offscreen drivers.
+
 ## 2026-12-01 — Fix stale PANG intro in the actual SDL window
 
 - Reproduced Enter advancing PANG to live while the real desktop window kept

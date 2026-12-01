@@ -37,14 +37,20 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
         self.program['albedo']=0;self.program['scene_depth']=1
         self.color=self.ctx.texture(size,4);self.depth=self.ctx.depth_renderbuffer(size)
         self.fbo=self.ctx.framebuffer([self.color],self.depth)
-        self.ids=self.ctx.texture(size,4,dtype='f4');self.id_fbo=self.ctx.framebuffer([self.ids],self.depth)
+        self.ids=self.ctx.texture(size,1,dtype='f4');self.id_fbo=self.ctx.framebuffer([self.ids],self.depth)
         self.fixed=self.ctx.texture(size,1,dtype='f4');self.fixed.filter=(moderngl.NEAREST,moderngl.NEAREST)
-        self.models={};self.triangles={};self.last_key=None;self.image=None
+        self.models={};self.triangles={};self.definitions={};self.last_key=None;self.image=None
+
+    def definition(self,kind):
+        # prop_definition deliberately returns a deep caller-owned copy. Keep
+        # one per renderer rather than JSON-copying every part on every frame.
+        if kind not in self.definitions:self.definitions[kind]=prop_definition(kind)
+        return self.definitions[kind]
 
     def model(self,kind,damaged=False):
         key=(kind,damaged)
         if key not in self.models:
-            spec=prop_definition(kind);path=spec['damaged_model_3d'] if damaged else spec['model_3d']
+            spec=self.definition(kind);path=spec['damaged_model_3d'] if damaged else spec['model_3d']
             self.models[key]=self.PropModel(self.ctx,self.program,ASSET_ROOT/path)
         return self.models[key]
 
@@ -65,7 +71,7 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
         for obj in objects:
             if obj.metadata.get('prop_released') or not obj.visible:continue
             code+=1;code_to_obj[code]=obj
-            kind=obj.metadata['prop_kind'];spec=prop_definition(kind)
+            kind=obj.metadata['prop_kind'];spec=self.definition(kind)
             damaged=bool(obj.damage_model.depleted and spec['parts'][obj.part_id].get('damaged_sprite'))
             model=self.model(kind,damaged)
             heading=obj.metadata.get('prop_heading',0.);root=np.eye(4)
@@ -104,11 +110,11 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
         for record in sorted(transparent,key=lambda r:np.linalg.norm(r[0][:3,3]-eye),reverse=True):draw(record)
         self.fbo.depth_mask=True;self.ctx.disable(moderngl.BLEND)
         rgba=np.frombuffer(self.fbo.read(components=4),np.uint8).reshape(self.size[1],self.size[0],4)[::-1].copy()
-        alpha=rgba[:,:,3].astype('f4')/255
-        rgba[:,:,:3]=np.clip(rgba[:,:,:3]/np.maximum(alpha[:,:,None],1e-8),0,255).astype('uint8')
+        # GPU blending already produces premultiplied RGBA. SDL can composite
+        # it directly, avoiding full-frame float conversion/unpremultiplication.
         self.id_fbo.use();self.id_fbo.depth_mask=True;self.id_fbo.clear(0,0,0,0,depth=1);self.program['id_mode'].value=1
         for record in records:draw(record)
-        ids=np.frombuffer(self.id_fbo.read(components=4,dtype='f4'),np.float32).reshape(self.size[1],self.size[0],4)[::-1,:,0].copy()
+        ids=np.frombuffer(self.id_fbo.read(components=1,dtype='f4'),np.float32).reshape(self.size[1],self.size[0])[::-1].copy()
         ids[:64]=0  # PANG's opaque HUD is not a displayed target surface.
         self.id_buffer=ids
         self.object_codes={o.object_id:code for code,o in code_to_obj.items()}
@@ -116,7 +122,7 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
             g=obj.geometry;x,y,w,h=map(round,(g.x,g.y,g.width,g.height))
             mask=ids[y:y+h,x:x+w]==identity
             if mask.shape!=(h,w):raise ValueError('Projected prop outside room viewport')
-            shape=_mask_shape(mask) if prop_definition(obj.metadata['prop_kind'])['parts'][obj.part_id].get('selectable',True) else None
+            shape=_mask_shape(mask) if self.definition(obj.metadata['prop_kind'])['parts'][obj.part_id].get('selectable',True) else None
             if shape is not None:
                 from dataclasses import replace
                 shape=replace(shape,touch_radius=obj.metadata.get('prop_touch_radius',0.))

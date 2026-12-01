@@ -244,6 +244,13 @@ class HomePropsTests(unittest.TestCase):
                 for item in game.items:
                     self.assertTrue(any(game.manager.get(oid).hittable for oid in item['parts'].values()),(room['id'],item['kind']))
                 game.phase='live';game.render(surface);before=pygame.surfarray.array3d(surface).copy()
+                # Warm animation frames must reuse definitions without changing
+                # displayed silhouettes or their frozen physical-query shapes.
+                from unittest.mock import patch
+                ids=game.art._meshes.id_buffer.copy()
+                with patch('content.games.home_room_meshes.prop_definition',side_effect=AssertionError('definition copied in warm render')):
+                    game.art._refresh_meshes()
+                np.testing.assert_array_equal(ids,game.art._meshes.id_buffer)
                 game._frozen=surface.copy();game.phase='waiting';game.render(surface)
                 np.testing.assert_array_equal(before,pygame.surfarray.array3d(surface))
                 self.assertFalse(game.art._meshes.id_buffer[:64].any())

@@ -9,6 +9,18 @@ from src.engine.game_objects.props import spawn_prop,PropEffects,active_prop_lig
 from src.engine.game_objects.physics import DebrisPhysics,DebrisBody
 
 class PhysicsTests(unittest.TestCase):
+    def test_dense_mesh_shard_lands_and_sleeps_without_penetration(self):
+        points=np.array([(x,y,z) for x in np.linspace(-.2,.2,7)
+                         for z in np.linspace(-.13,.13,7) for y in (-.003,.003)])
+        world=DebrisPhysics()
+        shard=world.add(DebrisBody('dense glass',[0,1.3,0],[.2,.003,.13],
+                                  angular_velocity=[1.2,.6,2.1],contact_points=points))
+        for _ in range(600):world.update(1/60)
+        self.assertTrue(shard.sleeping)
+        self.assertGreaterEqual(shard.corners()[:,1].min(),-1e-5)
+        self.assertLess(shard.corners()[:,1].min(),.003)
+        self.assertAlmostEqual(np.linalg.norm(shard.orientation),1.,places=8)
+
     def test_rotating_piece_falls_from_height_and_sleeps_on_actual_corners(self):
         world=DebrisPhysics();body=world.add(DebrisBody('lamp shard',[0,1.7,0],[.04,.07,.005],angular_velocity=[1,2,3]))
         for _ in range(600):world.update(1/60)

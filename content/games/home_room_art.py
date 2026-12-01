@@ -187,9 +187,15 @@ class HomeRoomArt:
         if self.effects:self.effects.close()
         self.manager=manager
         surfaces=tuple(self.room_spec.get('surfaces',[]))
+        supports=sorted(((float(s['height']),*s['bounds'],
+                          *s.get('center',(0.,0.)),s['radius']**2 if s.get('shape')=='circle' else None)
+                         for s in surfaces),key=lambda s:s[0],reverse=True)
         def support_height(x,z,ceiling=float('inf')):
             # Engine Y-up Z maps to negative Blender Y.
-            return max([0.]+[float(s['height']) for s in surfaces if s['height']<=ceiling and s['bounds'][0]<=x<=s['bounds'][1] and s['bounds'][2]<=-z<=s['bounds'][3] and (s.get('shape')!='circle' or (x-s['center'][0])**2+(-z-s['center'][1])**2<=s['radius']**2)])
+            y=-z
+            for height,lo,hi,bottom,top,cx,cy,radius2 in supports:
+                if height<=ceiling and lo<=x<=hi and bottom<=y<=top and (radius2 is None or (x-cx)**2+(y-cy)**2<=radius2):return max(0.,height)
+            return 0.
         self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85,surface_height=support_height if self.room_spec.get('camera') else None))
         self._effect_time=None
         for item in items:
@@ -214,7 +220,7 @@ class HomeRoomArt:
         else:refresh_prop_visible_shapes(manager.objects)
 
     def _mesh_state(self):
-        return (tuple((o.object_id,o.damage_model.depleted,o.metadata.get('prop_released'),o.visible,tuple(tuple(p) for p in o.metadata.get('prop_impacts',()))) for o in self.manager.objects),tuple((b.body_id,b.position.tobytes(),b.orientation.tobytes()) for b in self.effects.physics.bodies.values()))
+        return (tuple((o.object_id,o.damage_model.depleted,o.metadata.get('prop_released'),o.visible,o.metadata.get('prop_animation_frame'),tuple(tuple(p) for p in o.metadata.get('prop_impacts',()))) for o in self.manager.objects),tuple((b.body_id,b.position.tobytes(),b.orientation.tobytes()) for b in self.effects.physics.bodies.values()))
 
     def _refresh_meshes(self):
         vp,eye,forward=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
@@ -243,13 +249,13 @@ class HomeRoomArt:
             self._effect_time=now;dt=min(.1,dt);self._animation_time+=dt
             self.effects.flush();self.effects.physics.update(dt)
             for obj in self.manager.objects:
-                if obj.metadata.get('prop_kind')=='home_aquarium':obj.metadata['prop_animation_frame']=int(self._animation_time*30)%120
-            if self.room_spec.get('camera'):self._refresh_meshes()
-            else:refresh_prop_visible_shapes(self.manager.objects)
+                if obj.metadata.get('prop_kind')=='home_aquarium' and obj.part_id=='fish' and obj.active and not obj.metadata.get('prop_released'):
+                    obj.metadata['prop_animation_frame']=int(self._animation_time*30)%120
+            if not self.room_spec.get('camera'):refresh_prop_visible_shapes(self.manager.objects)
         else:self._effect_time=None
         if self.room_spec.get('camera'):
             if self._mesh_key!=self._mesh_state():self._refresh_meshes()
-            surface.blit(self._mesh_image,(0,0));return
+            surface.blit(self._mesh_image,(0,0),special_flags=pygame.BLEND_PREMULTIPLIED);return
         # Live target pixels stay in front of frozen decorative debris. Moving
         # debris may cross them only in the closed post-decision presentation.
         if frame is None:draw_prop_debris(surface,self.effects.physics,occlusion_depth=self._background_depth)
