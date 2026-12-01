@@ -19,6 +19,36 @@ from src.engine.game_objects.physics import DebrisBody,DebrisPhysics
 ROOT=Path(__file__).resolve().parents[1]/'assets/props/home_rooms'
 
 class HomePropsTests(unittest.TestCase):
+    def test_lamp_shade_keeps_instance_colour_and_broken_bulb_is_not_luminous(self):
+        from content.games.home_room_meshes import RoomMeshes
+        from src.engine.game_objects import WorldPlacement
+        from src.engine.game_objects.physics import DebrisPhysics
+        meshes=RoomMeshes((400,400));manager=ObjectManager();effects=PropEffects(manager,DebrisPhysics())
+        try:
+            parts=spawn_prop(manager,'home_ceiling_linen','black pendant',ObjectGeometry(0,0,400,400),
+                             world=WorldPlacement(world_x_m=0.,world_y_m=0.,world_z_m=0.))
+            for obj in parts:obj.metadata['room_part_tints']={'shade':[.018,.021,.023,1.]}
+            def render():
+                return meshes.render(manager.objects,effects.physics,np.diag((1.,1.,-1.,1.)),np.array((0.,.4,2.)),
+                                     np.array((0.,0.,-1.)),np.full((400,400),np.inf))
+            intact=render();before=pygame.surfarray.array3d(intact).transpose(1,0,2)
+            shade=next(o for o in parts if o.part_id=='shade');bulb=next(o for o in parts if o.part_id=='bulb')
+            bulb_mask=meshes.id_buffer==meshes.object_codes[bulb.object_id]
+            shade_mask=meshes.id_buffer==meshes.object_codes[shade.object_id]
+            self.assertTrue(bulb_mask.any());self.assertTrue(shade_mask.any())
+            # Opaque exterior edges have fractional colour coverage, while
+            # ownership is still an integer part ID at the pixel centre.
+            alpha=pygame.surfarray.array_alpha(intact).T
+            self.assertTrue(((alpha>0)&(alpha<255)).any())
+            y,x=np.argwhere(shade_mask)[len(np.argwhere(shade_mask))//2]
+            manager.resolve_hit(S(game_x=x+.5,game_y=y+.5))
+            self.assertFalse(active_prop_lights(manager.objects))
+            effects.flush();broken=render()
+            after=pygame.surfarray.array3d(broken).transpose(1,0,2)
+            self.assertLess(float(after[bulb_mask].mean()),float(before[bulb_mask].mean())*.75)
+            self.assertGreater(int(((after.max(2)<80)&shade_mask).sum()),int(shade_mask.sum())//5)
+        finally:effects.close();meshes.close()
+
     @classmethod
     def setUpClass(cls):
         pygame.init();pygame.display.set_mode((800,600))

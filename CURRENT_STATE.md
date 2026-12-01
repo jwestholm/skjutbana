@@ -1,3 +1,33 @@
+## 2026-12-01 — Smooth PANG prop edges and repair lamp presentation
+
+- Reviewed the seven actual room renders and their broken-ceiling-light states.
+  Dynamic GLB props had binary colour edges against Cycles-filtered architecture.
+  Their colour pass now resolves up to 4x MSAA using premultiplied RGBA (2x on
+  software renderers). The single-sampled R32F part-ID pass remains at actual
+  game pixel centres; IDs, physical XY and frozen-query mechanics are not
+  derived from blended colours.
+- Shade interiors now use the visible face normal. Released parts inherit their
+  instance's shade tint (the black living pendant previously became pale when
+  detached). Broken bulb/TV/monitor fragments no longer retain emission, and
+  intact electrical surfaces lose emission when their required parts fail.
+- The shared GLB loader exposes existing roughness/metallic values without
+  changing its draw contract or trench shading. PANG uses them for subtle
+  material highlights. This is lightweight presentation, not a full PBR renderer.
+- Seven-room window/ceiling simulated-hit previews passed at
+  `/tmp/pang_aa_materials_final_20261201/`. A real-render regression checks
+  fractional edge coverage, a detached black shade retaining its colour and
+  a broken bulb's displayed brightness falling. No physical accuracy claim.
+- Initial same-size software reaction benchmark (24 frames per case, llvmpipe)
+  showed 4x AA added about 7–9 ms per measured frame on average. Software
+  rendering therefore uses 2x; hardware rendering retains 4x. Baseline evidence:
+  `/tmp/pang_aa_perf_before_20261201/`; initial 4x evidence:
+  `/tmp/pang_aa_perf_after_20261201/`. These are presentation-cost checks,
+  not whole-application/GPU/projector accuracy/performance certification.
+- All 96 household/physics/desktop/physical-query/trench-prop regressions passed
+  (83.893 s): `/tmp/pang_aa_final_regressions_20261201.log`. The final software
+  AA fallback is also covered by focused lamp and seven-room frozen-frame tests
+  in `/tmp/pang_aa2_final_tests_20261201.log`.
+
 ## 2026-12-01 — Remove PANG animation stalls
 
 - Profiling twelve forced kitchen reaction frames found 8.207 of 9.176 seconds

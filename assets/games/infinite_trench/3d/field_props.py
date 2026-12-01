@@ -105,7 +105,7 @@ class PropModel:
                     _compose(n.get('translation',(0,0,0)),n.get('rotation',(0,0,0,1)),n.get('scale',(1,1,1))))
                 matrices[i]=matrix(parents[i])@local if i in parents else local
             return matrices[i]
-        textures={};self.draws=[];self.triangles={};self.node_part={};self.rest={};self.resources=[]
+        textures={};self.draws=[];self.triangles={};self.node_part={};self.rest={};self.resources=[];self.surface_materials={}
         for ni,n in enumerate(nodes):
             if 'mesh' not in n:continue
             name=n['name'];part=n.get('extras',{}).get('prop_part')
@@ -126,6 +126,7 @@ class PropModel:
                     tex=ctx.texture(im.size,4,im.tobytes());tex.build_mipmaps();textures[image_index]=tex;self.resources.append(tex)
                 vb=ctx.buffer(np.column_stack((pos,normal,uv)).astype('f4').tobytes());ib=ctx.buffer(indices.tobytes())
                 vao=ctx.vertex_array(program,[(vb,'3f 3f 2f','position','normal','uv')],ib)
+                self.surface_materials[vao.glo]=(float(pbr.get('roughnessFactor',1.)),float(pbr.get('metallicFactor',1.)))
                 self.resources.extend((vb,ib,vao));self.draws.append((name,part,vao,textures[image_index],color,tuple(emission)))
                 self.triangles.setdefault(name,[]).append(pos[indices].reshape(-1,3,3))
         self.triangles={k:np.concatenate(v) for k,v in self.triangles.items()}

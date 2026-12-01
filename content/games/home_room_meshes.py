@@ -20,23 +20,35 @@ class RoomMeshes:
         fragment='''#version 330
 uniform sampler2D albedo,scene_depth;uniform vec4 color;
 uniform vec3 emission,eye,forward;uniform int id_mode;uniform float object_id;
+uniform vec2 surface_material;
 uniform int lamp_count;uniform vec3 lamp_positions[8];
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
 void main(){vec4 c=texture(albedo,texcoord)*color;if(c.a<.005)discard;
 float depth=dot(wp-eye,forward);float fixed_depth=texelFetch(scene_depth,ivec2(gl_FragCoord.xy),0).r;
 if(depth>fixed_depth+.012)discard;
 if(id_mode!=0){frag=vec4(object_id,0,0,1);return;}
-vec3 n=normalize(wn);
+vec3 n=normalize(wn);if(!gl_FrontFacing)n=-n;
 if(c.a<.999){float rim=pow(1.-abs(dot(n,normalize(eye-wp))),5.);frag=vec4(mix(c.rgb,vec3(.95),rim*.35),min(1.,c.a+rim*.15));return;}
 float key=max(dot(n,normalize(vec3(-.8,1.,.35))),0.);
 vec3 light=vec3(.48+.48*key+.12*max(n.y,0.));
 for(int i=0;i<lamp_count;i++){vec3 d=lamp_positions[i]-wp;float r=length(d);light+=vec3(1.,.72,.43)*max(dot(n,normalize(d)),.1)*.35/(1.+r*r);}
-frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
+float roughness=clamp(surface_material.x,.15,1.);float metal=surface_material.y;
+vec3 half_dir=normalize(normalize(vec3(-.8,1.,.35))+normalize(eye-wp));
+float highlight=pow(max(dot(n,half_dir),0.),mix(100.,4.,roughness));
+vec3 sheen=mix(vec3(.035),c.rgb,metal)*highlight*.35;
+frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
 '''
         self.program=self.ctx.program(vertex_shader=VERT,fragment_shader=fragment)
         self.program['albedo']=0;self.program['scene_depth']=1
         self.color=self.ctx.texture(size,4);self.depth=self.ctx.depth_renderbuffer(size)
         self.fbo=self.ctx.framebuffer([self.color],self.depth)
+        # Smooth colour coverage only. Part IDs stay single-sampled at the
+        # actual game pixel centres, preserving exact physical-query ownership.
+        software=any(name in self.ctx.info.get('GL_RENDERER','').lower() for name in ('llvmpipe','softpipe','software'))
+        self.samples=min(2 if software else 4,self.ctx.max_samples)
+        self.smooth_color=self.ctx.renderbuffer(size,components=4,samples=self.samples)
+        self.smooth_depth=self.ctx.depth_renderbuffer(size,samples=self.samples)
+        self.smooth_fbo=self.ctx.framebuffer([self.smooth_color],self.smooth_depth)
         self.ids=self.ctx.texture(size,1,dtype='f4');self.id_fbo=self.ctx.framebuffer([self.ids],self.depth)
         self.fixed=self.ctx.texture(size,1,dtype='f4');self.fixed.filter=(moderngl.NEAREST,moderngl.NEAREST)
         self.models={};self.triangles={};self.definitions={};self.last_key=None;self.image=None
@@ -65,6 +77,8 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
         self.program['vp'].write(np.asarray(vp,'f4').T.tobytes());self.program['eye'].value=tuple(eye);self.program['forward'].value=tuple(forward)
         self.fixed.write(np.flipud(background_depth).astype('f4').tobytes());self.fixed.use(1)
         lights=active_prop_lights(objects);positions=[l['position_m'] for l in lights[:8]]
+        lit_instances={light['instance_id'] for light in lights}
+        object_sources={obj.object_id:obj for obj in objects}
         self.program['lamp_count'].value=len(positions)
         self.program['lamp_positions'].write(np.array(positions+[[0,0,0]]*(8-len(positions)),'f4').tobytes())
         records=[];code_to_obj={};code=0
@@ -80,35 +94,44 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
             for name,part,vao,tex,color,emission in model.draws:
                 if part!=obj.part_id:continue
                 tint=obj.metadata.get('room_part_tints',{}).get(part)
+                if spec.get('light') and obj.entity_id not in lit_instances:emission=(0.,0.,0.)
                 local=model.rest[name].copy()
                 if spec['parts'][part].get('animation')=='swim':
                     nodes=[f['node'] for f in spec['parts'][part]['fragments']]
                     offset,flip=_swim_pose(nodes.index(name) if name in nodes else 0,obj.metadata.get('prop_animation_frame',0))
                     local[:3,3]+=offset
                     if flip:local[:3,0]*=-1
-                records.append((root@local,vao,tex,tuple(tint) if tint else color,emission,code))
+                records.append((root@local,vao,tex,tuple(tint) if tint else color,emission,code,model.surface_materials[vao.glo]))
         for body in physics.bodies.values():
             kind=body.metadata.get('prop_kind')
             if not kind:continue
+            source=object_sources.get(body.metadata.get('object_id'))
+            tints=source.metadata.get('room_part_tints',{}) if source else {}
             for name,matrix in fragment_transforms(body):
                 model=self.model(kind)
                 if name not in model.node_part:model=self.model(kind,True)
                 for node,part,vao,tex,color,emission in model.draws:
-                    if node==name:records.append((matrix,vao,tex,color,emission,0))
+                    if node==name:
+                        # Broken electrical parts cannot keep glowing, and an
+                        # instance-coloured shade keeps its colour as it falls.
+                        if self.definition(kind).get('light'):emission=(0.,0.,0.)
+                        records.append((matrix,vao,tex,tuple(tints.get(part,color)),emission,0,model.surface_materials[vao.glo]))
         def draw(record):
-            matrix,vao,tex,color,emission,identity=record
+            matrix,vao,tex,color,emission,identity,material=record
             self.program['model'].write(np.asarray(matrix,'f4').T.tobytes());self.program['color'].value=color
             self.program['emission'].value=emission;self.program['object_id'].value=identity
+            self.program['surface_material'].value=material
             tex.use(0);vao.render()
         self.ctx.enable(moderngl.DEPTH_TEST)
-        self.fbo.use();self.fbo.depth_mask=True;self.fbo.clear(0,0,0,0,depth=1)
+        self.smooth_fbo.use();self.smooth_fbo.depth_mask=True;self.smooth_fbo.clear(0,0,0,0,depth=1)
         self.program['id_mode'].value=0;self.ctx.disable(moderngl.BLEND)
         opaque=[r for r in records if r[3][3]>=.999];transparent=[r for r in records if r[3][3]<.999]
         for record in opaque:draw(record)
         self.ctx.enable(moderngl.BLEND);self.ctx.blend_func=(moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA,moderngl.ONE,moderngl.ONE_MINUS_SRC_ALPHA)
-        self.fbo.depth_mask=False
+        self.smooth_fbo.depth_mask=False
         for record in sorted(transparent,key=lambda r:np.linalg.norm(r[0][:3,3]-eye),reverse=True):draw(record)
-        self.fbo.depth_mask=True;self.ctx.disable(moderngl.BLEND)
+        self.smooth_fbo.depth_mask=True;self.ctx.disable(moderngl.BLEND)
+        self.ctx.copy_framebuffer(self.fbo,self.smooth_fbo)
         rgba=np.frombuffer(self.fbo.read(components=4),np.uint8).reshape(self.size[1],self.size[0],4)[::-1].copy()
         # GPU blending already produces premultiplied RGBA. SDL can composite
         # it directly, avoiding full-frame float conversion/unpremultiplication.
@@ -140,5 +163,5 @@ frag=vec4(pow(max(c.rgb*light+emission,vec3(0)),vec3(1./2.2)),c.a);}
 
     def close(self):
         for model in self.models.values():model.release()
-        for obj in (self.fbo,self.id_fbo,self.color,self.ids,self.depth,self.fixed,self.program):obj.release()
+        for obj in (self.fbo,self.smooth_fbo,self.id_fbo,self.color,self.smooth_color,self.smooth_depth,self.ids,self.depth,self.fixed,self.program):obj.release()
         self.ctx.release()
