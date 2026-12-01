@@ -9,7 +9,7 @@ from content.games.home_room_projection import calibration,project,reproject_pla
 
 from src.engine.game_objects import ObjectGeometry,WorldPlacement
 from src.engine.game_objects.props import (prop_definition,spawn_prop,PropEffects,
-    prepare_prop_images,draw_prop_parts,draw_prop_debris,refresh_prop_visible_shapes,_image)
+    prepare_prop_images,draw_prop_parts,draw_prop_debris,refresh_prop_visible_shapes,_image,_part_depth)
 from src.engine.game_objects.props import reload_prop_assets
 from src.engine.game_objects.physics import DebrisPhysics
 
@@ -29,6 +29,7 @@ class HomeRoomArt:
         self.projection=calibration()
         self.distance_m=50.
         self._animation_time=0.
+        self._plate_depths={};self._placement_depths={}
         self.background=pygame.transform.smoothscale(pygame.image.load(str(ROOT/self.rooms[0]['image'])),size)
         self._plate=self.background;self._effect_time=None
 
@@ -38,17 +39,19 @@ class HomeRoomArt:
         self.room_id=room['id'];self.room_template=room['template'];self.room_spec=room
         plate_key=(room['id'],self.distance_m)
         if plate_key not in self._plates:
+            import cv2
             from PIL import Image
             image=Image.open(ROOT/room['image']).convert('RGB')
-            if room.get('reference') and room.get('depth_map'):
-                reference=room['reference']
-                if all(abs(reference['geometry'][k]-v)<1e-8 for k,v in self.projection.__dict__.items()) and room['distance_m']==reference['distance_m']:
-                    self._plates[plate_key]=pygame.transform.smoothscale(pygame.image.load(str(ROOT/room['image'])),self.size)
-                else:
-                    with np.load(ROOT/room['depth_map']) as data:depth=data['depth']
-                    self._plates[plate_key]=reproject_plate(image,depth,reference,room['distance_m'],self.size,self.projection)
-            else:self._plates[plate_key]=pygame.transform.smoothscale(pygame.image.load(str(ROOT/room['image'])),self.size)
+            with np.load(ROOT/room['depth_map']) as data:depth=data['depth']
+            reference=room['reference']
+            if all(abs(reference['geometry'][k]-v)<1e-8 for k,v in self.projection.__dict__.items()) and room['distance_m']==reference['distance_m']:
+                self._plates[plate_key]=pygame.transform.smoothscale(pygame.image.load(str(ROOT/room['image'])),self.size)
+                self._plate_depths[plate_key]=cv2.resize(depth,self.size,interpolation=cv2.INTER_NEAREST)
+            else:
+                self._plates[plate_key],self._plate_depths[plate_key]=reproject_plate(
+                    image,depth,reference,room['distance_m'],self.size,self.projection,return_depth=True)
         self.background=self._plates[plate_key];self._plate=self.background
+        self._background_depth=self._plate_depths[plate_key]
         for anchor in room['anchors']:
             x,y,px,py,depth=project(anchor['world'],room['distance_m'],self.size,self.projection)
             ground=project([anchor['world'][0],anchor['world'][1],0],room['distance_m'],self.size,self.projection)
@@ -58,13 +61,24 @@ class HomeRoomArt:
 
     def placement_anchor(self,kind,anchor):
         """Keep the actual mesh on its support and outside the rear wall."""
+        allowed=self.room_spec.get('kind_anchor_ids',{}).get(kind)
+        if allowed is not None and anchor['id'] not in allowed:return None
         anchor=json.loads(json.dumps(anchor));spec=self.objects[kind]
         bounds=spec.get('bounds_m')
         if bounds is None:
             width,depth=spec['footprint_m'];bounds=[[-width/2,-depth/2,0],[width/2,depth/2,spec['height_m']]]
         lo,hi=np.asarray(bounds);world=anchor['world']
+        # Full footprint clearance is checked against the very same surfaces
+        # emitted by the furniture recipe. A floor object cannot grow through
+        # a table/bed just because its pivot lies outside a leg.
+        if anchor['support']=='floor':
+            for surface in self.room_spec.get('floor_obstacles',[]):
+                left,right,front,back=surface
+                if world[0]+hi[0]>left and world[0]+lo[0]<right and world[1]+hi[1]>front and world[1]+lo[1]<back:return None
+        if anchor['id'] in self.room_spec.get('blocked_anchors',[]):return None
         if anchor['support']=='wall':world[1]=1.845-float(hi[1])
-        if anchor['support']!='window':world[2]-=float(lo[2])
+        if anchor['support']=='ceiling':world[2]-=float(hi[2])
+        elif anchor['support']!='window':world[2]-=float(lo[2])
         support=anchor.get('support_bounds')
         if support:
             left,right,front,back=support
@@ -73,6 +87,31 @@ class HomeRoomArt:
         ground=project([world[0],world[1],0],self.distance_m,self.size,self.projection)
         anchor.update(anchor=[x/self.size[0],y/self.size[1]],unit_height=py/self.size[1],floor_y=ground[1]/self.size[1],distance_m=distance)
         return anchor
+
+    def placement_is_visible(self,kind,anchor,geometry):
+        """Reject a spawn behind fixed furniture, rather than paint through it.
+
+        This is fictional scene placement only. Frozen hits still use the same
+        unchanged visible prop shapes; measured shot XY is never changed.
+        """
+        import cv2
+        size=(round(geometry.width),round(geometry.height));key=(kind,self.room_spec['view_id'],size)
+        if key not in self._placement_depths:
+            spec=self.objects[kind]
+            local=np.minimum.reduce([_part_depth(p['depth_map']) for p in spec['parts'].values()])
+            # Native maps contain the actual GLB front surface, including holes.
+            self._placement_depths[key]=cv2.resize(local,size,interpolation=cv2.INTER_NEAREST)
+        local=self._placement_depths[key]
+        x,y=round(geometry.x),round(geometry.y);w,h=size
+        if x<0 or y<0 or x+w>self.size[0] or y+h>self.size[1]:return False
+        # Orthographic sprite edges and rounded room projections can differ
+        # by a pixel. Test the interior, not that antialiased boundary.
+        mask=cv2.erode(np.isfinite(local).astype('uint8'),np.ones((3,3),'uint8')).astype(bool)
+        # Contact pixels at the base are allowed to meet their support. A small
+        # 2 cm tolerance covers depth rasterisation/rounded sprite positions.
+        mask=mask.copy();mask[max(0,h-2):]=False
+        occluded=mask&(self._background_depth[y:y+h,x:x+w]+.02<anchor['distance_m']+local)
+        return np.count_nonzero(occluded)<=max(2,int(np.count_nonzero(mask)*.01))
 
     def geometry(self,kind,anchor,height=None):
         spec=self.objects[kind];crop=spec['crop'];size=spec['render_size'];p=spec['projection']
@@ -89,7 +128,12 @@ class HomeRoomArt:
 
     def bind(self,manager,items,owner):
         if self.effects:self.effects.close()
-        self.manager=manager;self.effects=PropEffects(manager,DebrisPhysics(gravity=6.5,time_scale=.85))
+        self.manager=manager
+        surfaces=tuple((tuple(s['bounds']),float(s['height'])) for s in self.room_spec.get('surfaces',[]))
+        def support_height(x,z):
+            # Engine Y-up Z maps to negative Blender Y.
+            return max([0.]+[h for (left,right,front,back),h in surfaces if left<=x<=right and front<=-z<=back])
+        self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85))
         self._effect_time=None
         for item in items:
             kind=item['kind'];g=item['geometry'];anchor=item['anchor'];spec=self.objects[kind]
@@ -135,9 +179,9 @@ class HomeRoomArt:
         else:self._effect_time=None
         # Live target pixels stay in front of frozen decorative debris. Moving
         # debris may cross them only in the closed post-decision presentation.
-        if frame is None:draw_prop_debris(surface,self.effects.physics)
+        if frame is None:draw_prop_debris(surface,self.effects.physics,occlusion_depth=self._background_depth)
         draw_prop_parts(surface,self.manager.objects)
-        if frame is not None:draw_prop_debris(surface,self.effects.physics)
+        if frame is not None:draw_prop_debris(surface,self.effects.physics,occlusion_depth=self._background_depth)
 
     def close(self):
         if self.effects:self.effects.close();self.effects=None

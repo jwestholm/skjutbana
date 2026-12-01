@@ -54,9 +54,10 @@ def raster(tris,spec):
         block=depth[top:bottom,left:right_px];np.minimum(block,np.where(inside,value,np.inf),out=block)
     x,y,w,h=spec['crop'];return depth[y:y+h,x:x+w]
 
-def bake(root):
+def bake(root,*,kinds=None):
     root=Path(root);path=root/'catalog.json';catalog=json.loads(path.read_text())
     for kind,base in catalog['props'].items():
+        if kinds is not None and kind not in kinds:continue
         regular=triangles(root/base['model_3d'])
         damaged=triangles(root/base['damaged_model_3d']) if base.get('damaged_model_3d') else {}
         nodes=triangles(root/base['model_3d'],by_node=True)

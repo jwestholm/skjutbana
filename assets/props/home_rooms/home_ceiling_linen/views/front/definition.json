@@ -1,0 +1,96 @@
+{
+  "label": "Takpendel i linne",
+  "span_m": 1.52,
+  "height_m": 0.81,
+  "fps": 10,
+  "parts": {
+    "mount": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "shade",
+        "bulb"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "shade": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [
+        "bulb"
+      ],
+      "effect": "fabric_detach",
+      "terminal_state": "torn"
+    },
+    "bulb": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_ceiling_linen/home_ceiling_linen.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "ceiling"
+  ],
+  "footprint_m": [
+    0.58,
+    0.58
+  ],
+  "light": {
+    "part": "bulb",
+    "requires": [
+      "mount",
+      "shade",
+      "bulb"
+    ],
+    "offset_m": [
+      0,
+      0.075,
+      0
+    ],
+    "color": [
+      1.0,
+      0.75,
+      0.45
+    ],
+    "power": 25.0,
+    "radius_m": 2.5
+  },
+  "bounds_m": [
+    [
+      -0.29,
+      -0.29,
+      0.01
+    ],
+    [
+      0.29,
+      0.29,
+      0.82
+    ]
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.37260000000000004,
+      0
+    ],
+    "span_m": 1.52
+  },
+  "view_id": "front"
+}

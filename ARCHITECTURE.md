@@ -36,7 +36,7 @@ measurements. Terrain/walls and remaining baked props are inventoried separately
 
 ### Household pack and calibrated 2D rooms — 2026-12-01
 
-`assets/props/home_rooms` adds 100 household kinds and three authored views per
+`assets/props/home_rooms` adds 107 household kinds and three authored views per
 kind, sharing the same metre-scale GLBs and per-part damage definitions. The
 existing prop factory reads multiple catalogs; it creates no parallel object or
 hit authority. Local view-depth maps are rasterized from the same GLB triangles.
@@ -52,6 +52,18 @@ physical viewport dimensions determine each object's screen size. Static room
 plates carry real depth for reprojection when distance/calibration differs from
 their reference camera. Released debris can consume the same pinhole projection.
 These are fictional room coordinates and never replace measured physical XY.
+
+Each room has distinct fixed furniture, patterned/washable wall finishes and
+ceiling attachment points, saved separately in `home_rooms.blend`. Furniture emits finite
+support bounds/heights for spawning and the existing engine debris floor-height
+callback. Floor footprints exclude furniture; fridge/washer use dedicated bays.
+A placement check compares candidate mesh depths with the static room map so
+props are not painted through fixed furniture. The optional debris scenery mask
+uses fragment-centre depth, matching the existing approximate sprite effects;
+it is not a solid-mesh ray query and never supplies shot evidence. Ceiling
+lamps, extractor, basin/tap and toilet use the same per-part damage catalog as
+loose props. They are omitted from the background, and each lamp's light requires
+its own functional parts. Large furniture/architecture remain fixed.
 
 The native Blender recipes, bounded export timer and seven-room renderer live
 under `automation/assets`. A matching `ready.json` is written only after the

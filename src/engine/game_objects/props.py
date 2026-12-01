@@ -469,7 +469,7 @@ def _warp_debris_sprite(sprite,transform):
     rgba=np.clip(warped*255,0,255).astype('uint8')
     return pygame.image.frombuffer(rgba.tobytes(),tuple(extent),'RGBA').copy()
 
-def draw_prop_debris(surface,physics):
+def draw_prop_debris(surface,physics,*,occlusion_depth=None):
     import pygame
     for body in physics.bodies.values():
         meta=body.metadata
@@ -523,4 +523,15 @@ def draw_prop_debris(surface,physics):
                     direction=turn@up;sprite=pygame.transform.rotate(sprite,-math.degrees(math.atan2(direction@right,direction@up)))
             else:
                 direction=turn@up;sprite=pygame.transform.rotate(sprite,-math.degrees(math.atan2(direction@right,direction@up)))
-            surface.blit(sprite,sprite.get_rect(center=(round(x),round(y))))
+            rect=sprite.get_rect(center=(round(x),round(y)))
+            if occlusion_depth is not None and screen:
+                # Fragment sprites are already a presentation approximation.
+                # Compare their projected centre depth with fixed scenery so
+                # rear debris does not paint across a foreground table/sofa.
+                clipped=rect.clip(surface.get_rect())
+                if clipped.width and clipped.height:
+                    hidden=occlusion_depth[clipped.y:clipped.bottom,clipped.x:clipped.right]+.02<depth
+                    sprite=sprite.copy();alpha=pygame.surfarray.pixels_alpha(sprite)
+                    patch=alpha[clipped.x-rect.x:clipped.right-rect.x,clipped.y-rect.y:clipped.bottom-rect.y]
+                    patch[hidden.T]=0;del patch,alpha
+            surface.blit(sprite,rect)

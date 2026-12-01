@@ -1,7 +1,7 @@
 Household props for PANG and other games
 ======================================
 
-100 individually authored household object types. Color/view variants are not
+107 individually authored household object types (100 loose items + 7 fixtures). Color/view variants are not
 counted as additional types. Original project geometry and material recipes;
 no downloaded asset licenses or external asset services are required.
 
@@ -34,6 +34,7 @@ fixed walls, floors and furniture. Physics does not alter physical shot XY.
 Rebuild in live Blender (preserve other project scenes):
   runpy.run_path('automation/assets/build_home_props.py')
   runpy.run_path('automation/assets/build_home_props_extra.py')
+  runpy.run_path('automation/assets/build_home_fixtures.py')
   runpy.run_path('automation/assets/start_home_export.py',
                  init_globals={'KINDS': list(json.loads(bpy.context.scene['prop_definitions']))})
   runpy.run_path('automation/assets/finish_home_export.py')
@@ -62,3 +63,32 @@ physical detector accuracy certificate.
 These are software asset, gameplay and physics checks. They do not measure
 projector/camera physical hit accuracy. The physics solver has no body/body or
 wall collisions; 2D solid fragment views remain a presentation approximation.
+
+Distinct room architecture (2026-12-01)
+-------------------------------------
+home_rooms.blend contains seven native room scenes, separate from the prop
+library. Living/bedroom use original botanical wallpaper; study pinstripes and
+hall patterned paper/panelling. Kitchen/bathroom/utility have washable finishes.
+Furniture, rugs, curtains and ceiling fixtures vary with the room. Ceiling
+lamps, extractor, basin/tap and toilet are shared destructible props; they are
+not baked into the fixed room image. Lamp damage switches off only its own
+emitter. Large furniture, walls, floors and architectural trim remain fixed.
+Original patterns/geometry are authored here, not copied from reference photos.
+
+Support anchors match metre-scale tops: 1.50 x 0.70 m coffee table (0.42 m high),
+1.80 x 0.90 m dining table and 1.70 x 0.70 m desk (both 0.74 m high). Floor
+footprints exclude furniture, appliances and large bedroom/living furniture
+use dedicated bays, and
+spawn placement rejects substantial occlusion by the fixed scene depth map.
+Optional kinds are resampled when no legal bay fits the current distance;
+backtracking places kinds with the fewest actual candidates first.
+The shared engine height callback supplies finite table/shelf/bed/sofa contacts
+for debris; it remains a heightfield, not body/body or wall collision physics.
+
+Reference photographs, consulted for layout and material relationships only:
+- Swedish living room, floral wallpaper, sofa/table/pendant:
+  https://www.hemnet.se/bostad/villa-5rum-sodra-vi-vimmerby-kommun-syrenvagen-10-21293230
+- Prairie dining room, timber table, patterned walls and pendant:
+  https://www.vestige-home.com/portfolio/prairie-in-goshen
+- Bathroom vanity, tiles and ceiling lighting:
+  https://tiles.co.nz/tile-blog/tile-tales-behind-the-design-of-precision-homes-showhome-in-pukekohe-with-designer-alisha/

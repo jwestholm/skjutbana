@@ -1,0 +1,96 @@
+{
+  "label": "Takarmatur med lysr\u00f6r",
+  "span_m": 2.1849999999999996,
+  "height_m": 0.139,
+  "fps": 10,
+  "parts": {
+    "mount": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "shade",
+        "bulb"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "shade": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "bulb"
+      ],
+      "effect": "glass_shatter",
+      "terminal_state": null
+    },
+    "bulb": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_ceiling_linear/home_ceiling_linear.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "utility",
+  "supports": [
+    "ceiling"
+  ],
+  "footprint_m": [
+    1.15,
+    0.178
+  ],
+  "light": {
+    "part": "bulb",
+    "requires": [
+      "mount",
+      "shade",
+      "bulb"
+    ],
+    "offset_m": [
+      0,
+      0.047,
+      0
+    ],
+    "color": [
+      1.0,
+      0.75,
+      0.45
+    ],
+    "power": 25.0,
+    "radius_m": 2.5
+  },
+  "bounds_m": [
+    [
+      -0.575,
+      -0.098,
+      0.036
+    ],
+    [
+      0.575,
+      0.08,
+      0.175
+    ]
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.06394000000000001,
+      0
+    ],
+    "span_m": 2.1849999999999996
+  },
+  "view_id": "iso_left"
+}

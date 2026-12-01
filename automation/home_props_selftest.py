@@ -26,7 +26,7 @@ class HomePropsTests(unittest.TestCase):
 
     def test_hundred_distinct_models_three_views_and_existing_resources(self):
         from automation.assets.bake_prop_depths import triangles
-        self.assertEqual(len(self.catalog),100)
+        self.assertGreaterEqual(len(self.catalog),100)
         for kind,spec in self.catalog.items():
             with self.subTest(kind=kind):
                 self.assertEqual(set(spec['views']),{'iso_left','iso_right','front'})
@@ -80,6 +80,10 @@ class HomePropsTests(unittest.TestCase):
                         for x in range(3,320,17):
                             count=sum(shape_contains(p.shape_snapshot(),x,y) for p in parts if p.hittable)
                             self.assertLessEqual(count,1,(kind,view,x,y))
+            # Hundreds of native RGBA/depth maps are inspected sequentially;
+            # retain only this kind rather than the whole catalog's bitmaps.
+            from src.engine.game_objects.props import _image,_part_depth
+            _visible_shapes.cache_clear();_image.cache_clear();_part_depth.cache_clear()
 
     def test_tv_screen_goes_dark_only_in_its_own_instance(self):
         m=ObjectManager();effects=PropEffects(m)
@@ -96,6 +100,31 @@ class HomePropsTests(unittest.TestCase):
             self.assertEqual([x['instance_id'] for x in active_prop_lights(m.objects)],['b'])
             self.assertTrue(effects.physics.bodies)
         finally:effects.close()
+
+    def test_room_fixtures_break_and_only_the_shot_lamp_goes_dark(self):
+        targets={'home_ceiling_linen':'shade','home_ceiling_metal':'shade',
+                 'home_ceiling_opal':'shade','home_ceiling_linear':'shade',
+                 'home_extractor_hood':'case','home_basin_tap':'basin','home_toilet':'bowl'}
+        for kind,part in targets.items():
+            with self.subTest(kind=kind):
+                manager=ObjectManager();effects=PropEffects(manager)
+                try:
+                    parts=spawn_prop(manager,kind,'shot',ObjectGeometry(0,0,320,320),view='front')
+                    other=spawn_prop(manager,kind,'untouched',ObjectGeometry(350,0,320,320),view='front')
+                    refresh_prop_visible_shapes(manager.objects)
+                    obj=next(o for o in parts if o.part_id==part)
+                    point=next((x+.5,y+.5) for y in range(320) for x in range(320) if shape_contains(obj.shape_snapshot(),x+.5,y+.5))
+                    manager._snapshot_provider=lambda sid:S(shot_id=sid,game_regions=tuple(manager.get_hit_regions()))
+                    for sid in range(1,6):
+                        if obj.damage_model.depleted:break
+                        manager.resolve_hit(S(game_x=point[0],game_y=point[1],shot_id=sid))
+                    self.assertTrue(obj.damage_model.depleted)
+                    self.assertTrue(all(o.active for o in other))
+                    if self.catalog[kind].get('light'):
+                        self.assertEqual([light['instance_id'] for light in active_prop_lights(manager.objects)],['untouched'])
+                    self.assertFalse(effects.physics.bodies)
+                    effects.flush();self.assertTrue(effects.physics.bodies)
+                finally:effects.close()
 
     def test_tough_surface_records_exact_local_scar_only_after_flush(self):
         manager=ObjectManager();effects=PropEffects(manager)
@@ -133,7 +162,9 @@ class HomePropsTests(unittest.TestCase):
                 for seed in range(4):
                     game.rng.seed(seed);items=game._choose_layout()
                     self.assertEqual(len(items),10,(room['id'],seed))
-                    self.assertIn('home_window',[i['kind'] for i in items])
+                    self.assertTrue(set(room['required_kinds'])<={i['kind'] for i in items})
+                    for item in items:
+                        self.assertTrue(game.art.placement_is_visible(item['kind'],item['anchor'],item['geometry']),(room['id'],item['kind']))
                     game.art.bind(ObjectManager(),[dict(i,entity_id='room_'+str(j)) for j,i in enumerate(items)],'test')
                     surface=pygame.Surface((800,600));game.art.render(surface,items)
                     for item in items:
@@ -147,6 +178,70 @@ class HomePropsTests(unittest.TestCase):
                         self.assertAlmostEqual(g.height,spec['height_m']*py,delta=6/source_ppm*py+1)
                         self.assertAlmostEqual(g.width,spec['footprint_m'][0]*px,delta=6/source_ppm*px+1)
         finally:game.art.close()
+
+    def test_room_furniture_contacts_and_appliance_bays(self):
+        from content.games.home_room_art import HomeRoomArt
+        art=HomeRoomArt((800,600))
+        try:
+            for room in art.rooms:
+                art.select_room(room)
+                # Each authored table/bench/shelf anchor uses its actual top.
+                for anchor in art.manifest['anchors']:
+                    if anchor['support'] not in ('table','bench','tv_bench','shelf'):continue
+                    x,y,z=anchor['world']
+                    self.assertTrue(any(abs(z-s['height'])<1e-6 and
+                        s['bounds'][0]<=x<=s['bounds'][1] and s['bounds'][2]<=y<=s['bounds'][3]
+                        for s in room['surfaces']),(room['id'],anchor['id']))
+                art.bind(ObjectManager(),[],'furniture-test')
+                # A released piece lands on a finite support, while a piece
+                # outside every work surface falls all the way to the floor.
+                surface=next(s for s in room['surfaces'] if s['id']=='rear')
+                left,right,front,back=surface['bounds'];x=(left+right)/2;y=(front+back)/2
+                body=art.effects.physics.add(DebrisBody('on-table',[x,surface['height']+.35,-y],[.015,.015,.015]))
+                floor=art.effects.physics.add(DebrisBody('on-floor',[2.7,.35,1.5],[.015,.015,.015]))
+                for _ in range(240):art.effects.physics.update(1/60)
+                self.assertAlmostEqual(body.corners()[:,1].min(),surface['height'],delta=.003)
+                self.assertAlmostEqual(floor.corners()[:,1].min(),0.,delta=.003)
+                for kind,ids in room.get('kind_anchor_ids',{}).items():
+                    self.assertIsNone(art.placement_anchor(kind,next(a for a in art.manifest['anchors'] if a['id']=='floor0-0')))
+                    self.assertIsNotNone(art.placement_anchor(kind,next(a for a in art.manifest['anchors'] if a['id']==ids[0])),(room['id'],kind))
+        finally:art.close()
+
+    def test_debris_is_hidden_by_fixed_scenery_without_changing_bodies(self):
+        from content.games.home_room_art import HomeRoomArt
+        from src.engine.game_objects.props import draw_prop_debris
+        art=HomeRoomArt((800,600));manager=ObjectManager()
+        try:
+            art.select_room(art.rooms[0]);kind='home_window'
+            anchor=art.placement_anchor(kind,next(a for a in art.manifest['anchors'] if a['id']=='window'))
+            geometry=art.geometry(kind,anchor)
+            art.bind(manager,[dict(kind=kind,anchor=anchor,geometry=geometry,entity_id='window',parts={})],'depth-test')
+            glass=next(o for o in manager.objects if o.part_id=='glass');g=glass.geometry
+            point=next((x+.5,y+.5) for y in range(int(g.y),int(g.bottom)) for x in range(int(g.x),int(g.right)) if shape_contains(glass.shape_snapshot(),x+.5,y+.5))
+            manager._snapshot_provider=lambda sid:S(shot_id=sid,game_regions=tuple(manager.get_hit_regions()))
+            manager.resolve_hit(S(game_x=point[0],game_y=point[1],shot_id=1));art.effects.flush()
+            self.assertTrue(art.effects.physics.bodies)
+            poses=[b.position.copy() for b in art.effects.physics.bodies.values()]
+            shown=pygame.Surface((800,600),pygame.SRCALPHA);hidden=shown.copy()
+            draw_prop_debris(shown,art.effects.physics,occlusion_depth=np.full((600,800),np.inf))
+            draw_prop_debris(hidden,art.effects.physics,occlusion_depth=np.zeros((600,800)))
+            self.assertTrue(pygame.surfarray.array_alpha(shown).any())
+            self.assertFalse(pygame.surfarray.array_alpha(hidden).any())
+            for previous,body in zip(poses,art.effects.physics.bodies.values()):np.testing.assert_array_equal(previous,body.position)
+        finally:art.close()
+
+    def test_room_layouts_at_distance_limits(self):
+        from content.games.home_room_art import HomeRoomArt
+        from content.games.light_targets_game import LightTargetsGame
+        game=LightTargetsGame(None,pygame.Rect(0,0,800,600));game.art=HomeRoomArt((800,600))
+        try:
+            for distance in (40.,100.):
+                game.art.distance_m=distance
+                for room in game.art.rooms:
+                    game.art.select_room(room);game.rng.seed(0);items=game._choose_layout()
+                    self.assertEqual(len(items),10,(distance,room['id']))
+                    self.assertTrue(set(room['required_kinds'])<={i['kind'] for i in items})
+        finally:game.on_exit()
 
     def test_distance_uses_existing_calibrated_projection(self):
         from content.games.home_room_projection import project,eye_height

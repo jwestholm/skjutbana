@@ -25,7 +25,7 @@ def project(point,distance,size,geometry):
     ppm_y=projected_target_height_px(100.,depth,viewport,geometry)
     return px,py,ppm_x,ppm_y,depth
 
-def reproject_plate(image,depth,reference,distance,size,geometry):
+def reproject_plate(image,depth,reference,distance,size,geometry,*,return_depth=False):
     """Reproject the authored static room using its actual per-pixel depth.
 
     This keeps furniture aligned when calibration changes. No detector geometry
@@ -50,6 +50,7 @@ def reproject_plate(image,depth,reference,distance,size,geometry):
     # Far first, nearest wins when several samples land on a destination pixel.
     order=np.argsort(z[valid])[::-1];ix=sx[valid][order];iy=sy[valid][order]
     out[iy,ix]=source[:,:,:3][valid][order]
+    out_depth=np.full((size[1],size[0]),np.inf,dtype='f4');out_depth[iy,ix]=z[valid][order]
     mask=np.ones(out.shape[:2],'uint8')*255;mask[iy,ix]=0
     if len(ix):
         envelope=np.zeros_like(mask)
@@ -57,4 +58,5 @@ def reproject_plate(image,depth,reference,distance,size,geometry):
         cv2.fillConvexPoly(envelope,hull,255)
         holes=mask&envelope
         if holes.any():out=cv2.inpaint(out,holes,3,cv2.INPAINT_TELEA)
-    return pygame.image.frombuffer(out.tobytes(),size,'RGB').copy()
+    surface=pygame.image.frombuffer(out.tobytes(),size,'RGB').copy()
+    return (surface,out_depth) if return_depth else surface

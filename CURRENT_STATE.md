@@ -1,3 +1,40 @@
+## 2026-12-01 — Distinct furnished PANG rooms and destructible fixtures
+
+- Replaced the seven near-identical room layouts with room-specific furniture,
+  original patterned wallpaper/panelling, kitchen/bathroom tile, curtains, rugs,
+  floor joints, skirting and ceiling attachment points. Real interior photographs
+  informed the layout/material choices; their images are not shipped. Native
+  architecture is saved separately in `assets/props/home_rooms/home_rooms.blend`.
+- Furniture tops retain metre-scale support bounds: coffee table 1.50 x 0.70 m
+  at 0.42 m; dining table 1.80 x 0.90 m and desk 1.70 x 0.70 m at 0.74 m.
+  Floor footprints exclude fixed furniture, and large props have suitable bays.
+  Spawn checks use the static scene depth to avoid painting through furniture.
+  Optional kinds without a legal on-screen placement are excluded from later
+  attempts; backtracking uses actual candidate counts. Real scale is retained.
+- Added seven shared props to the original hundred: four ceiling-light designs,
+  extractor hood, basin with metal mixer tap and a ceramic toilet. These are
+  omitted from the background plates and instantiated by the game. Shade/glass
+  damage switches off only that lamp; ceramic fragments and detached metal parts
+  use the existing queued engine physics. Toilet bowl failure also releases its
+  attached seat/cistern. Large furniture and architecture remain background.
+- Debris uses the same finite table/shelf/bed/sofa heights as the furnishing
+  manifest. An optional fixed-scenery mask hides rear fragment sprites using
+  component-centre depth. This remains a sprite/heightfield approximation, with
+  no body/body or wall collision solver and no authority over measured shot XY.
+- Software validation: 71 regression tests passed (107 model resources/actual
+  GLB bounds, three views, visible shapes, per-instance fixture damage/lights,
+  furniture contacts, four layout seeds per room at 50 m, 40/100 m layouts, plus
+  existing prop physics and physical-query contracts). Seven real PANG room
+  previews with simulated window and ceiling-lamp hits passed; each broken
+  lamp lost its light while other room lights stayed unchanged. All 107 regular/damaged GLBs were
+  also loaded/drawn through the trench adapter using offscreen llvmpipe; this is
+  software rendering, not GPU performance or projector/camera validation.
+  Logs and review images: `/tmp/home_room_redesign_20261201_VZYWTh9c/`.
+- Original hundred packed prop assets were retained while the seven new fixtures
+  were finalized/depth-baked. The build marker is republished after validation.
+  Detector behavior, SHADOW policy, saved calibration and local AI settings are
+  unchanged. No physical accuracy improvement is claimed.
+
 ## 2026-12-01 — Recover from a retained but invisible HDMI projector
 
 - The actual NVIDIA/XRandR desktop still reported HDMI-0 at 1024x768+1920+0

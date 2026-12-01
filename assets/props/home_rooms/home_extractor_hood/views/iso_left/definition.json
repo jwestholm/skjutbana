@@ -1,0 +1,93 @@
+{
+  "label": "K\u00f6ksfl\u00e4kt med belysning",
+  "span_m": 1.5579999999999998,
+  "height_m": 0.82,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "metal",
+      "integrity": 3,
+      "detach": [
+        "filter",
+        "bulb"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "filter": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    },
+    "bulb": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_extractor_hood/home_extractor_hood.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "hood"
+  ],
+  "footprint_m": [
+    0.78,
+    0.498
+  ],
+  "light": {
+    "part": "bulb",
+    "requires": [
+      "case",
+      "bulb"
+    ],
+    "offset_m": [
+      0,
+      0.015,
+      0.24
+    ],
+    "color": [
+      1.0,
+      0.85,
+      0.65
+    ],
+    "power": 8.0,
+    "radius_m": 1.0
+  },
+  "bounds_m": [
+    [
+      -0.39,
+      -0.248,
+      0.0
+    ],
+    [
+      0.39,
+      0.25,
+      0.82
+    ]
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.3772,
+      0
+    ],
+    "span_m": 1.5579999999999998
+  },
+  "view_id": "iso_left"
+}

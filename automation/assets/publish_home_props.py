@@ -6,7 +6,7 @@ from pathlib import Path
 def publish(root):
     root=Path(root);raw=(root/'catalog.json').read_bytes();room_raw=(root/'rooms.json').read_bytes()
     props=json.loads(raw)['props'];rooms=json.loads(room_raw)['rooms']
-    assert len(props)==100 and len(rooms)==7
+    assert len(props)>=100 and len(rooms)==7
     assert set(props)=={k for room in rooms for k in room['kinds']}
     for spec in props.values():
         assert set(spec['views'])=={'iso_left','iso_right','front'}

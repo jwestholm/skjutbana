@@ -1,0 +1,96 @@
+{
+  "label": "Opalglasplafond",
+  "span_m": 1.1019999999999999,
+  "height_m": 0.23,
+  "fps": 10,
+  "parts": {
+    "mount": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "shade",
+        "bulb"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "shade": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "bulb"
+      ],
+      "effect": "glass_shatter",
+      "terminal_state": null
+    },
+    "bulb": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_ceiling_opal/home_ceiling_opal.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "ceiling"
+  ],
+  "footprint_m": [
+    0.38,
+    0.385
+  ],
+  "light": {
+    "part": "bulb",
+    "requires": [
+      "mount",
+      "shade",
+      "bulb"
+    ],
+    "offset_m": [
+      0,
+      0.08,
+      0
+    ],
+    "color": [
+      1.0,
+      0.75,
+      0.45
+    ],
+    "power": 25.0,
+    "radius_m": 2.5
+  },
+  "bounds_m": [
+    [
+      -0.19,
+      -0.195,
+      0.0
+    ],
+    [
+      0.19,
+      0.19,
+      0.23
+    ]
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1058,
+      0
+    ],
+    "span_m": 1.1019999999999999
+  },
+  "view_id": "front"
+}

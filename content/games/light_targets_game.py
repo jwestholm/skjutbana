@@ -204,17 +204,25 @@ class LightTargetsGame:
         base=[k for k in base if k in allowed]
         if shared:
             base=list(self.art.room_spec.get('required_kinds',()))
-            pool=[k for k in allowed if k not in base];base+=self.rng.sample(pool,min(3-len(base),len(pool)))
         extras=[k for k in self.art.objects if k not in base and k in allowed]
         supports={'books':('shelf',),'tv':(('tv_bench',) if self.art.rooms else ('table','bench')),'lamp':('table','bench','shelf'),
                   'clock':('shelf','sill','table','bench'),'mug':('shelf','sill','table','bench'),'frame':('shelf','sill','table','bench')}
         # Place constrained items first, then backtrack locally if a wide object
         # blocks a later anchor. Shared props retain their real dimensions.
+        unplaceable=set()
         for _ in range(32):
-            extra=[k for k in ('tv','books') if k in extras]
-            pool=[k for k in extras if k not in extra]
-            extra+=self.rng.sample(pool,min(len(pool),OBJECTS_PER_ROOM-len(base)-len(extra)))
-            order=base+extra
+            eligible=[k for k in extras if k not in unplaceable]
+            chosen_base=list(base)
+            if shared:
+                # A random optional kind may have no legal bay at this range.
+                # Resample it with the rest of the attempt instead of making
+                # one impossible pick veto all 32 layouts.
+                chosen_base+=self.rng.sample(eligible,min(max(0,3-len(base)),len(eligible)))
+            available=[k for k in eligible if k not in chosen_base]
+            extra=[k for k in ('tv','books') if k in available]
+            pool=[k for k in available if k not in extra]
+            extra+=self.rng.sample(pool,min(len(pool),OBJECTS_PER_ROOM-len(chosen_base)-len(extra)))
+            order=chosen_base+extra
             order+=[self.rng.choice(getattr(self.art,'room_spec',{}).get('repeat_kinds',base)) for _ in range(OBJECTS_PER_ROOM-len(order))]
             self.rng.shuffle(order)
             order.sort(key=lambda k:sum(a['support'] in self.art.objects[k]['supports'] for a in self.art.manifest['anchors']) if shared else len(supports.get(k,range(8))))
@@ -240,6 +248,7 @@ class LightTargetsGame:
                                 height=max(minimum,min(125,h*anchor['unit_height']*metres*size))
                             g=self.art.geometry(kind,anchor,height)
                         if g.x<w*.075 or g.right>w*.93 or g.y<(72 if shared else 104) or g.bottom>h*.94:continue
+                        if shared and not self.art.placement_is_visible(kind,anchor,g):continue
                         lighting_cost=0.
                         if self.art.rooms and not self.art.natural:
                             area=pygame.Rect(g.aabb).inflate(24,24).clip(pygame.Rect(0,104,w,h-104))
@@ -252,6 +261,14 @@ class LightTargetsGame:
                         candidates.append((self._anchor_uses.get(str(self.art.room_id)+anchor['id'],0)+wear+lighting_cost+self.rng.random()*1.2,
                             dict(kind=kind,geometry=g,anchor=anchor,parts={})))
                 choices.append([item for _,item in sorted(candidates,key=lambda c:c[0])])
+                if shared and not candidates:unplaceable.add(kind)
+            if shared:
+                if any(k in unplaceable for k in base):return []
+                if any(not c for c in choices):continue
+                # Dedicated appliance/furniture bays have fewer real choices
+                # than their nominal support type ('floor') suggests.
+                ranked=sorted(zip(order,choices),key=lambda pair:len(pair[1]))
+                order=[pair[0] for pair in ranked];choices=[pair[1] for pair in ranked]
             budget=[600];items=[];used=set()
             def place(index):
                 if index==len(order):return True

@@ -5223,5 +5223,488 @@
         0.24
       ]
     ]
+  },
+  "home_ceiling_linen": {
+    "label": "Takpendel i linne",
+    "span_m": 1.52,
+    "height_m": 0.81,
+    "fps": 10,
+    "parts": {
+      "mount": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "shade": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [
+          "bulb"
+        ],
+        "effect": "fabric_detach",
+        "terminal_state": "torn"
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_ceiling_linen/home_ceiling_linen.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "ceiling"
+    ],
+    "footprint_m": [
+      0.58,
+      0.58
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "mount",
+        "shade",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.075,
+        0
+      ],
+      "color": [
+        1.0,
+        0.75,
+        0.45
+      ],
+      "power": 25.0,
+      "radius_m": 2.5
+    },
+    "bounds_m": [
+      [
+        -0.29,
+        -0.29,
+        0.01
+      ],
+      [
+        0.29,
+        0.29,
+        0.82
+      ]
+    ]
+  },
+  "home_ceiling_metal": {
+    "label": "Emaljerad k\u00f6kspendel",
+    "span_m": 1.52,
+    "height_m": 0.81,
+    "fps": 10,
+    "parts": {
+      "mount": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "shade": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "terminal_state": null
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_ceiling_metal/home_ceiling_metal.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "ceiling"
+    ],
+    "footprint_m": [
+      0.54,
+      0.54
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "mount",
+        "shade",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.075,
+        0
+      ],
+      "color": [
+        1.0,
+        0.75,
+        0.45
+      ],
+      "power": 25.0,
+      "radius_m": 2.5
+    },
+    "bounds_m": [
+      [
+        -0.27,
+        -0.27,
+        0.01
+      ],
+      [
+        0.27,
+        0.27,
+        0.82
+      ]
+    ]
+  },
+  "home_ceiling_opal": {
+    "label": "Opalglasplafond",
+    "span_m": 1.1019999999999999,
+    "height_m": 0.23,
+    "fps": 10,
+    "parts": {
+      "mount": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "shade": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "bulb"
+        ],
+        "effect": "glass_shatter",
+        "terminal_state": null
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_ceiling_opal/home_ceiling_opal.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "ceiling"
+    ],
+    "footprint_m": [
+      0.38,
+      0.385
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "mount",
+        "shade",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.08,
+        0
+      ],
+      "color": [
+        1.0,
+        0.75,
+        0.45
+      ],
+      "power": 25.0,
+      "radius_m": 2.5
+    },
+    "bounds_m": [
+      [
+        -0.19,
+        -0.195,
+        0.0
+      ],
+      [
+        0.19,
+        0.19,
+        0.23
+      ]
+    ]
+  },
+  "home_ceiling_linear": {
+    "label": "Takarmatur med lysr\u00f6r",
+    "span_m": 2.1849999999999996,
+    "height_m": 0.139,
+    "fps": 10,
+    "parts": {
+      "mount": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "shade": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "bulb"
+        ],
+        "effect": "glass_shatter",
+        "terminal_state": null
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_ceiling_linear/home_ceiling_linear.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "ceiling"
+    ],
+    "footprint_m": [
+      1.15,
+      0.178
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "mount",
+        "shade",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.047,
+        0
+      ],
+      "color": [
+        1.0,
+        0.75,
+        0.45
+      ],
+      "power": 25.0,
+      "radius_m": 2.5
+    },
+    "bounds_m": [
+      [
+        -0.575,
+        -0.098,
+        0.036
+      ],
+      [
+        0.575,
+        0.08,
+        0.175
+      ]
+    ]
+  },
+  "home_extractor_hood": {
+    "label": "K\u00f6ksfl\u00e4kt med belysning",
+    "span_m": 1.5579999999999998,
+    "height_m": 0.82,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "metal",
+        "integrity": 3,
+        "detach": [
+          "filter",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "filter": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_extractor_hood/home_extractor_hood.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "hood"
+    ],
+    "footprint_m": [
+      0.78,
+      0.498
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "case",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.015,
+        0.24
+      ],
+      "color": [
+        1.0,
+        0.85,
+        0.65
+      ],
+      "power": 8.0,
+      "radius_m": 1.0
+    },
+    "bounds_m": [
+      [
+        -0.39,
+        -0.248,
+        0.0
+      ],
+      [
+        0.39,
+        0.25,
+        0.82
+      ]
+    ]
+  },
+  "home_basin_tap": {
+    "label": "Handfat med blandare",
+    "span_m": 1.178,
+    "height_m": 0.2725,
+    "fps": 10,
+    "parts": {
+      "basin": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter",
+        "mass_kg": 0.3
+      },
+      "tap": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "bent",
+        "whole_on_break": true
+      }
+    },
+    "model_3d": "home_basin_tap/home_basin_tap.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "basin"
+    ],
+    "footprint_m": [
+      0.62,
+      0.4898
+    ],
+    "bounds_m": [
+      [
+        -0.31,
+        -0.2449,
+        0.005
+      ],
+      [
+        0.31,
+        0.2449,
+        0.2775
+      ]
+    ]
+  },
+  "home_toilet": {
+    "label": "Toalett i porslin",
+    "span_m": 1.71,
+    "height_m": 0.9075,
+    "fps": 10,
+    "parts": {
+      "bowl": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [
+          "seat",
+          "cistern"
+        ],
+        "effect": "ceramic_shatter",
+        "mass_kg": 0.4
+      },
+      "cistern": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter",
+        "mass_kg": 0.4
+      },
+      "seat": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "whole_on_break": true
+      }
+    },
+    "model_3d": "home_toilet/home_toilet.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "fixture_floor"
+    ],
+    "footprint_m": [
+      0.46,
+      0.955
+    ],
+    "bounds_m": [
+      [
+        -0.23,
+        -0.39,
+        0.0
+      ],
+      [
+        0.23,
+        0.565,
+        0.9075
+      ]
+    ]
   }
 }
