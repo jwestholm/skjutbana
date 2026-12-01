@@ -71,6 +71,8 @@ class LightTargetsGame:
         self.big = None
         self.art = None
         self.items = []
+        self._challenge=None
+        self._variety_entities=set();self._goal_target=5;self._goal_awarded=False
         self.broken_ids = set()
         self.reaction_at = None
         self.reaction_wall_ts = None
@@ -122,6 +124,7 @@ class LightTargetsGame:
         self._seen.clear()
         self.scores = [0, 0]; self.used = [0, 0];self.last_outcome=None
         self.player = 0; self.streak = 0; self._slots = []
+        self._challenge=None
         self._next_target()
 
     @property
@@ -139,10 +142,10 @@ class LightTargetsGame:
         return self.precision_flash=='object_glow' and resolve_policy(self)[0]
 
     def get_precision_glow_context(self):
-        if not self._uses_glow() or not self.items or self.phase in ('intro','finished','unsupported','ambient'):return None
+        if not self._uses_glow() or not self.items or self.phase not in ('settling','live','waiting') or self.presented_ts is None:return None
         settings=load_range_projection_settings();width_mm=10.*float(settings.get('viewport_physical_width_cm',90))
         height_mm=10.*float(settings.get('viewport_physical_height_cm',width_mm/10*self.viewport.h/self.viewport.w))
-        return dict(key=self.owner+':'+str(self.layout_id),viewport=list(self.viewport),
+        return dict(key=self.owner+':'+str(self.layout_id)+':'+str(self.token),viewport=list(self.viewport),
             regions=self._glow_regions,active_regions=tuple(self.manager.get_hit_regions()),mm_per_px=(width_mm/self.viewport.w,height_mm/self.viewport.h))
 
     def on_precision_glow_state(self,state):
@@ -289,6 +292,7 @@ class LightTargetsGame:
         object_hit_registry_v2223.cancel_object_queries(self.owner,'light_targets_surface_changed')
         self.token+=1;self.active_shot=None;self.active_peak=None;self.ready_wall_ts=None
         self.presented_ts=None;self.presented_mono=None;self._frozen=None;self._last_frame=None
+        self._glow_ready=False;self._glow_state='show_targets'
         self.reaction_at=None;self.reaction_wall_ts=None;self._reaction_start_mono=None
         self._reaction_visible=False;self._reaction_presented=False;self._effect_ids=set()
         self._cue=None;self._sfx=None;self._clear_bonus=0;self._impact_xy=None
@@ -304,9 +308,15 @@ class LightTargetsGame:
     def _next_target(self):
         # A fresh room is created at a new player/cleared room, not on every shot.
         object_hit_registry_v2223.cancel_object_queries(self.owner,'light_targets_new_room')
-        self.items=self._choose_room_layout()
+        if self.players==2 and self.player==1 and self._challenge is not None:
+            room,self.items=deepcopy(self._challenge)
+            self.art.select_room(room)
+        else:self.items=self._choose_room_layout()
         if not self.items:
             self.phase='unsupported';self.feedback='För liten säker spelyta – välj minst 640 × 480.';return
+        if self.players==2 and self.player==0 and self._challenge is None:
+            self._challenge=deepcopy((self.art.room_spec,self.items))
+        self._variety_entities=set();self._goal_target=min(5,self.shots_per_player,len(self.items));self._goal_awarded=False
         self.layout_id+=1;self.manager=ObjectManager();self.broken_ids=set();self.effect_sides={}
         w=self.viewport.w
         width_cm=max(1,float(load_range_projection_settings().get('viewport_physical_width_cm',90)))
@@ -342,7 +352,8 @@ class LightTargetsGame:
         for item in self.items:
             objects=[self.manager.get(oid) for oid in item['parts'].values()]
             alive=sum(bool(o and o.active) for o in objects)
-            states[item['entity_id']]='intact' if alive==len(objects) else 'hit' if alive else 'broken'
+            damaged=any(o and (o.metadata.get('prop_impacts') or any(layer.current<layer.maximum for layer in o.damage_model.layers)) for o in objects)
+            states[item['entity_id']]='intact' if alive==len(objects) and not damaged else 'hit' if alive else 'broken'
         return states
 
     def get_hit_regions(self):
@@ -356,6 +367,7 @@ class LightTargetsGame:
         if self.phase in ('settling', 'live') and self._last_frame is not None and self.presented_ts is None:
             self.presented_ts = float(timestamp)
             self.presented_mono = time.monotonic()
+            if self._uses_glow():self._glow_regions=deepcopy(tuple(self.manager.get_hit_regions()))
             print('[LAMP-PRESENTED] '+json.dumps(dict(owner=self.owner, token=self.token, wall_ts=self.presented_ts)), flush=True)
         if self.phase == 'result' and self.active_shot is not None and self._reaction_visible and not self._reaction_presented:
             snap = hit_context_snapshot_for_shot(self.active_shot)
@@ -434,15 +446,22 @@ class LightTargetsGame:
         if outcome=='HIT' and obj is not None and getattr(self.art,'shared_props',False):
             self._cue='shatter' if self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]['material'] in ('glass','ceramic') else 'topple'
         if outcome in ('MISS','UNKNOWN'):self._cue='miss' if outcome=='MISS' else 'unknown'
-        self._clear_bonus=500 if outcome=='HIT' and self.manager.objects and not any(o.active for o in self.manager.objects) else 0
+        new_item=bool(outcome=='HIT' and obj is not None and obj.entity_id not in self._variety_entities)
+        if new_item:self._variety_entities.add(obj.entity_id)
+        self._clear_bonus=500 if new_item and not self._goal_awarded and len(self._variety_entities)>=self._goal_target else 0
+        if self._clear_bonus:self._goal_awarded=True
         if self._frozen is None and self._last_frame is not None:
             self._frozen = self._last_frame.copy()
         object_hit_registry_v2223.cancel_object_queries(self.owner, 'light_targets_decision_complete')
-        self.used[self.player] += 1
+        if outcome!='UNKNOWN':self.used[self.player] += 1
         if outcome == 'HIT':
-            self.streak += 1;points=int(obj.metadata.get('points',100) if obj else 100)+25*min(self.streak-1,4)+self._clear_bonus
+            self.streak += 1;points=int(obj.metadata.get('points',100) if obj else 100)+25*min(self.streak-1,4)+self._clear_bonus+(50 if new_item else 0)
             self.scores[self.player]+=points
             part_label={'body':'KROSSAT!','base':'KROSSAT!','neck':'HALSEN!','flower':'BLOMMAN!','lid':'LOCKET!','rim':'KANTEN!','shade':'LAMPSKÄRMEN!','screen':'SKÄRMEN SPRACK!','face':'GLASET SPRACK!','stand':'TV-FOTEN!','foliage':'BLADEN!','left':'BOKEN FÖLL!','middle':'BOKEN FÖLL!','right':'BOKEN FÖLL!','handle':'HANDTAGET!'}.get(obj.part_id if obj else '', 'TRÄFF!')
+            if obj is not None and getattr(self.art,'shared_props',False):
+                material=self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]['material']
+                if not obj.damage_model.depleted:part_label='BULA!' if material=='metal' else 'TRÄFF!'
+                elif material=='metal':part_label='BUCKLAD!'
             if self.art.manifest.get('asset_provider')=='polyhaven':
                 if obj and obj.part_id=='flower':part_label='BLADEN!'
                 if obj and obj.metadata.get('sprite_kind')=='jar' and obj.part_id=='lid':part_label='MYNNINGEN!'
@@ -450,13 +469,14 @@ class LightTargetsGame:
                 if obj and obj.metadata.get('sprite_kind')=='bowl' and obj.part_id=='rim':part_label='LOCKET!'
                 if obj and obj.metadata.get('sprite_kind')=='mug' and obj.part_id=='handle':part_label='HANDTAG/FÄSTE!'
             self.feedback=f'TRÄFF! {part_label} +{points}  KOMBO ×{self.streak}'
-            if self._clear_bonus:self.feedback+=' • RUMMET RENSAT!'
+            if new_item:self.feedback+=' • NY PRYL'
+            if self._clear_bonus:self.feedback+=' • UTMANING KLAR!'
         elif outcome == 'MISS':
             self.streak = 0; points = 0; self.feedback = 'MISS – ingen verifierad målträff'
             distance=(result or {}).get('object_decision',{}).get('distance_mm')
             if distance is not None:self.feedback=f'MISS – {distance:.1f} mm från objektet'
         else:
-            self.streak = 0; points = 0; self.feedback = 'OSÄKERT ? – ingen träff utdelad'
+            points = 0; self.feedback = 'OSÄKERT ? – skottet räknas inte, försök igen'
         print('[LAMP-RESULT] '+json.dumps(dict(owner=self.owner, token=self.token, shot_id=sid,
             shot_peak_ts=self.active_peak, player=self.player+1, outcome=outcome, points=points,
             shots_used=self.used[self.player], source='SIMULATED' if simulated else 'OBJECT',
@@ -468,7 +488,7 @@ class LightTargetsGame:
 
     def update(self, dt):
         now = time.monotonic()
-        if self.phase=='ambient' and now-self.phase_at>=1.2:
+        if self.phase=='ambient' and now-self.phase_at>=1.2 and getattr(self.art,'reaction_complete',lambda:True)():
             self.phase='settling';self.phase_at=now;self.presented_ts=None;self.presented_mono=None
             self._render_key=None
         if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready):
@@ -476,7 +496,7 @@ class LightTargetsGame:
         elif self.phase == 'waiting' and now-self.phase_at > (8.5 if self._uses_glow() else 4):
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
-        elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= (3.0 if getattr(self.art,'has_ambient',lambda:False)() else 2.0 if getattr(self.art,'shared_props',False) else RESULT_DWELL_S):
+        elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= self._result_dwell() and getattr(self.art,'reaction_complete',lambda:True)():
             if self.used[self.player] >= self.shots_per_player:
                 if self.player+1 < self.players:
                     self.player += 1; self.streak = 0; self._next_target()
@@ -484,6 +504,11 @@ class LightTargetsGame:
             elif not any(o.active for o in self.manager.objects):self._next_target()
             else:self._arm_shot()
         return None
+
+    def _result_dwell(self):
+        if self.last_outcome=='MISS':return .65
+        if self.last_outcome=='UNKNOWN':return 1.
+        return 3. if getattr(self.art,'has_ambient',lambda:False)() else 2. if getattr(self.art,'shared_props',False) else RESULT_DWELL_S
 
     @property
     def voice_commands(self):
@@ -535,7 +560,10 @@ class LightTargetsGame:
             if self._reaction_start_mono is None:self._reaction_start_mono=now
             effect_frame=int(max(0.0,now-self._reaction_start_mono)*BREAK_FPS)
             self._reaction_visible=True
-        key = (self.phase, self.token, self.players, self.shots_per_player, self.player, tuple(self.scores), tuple(self.used), self.feedback, effect_frame,self.sound_enabled)
+        # Mesh physics follows actual presentation time. The 20fps integer is
+        # only a legacy sprite/impact-animation index, not a 3D frame-rate cap.
+        animation_key=now if effect_frame is not None and getattr(self.art,'room_spec',{}).get('camera') else effect_frame
+        key = (self.phase, self.token, self.players, self.shots_per_player, self.player, tuple(self.scores), tuple(self.used), self.feedback, animation_key,self.sound_enabled)
         if key == self._render_key and self._last_frame is not None:
             screen.blit(self._last_frame, self.viewport.topleft); return
         surf = pygame.Surface(self.viewport.size); surf.fill(BACKGROUND)
@@ -551,6 +579,7 @@ class LightTargetsGame:
                      '1 / 2 spelare    5 / 0 = fem / tio skott', 'ENTER startar. Ett skott på REDO. ESC: meny.',
                      'G: målupplysning '+('PÅ' if self._uses_glow() else 'AV')+' • Delträffar ger bonus.',
                      (f'{"Rumsskala" if self.art.room_spec.get("camera") else "Rum"} {self.art.distance_m:g} m • − / + avstånd • M: ljud {"på" if self.sound_enabled else "av"}.' if getattr(self.art,'shared_props',False) else f'Luftgevär 20 m. M: ljud {"på" if self.sound_enabled else "av"}.')]
+            lines.append(f'Mål: träffa {min(5,self.shots_per_player)} olika prylar. Ny pryl +50, målet +500.')
             if self.phase=='finished' and self.last_outcome:lines.append('Senast: '+self.feedback)
             for i,line in enumerate(lines):surf.blit(self.font.render(line,True,INK),(42,120+i*38))
         else:
@@ -559,21 +588,22 @@ class LightTargetsGame:
                 pygame.draw.circle(surf,(255,234,154),tuple(round(v) for v in self._impact_xy),10+5*effect_frame,3)
             status = 'REDO' if self.phase == 'live' else ('VÄNTA' if self.phase in ('ambient','settling') else self.feedback)
             states=self.entity_states()
-            remaining=sum(v!='broken' for v in states.values())
+            remaining=max(0,self._goal_target-len(self._variety_entities))
             header=f'PANG! P{self.player+1} • {self.used[self.player]}/{self.shots_per_player} • {self.scores[self.player]} p • {remaining} kvar'
             colors={'HIT':((35,140,80),(255,255,245)),'MISS':((235,165,45),INK),'UNKNOWN':((40,90,160),(255,255,245))}
             banner,text=colors.get(self.last_outcome,((192,196,190),INK)) if self.phase=='result' else ((192,196,190),INK)
             pygame.draw.rect(surf,banner,(0,0,self.viewport.w,64))
             if self._uses_glow() and self.phase=='settling':status='VISA MÅLEN – '+{'show_targets':'titta på målen','ready':'referens klar','measuring':'mäter','no_frames':'kamerabilder saknas'}.get(self._glow_state,'väntar på stabil mätbild')
-            if self.art.rooms:status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}.get(self.art.room_template,self.art.room_template)
-            if getattr(self.art,'shared_props',False):status+=f' • {"skala " if self.art.room_spec.get("camera") else ""}{self.art.distance_m:g} m'
+            if self.art.rooms and self.phase!='result':status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}.get(self.art.room_template,self.art.room_template)
+            if getattr(self.art,'shared_props',False) and self.phase!='result':status+=f' • {"skala " if self.art.room_spec.get("camera") else ""}{self.art.distance_m:g} m'
             if self.phase=='live' and self.last_outcome:status+=' • senast '+{'HIT':'TRÄFF','MISS':'MISS','UNKNOWN':'OSÄKERT'}[self.last_outcome]
-            surf.blit(self.font.render(header,True,text),(18,8))
-            surf.blit(self.font.render(status,True,text),(18,33))
+            surf.blit(self.font.render(header,True,text),(18,4))
+            surf.blit(self.font.render(status,True,text),(18,24))
             counts=f'Hela {list(states.values()).count("intact")} / Träffade {list(states.values()).count("hit")} / Krossade {list(states.values()).count("broken")}'
-            if self.phase!='result':surf.blit(self.font.render(counts,True,text),(self.viewport.w-310,45))
+            if self.phase!='result':surf.blit(self.font.render(counts,True,text),(self.viewport.w-310,44))
             sound_label='M: ljud på' if self.sound_enabled else 'M: tyst'
-            surf.blit(self.font.render(sound_label,True,text),(self.viewport.w-116,12))
+            surf.blit(self.font.render(f'Mål: {len(self._variety_entities)}/{self._goal_target} olika prylar',True,text),(18,44))
+            surf.blit(self.font.render(sound_label,True,text),(self.viewport.w-116,4))
         self._last_frame = surf
         self._render_key = key
         screen.blit(surf,self.viewport.topleft)

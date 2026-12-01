@@ -72,7 +72,7 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
             self.triangles[kind]=np.concatenate([tri@model.rest[name][:3,:3].T+model.rest[name][:3,3] for name,tri in model.triangles.items()]).reshape(-1,3)
         return self.triangles[kind]
 
-    def render(self,objects,physics,vp,eye,forward,background_depth):
+    def render(self,objects,physics,vp,eye,forward,background_depth,*,update_hit_shapes=True):
         import moderngl
         self.program['vp'].write(np.asarray(vp,'f4').T.tobytes());self.program['eye'].value=tuple(eye);self.program['forward'].value=tuple(forward)
         self.fixed.write(np.flipud(background_depth).astype('f4').tobytes());self.fixed.use(1)
@@ -135,27 +135,28 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
         rgba=np.frombuffer(self.fbo.read(components=4),np.uint8).reshape(self.size[1],self.size[0],4)[::-1].copy()
         # GPU blending already produces premultiplied RGBA. SDL can composite
         # it directly, avoiding full-frame float conversion/unpremultiplication.
-        self.id_fbo.use();self.id_fbo.depth_mask=True;self.id_fbo.clear(0,0,0,0,depth=1);self.program['id_mode'].value=1
-        for record in records:draw(record)
-        ids=np.frombuffer(self.id_fbo.read(components=1,dtype='f4'),np.float32).reshape(self.size[1],self.size[0])[::-1].copy()
-        ids[:64]=0  # PANG's opaque HUD is not a displayed target surface.
-        self.id_buffer=ids
-        self.object_codes={o.object_id:code for code,o in code_to_obj.items()}
-        for identity,obj in code_to_obj.items():
-            g=obj.geometry;x,y,w,h=map(round,(g.x,g.y,g.width,g.height))
-            mask=ids[y:y+h,x:x+w]==identity
-            if mask.shape!=(h,w):raise ValueError('Projected prop outside room viewport')
-            shape=_mask_shape(mask) if self.definition(obj.metadata['prop_kind'])['parts'][obj.part_id].get('selectable',True) else None
-            if shape is not None:
-                from dataclasses import replace
-                shape=replace(shape,touch_radius=obj.metadata.get('prop_touch_radius',0.))
-            obj.hit_shape=shape;obj.metadata['prop_visible_render']=True
+        if update_hit_shapes:
+            self.id_fbo.use();self.id_fbo.depth_mask=True;self.id_fbo.clear(0,0,0,0,depth=1);self.program['id_mode'].value=1
+            for record in records:draw(record)
+            ids=np.frombuffer(self.id_fbo.read(components=1,dtype='f4'),np.float32).reshape(self.size[1],self.size[0])[::-1].copy()
+            ids[:64]=0  # PANG's opaque HUD is not a displayed target surface.
+            self.id_buffer=ids
+            self.object_codes={o.object_id:code for code,o in code_to_obj.items()}
+            for identity,obj in code_to_obj.items():
+                g=obj.geometry;x,y,w,h=map(round,(g.x,g.y,g.width,g.height))
+                mask=ids[y:y+h,x:x+w]==identity
+                if mask.shape!=(h,w):raise ValueError('Projected prop outside room viewport')
+                shape=_mask_shape(mask) if self.definition(obj.metadata['prop_kind'])['parts'][obj.part_id].get('selectable',True) else None
+                if shape is not None:
+                    from dataclasses import replace
+                    shape=replace(shape,touch_radius=obj.metadata.get('prop_touch_radius',0.))
+                obj.hit_shape=shape;obj.metadata['prop_visible_render']=True
         self.image=pygame.image.frombuffer(rgba.tobytes(),self.size,'RGBA').copy()
         for identity,obj in code_to_obj.items():
             g=obj.geometry
             for u,v in obj.metadata.get('prop_impacts',()):
                 x,y=round(g.x+u*g.width),round(g.y+v*g.height)
-                if 0<=x<self.size[0] and 64<=y<self.size[1] and ids[y,x]==identity:
+                if 0<=x<self.size[0] and 64<=y<self.size[1] and self.id_buffer[y,x]==identity:
                     radius=max(1,min(3,round(g.width*.013)))
                     pygame.draw.circle(self.image,(145,139,123,255),(x,y),radius+1)
                     pygame.draw.circle(self.image,(32,35,34,255),(x,y),radius)

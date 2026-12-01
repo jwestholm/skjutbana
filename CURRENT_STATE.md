@@ -1,3 +1,55 @@
+## 2026-12-01 — Two PANG play reviews, fairness and continuous mesh animation
+
+- Completed two real-time local X11/GTX 1070 play reviews plus seven-room image
+  inspection and simulated window/lamp hits. No live camera/audio workload or
+  physical accuracy certification. Baseline: `/tmp/pang_play_before_20261201/`;
+  revised runs: `/tmp/pang_play_after_round1_20261201/` and
+  `/tmp/pang_play_after_round2_20261201/`; room gallery:
+  `/tmp/pang_review_round2c_rooms_20261201/overview.png`.
+- Found the remaining 20fps animation cap: the legacy sprite-frame index also
+  keyed cached mesh frames. Camera-room animation now follows presentation time.
+  Median intervals between changed mesh images improved from 55.1 to 16.3 ms
+  (window), 47.3 to 20.4 ms (aquarium), 55.2 to 17.5 ms (ceiling fixture).
+  These are animation-update intervals, not a whole-app FPS guarantee. Aquarium
+  remains bursty: revised p95 render cost 85.2 ms / changed-image interval 115.2 ms.
+- Closed post-decision animation can render colour without rebuilding selectable
+  IDs. Surviving bullet scars conservatively retain full ID rendering for correct
+  occlusion. The next static settling frame always rebuilds exact IDs before its
+  presentation timestamp/reference. Waiting/protected images remain immutable.
+  Damaged models, where present, are preloaded before READY.
+- Result/ambient transitions now wait for supported, sufficiently quiet debris;
+  fish may stop between ground flops. Empty aquarium bases no longer restart
+  an ambient hop. Revised runtime rearming gaps were <=1.21 mm in all three
+  audited scenes, with zero dropped physics time. Gravity remains 6.5 m/s² at
+  time scale .85; a 1.7 m drop contacted the floor after .867 s, slept and never
+  penetrated it (`/tmp/pang_gravity_review_20261201.json`). This is the existing
+  deliberately softened animation gravity, not a claim of Earth-gravity timing.
+- Independent Codex review and a real tools-disabled Grok CLI design consultation
+  both identified unattainable clearing, uncertain-shot penalties and unfair
+  two-player layouts. Grok was given a written gameplay/measurement summary,
+  not repository access; its full response is preserved at
+  `/tmp/pang_grok_review_20261201/review.txt`. Neither reviewer claimed to play.
+  Accepted: achievable objectives, meaningful variety, uncertainty retries and
+  equal starting conditions. Rejected: fixed six-target clearing with five shots
+  and replacing shared physics with prerecorded destruction clips.
+- PANG now rewards the first verified hit on each new item (+50); five different
+  items complete the stated challenge (+500 once). Structural window/frame parts
+  need not all be destroyed. UNKNOWN spends no ammunition, grants no points and
+  preserves the combo; MISS still costs a shot/resets it. Miss/uncertain result
+  dwell is shorter, with physical protected windows unchanged. Nonterminal metal
+  damage says BULA rather than KROSSAT; active dented items count as affected.
+- Two players receive the same authored room/items/positions, reset into distinct
+  identities and clean damage state. The HUD uses separated rows. Optional glow
+  context now uses the newly presented shot token and current stable region
+  snapshots; old pre-damage silhouettes cannot become a fresh reference.
+- Nine new gamefeel regressions passed, including normal P1→P2 handoff, same-item
+  scoring, last-attempt UNKNOWN, RGB-only motion, grounded aquarium transition,
+  and renewed glow-context snapshots. This is software contract coverage, not
+  new projector/camera validation. All 117 gamefeel/household/physics/desktop/
+  physical-query/glow/trench-prop tests passed (106.886 s), logged at
+  `/tmp/pang_final_review_suite_20261201.log`. The independent final code
+  review found no remaining blocker in these changes.
+
 ## 2026-12-01 — Smooth PANG prop edges and repair lamp presentation
 
 - Reviewed the seven actual room renders and their broken-ceiling-light states.

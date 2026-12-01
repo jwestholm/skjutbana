@@ -1268,3 +1268,18 @@ positions, support surfaces and fragment transforms remain in metres. The
 optional physics surface_height callback selects supports below a fragment's
 previous contact height, preserving stacked shelves without upward snapping.
 It remains a floor/support solver without wall or body/body collisions.
+
+
+### PANG continuous presentation and fair rounds — 2026-12-01
+
+Camera-room animation uses actual presentation time; BREAK_FPS indexes only
+legacy sprites/brief impact effects. Closed reaction animation may omit ID/shape
+work, except where surviving scars need current ownership for occlusion. A full
+stable mesh/ID pass precedes the next presented settling image and its reference.
+Optional glow contexts are keyed by owner/layout/shot token and captured from
+that newly presented stable surface. No pending/protected frame advances physics.
+
+Game-level variety objectives, points, UNKNOWN retry policy and shared P1/P2 room
+blueprints belong to LightTargetsGame. They do not change asset damage, physical
+coordinates, hitboxes or ObjectManager authority. Grounded/quiescent presentation
+checks delay rearming; they do not choose a measured hit or create damage.

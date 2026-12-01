@@ -222,13 +222,34 @@ class HomeRoomArt:
     def _mesh_state(self):
         return (tuple((o.object_id,o.damage_model.depleted,o.metadata.get('prop_released'),o.visible,o.metadata.get('prop_animation_frame'),tuple(tuple(p) for p in o.metadata.get('prop_impacts',()))) for o in self.manager.objects),tuple((b.body_id,b.position.tobytes(),b.orientation.tobytes()) for b in self.effects.physics.bodies.values()))
 
-    def _refresh_meshes(self):
+    def _refresh_meshes(self,*,hit_shapes=True):
         vp,eye,forward=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
-        self._mesh_image=self._meshes.render(self.manager.objects,self.effects.physics,vp,eye,forward,self._background_depth)
+        self._mesh_image=self._meshes.render(self.manager.objects,self.effects.physics,vp,eye,forward,self._background_depth,update_hit_shapes=hit_shapes)
         self._mesh_key=self._mesh_state()
+        self._mesh_shapes_current=hit_shapes
+
+    def reaction_complete(self):
+        """Never freeze an obviously falling piece into the next aiming frame."""
+        if self.effects is None:return True
+        physics=self.effects.physics
+        for body in physics.bodies.values():
+            if body.sleeping:continue
+            points=body.corners();ceiling=float(points[:,1].max())+.004
+            gap=min(float(p[1])-physics._height(body,float(p[0]),float(p[2]),ceiling) for p in points)
+            # Fish can pause between ground flops; do not hold the next shot
+            # for their full eight-second decorative motion schedule.
+            grounded=-.003<=gap<=.008
+            if grounded and body.metadata.get('motion')=='fish_flop' and abs(body.velocity[1])<.1:continue
+            if grounded and np.linalg.norm(body.velocity)<.05 and np.linalg.norm(body.angular_velocity)<.35:continue
+            return False
+        return True
 
     def prepare_round(self,items):
-        if self.room_spec.get('camera'):return
+        if self.room_spec.get('camera'):
+            # Load damaged geometry before READY, never on the first impact.
+            for kind in {item['kind'] for item in items}:
+                if self._meshes.definition(kind).get('damaged_model_3d'):self._meshes.model(kind,True)
+            return
         for item in items:
             spec=self.objects[item['kind']];prepare_prop_images(item['kind'],view=self.room_spec['view_id'])
             masks=[]
@@ -239,14 +260,14 @@ class HomeRoomArt:
             item['display_mask']=np.maximum.reduce(masks).astype('uint8')
 
     def has_ambient(self):
-        return self.manager is not None and any(o.active and o.metadata.get('prop_kind')=='home_aquarium' for o in self.manager.objects)
+        return self.manager is not None and any(o.active and o.visible and not o.metadata.get('prop_released') and o.metadata.get('prop_kind')=='home_aquarium' and o.part_id=='fish' for o in self.manager.objects)
 
     def render(self,surface,items,broken_ids=(),effect_ids=(),frame=None,effect_sides=None):
         surface.blit(self.background,(0,0))
         if self.effects is None:return
         if frame is not None:
             now=time.monotonic();dt=0. if self._effect_time is None else max(0.,now-self._effect_time)
-            self._effect_time=now;dt=min(.1,dt);self._animation_time+=dt
+            self._effect_time=now;dt=min(.25,dt);self._animation_time+=dt
             self.effects.flush();self.effects.physics.update(dt)
             for obj in self.manager.objects:
                 if obj.metadata.get('prop_kind')=='home_aquarium' and obj.part_id=='fish' and obj.active and not obj.metadata.get('prop_released'):
@@ -254,7 +275,10 @@ class HomeRoomArt:
             if not self.room_spec.get('camera'):refresh_prop_visible_shapes(self.manager.objects)
         else:self._effect_time=None
         if self.room_spec.get('camera'):
-            if self._mesh_key!=self._mesh_state():self._refresh_meshes()
+            # Moving post-decision effects expose no shot regions. Refresh
+            # ownership once when their final image becomes a stable target.
+            shapes=frame is None or any(o.visible and not o.metadata.get('prop_released') and o.metadata.get('prop_impacts') for o in self.manager.objects)
+            if self._mesh_key!=self._mesh_state() or (shapes and not self._mesh_shapes_current):self._refresh_meshes(hit_shapes=shapes)
             surface.blit(self._mesh_image,(0,0),special_flags=pygame.BLEND_PREMULTIPLIED);return
         # Live target pixels stay in front of frozen decorative debris. Moving
         # debris may cross them only in the closed post-decision presentation.

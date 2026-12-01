@@ -1,0 +1,138 @@
+"""PANG round fairness, presentation cadence and protected-shot regression checks."""
+import os
+os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+import time
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace as S
+import numpy as np
+import pygame
+from content.games.light_targets_game import LightTargetsGame
+
+
+class Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):pygame.init();cls.screen=pygame.display.set_mode((800,600))
+    @classmethod
+    def tearDownClass(cls):pygame.quit()
+    def setUp(self):
+        self.history=patch.dict(os.environ,{'SKJUTBANA_PANG_ROOM_HISTORY':'/tmp/pang_gamefeel_test_history.json'})
+        self.history.start();self.game=LightTargetsGame(None,self.screen.get_rect());self.game.on_enter()
+        self.game.sound_enabled=False;self.game.rng.seed(314)
+    def tearDown(self):self.game.on_exit();self.history.stop()
+    def room(self,template='living'):
+        g=self.game;room=next(r for r in g.art.rooms if r['template']==template)
+        g.art.select_room(room);g._choose_room_layout=lambda:g._choose_layout();g._next_target();g.phase='live';g.render(self.screen)
+    def point(self,obj):
+        import cv2
+        g=self.game;code=g.art._meshes.object_codes.get(obj.object_id)
+        mask=(g.art._meshes.id_buffer==code).astype('uint8')
+        distance=cv2.distanceTransform(mask,cv2.DIST_L2,5);y,x=np.unravel_index(distance.argmax(),distance.shape)
+        return (x+.5,y+.5) if distance[y,x]>0 and len(g.manager._current_hits(x+.5,y+.5))==1 else None
+    def shoot(self,obj):
+        point=self.point(obj);self.assertIsNotNone(point)
+        self.game.phase='live';self.game._on_hit(S(game_x=point[0],game_y=point[1],is_simulated=True,shot_id=91))
+        self.assertEqual(self.game.last_outcome,'HIT')
+    def test_unknown_does_not_spend_ammo_reset_combo_or_damage(self):
+        self.room();g=self.game;g.used[0]=2;g.scores[0]=375;g.streak=3
+        g._effects_before=len(g.manager.effect_requests)
+        states=[o.damage_model.depleted for o in g.manager.objects]
+        g._finish('UNKNOWN',123,dict(reason='uncertain_test'),None)
+        self.assertEqual((g.used[0],g.scores[0],g.streak),(2,375,3))
+        self.assertEqual(states,[o.damage_model.depleted for o in g.manager.objects])
+        self.assertIn('skottet räknas inte',g.feedback)
+    def test_same_room_for_both_players_has_independent_identity_and_damage(self):
+        g=self.game;g.players=2;g.shots_per_player=1;g.start();g.phase='live';g.render(self.screen)
+        signature=lambda:[(i['kind'],tuple(i['geometry'].aabb),tuple(i['anchor']['world'])) for i in g.items]
+        first=signature();ids={o.object_id for o in g.manager.objects}
+        obj=next(o for o in g.manager.objects if o.hittable and self.point(o))
+        self.shoot(obj);g.render(self.screen);g.art.effects.flush()
+        for _ in range(600):g.art.effects.physics.update(1/60)
+        g._reaction_start_mono=time.monotonic()-4;g.update(1/60)
+        self.assertEqual(g.player,1)
+        self.assertEqual(signature(),first);self.assertFalse(ids&{o.object_id for o in g.manager.objects})
+        self.assertTrue(all(not o.damage_model.depleted for o in g.manager.objects))
+        self.assertEqual(g.used[1],0)
+    def test_five_distinct_items_complete_an_achievable_goal_once(self):
+        g=self.game;g.shots_per_player=5;self.room('kitchen')
+        for hit in range(5):
+            obj=next(o for o in g.manager.objects if o.hittable and o.entity_id not in g._variety_entities and self.point(o))
+            self.shoot(obj)
+            self.assertEqual(len(g._variety_entities),hit+1)
+            self.assertEqual(g._clear_bonus,500 if hit==4 else 0)
+            g.art.effects.flush();g.art._refresh_meshes()
+        self.assertEqual(g.used[0],5);self.assertTrue(g._goal_awarded)
+        self.assertIn('UTMANING KLAR',g.feedback)
+        obj=next(o for o in g.manager.objects if o.hittable and o.entity_id in g._variety_entities and self.point(o))
+        self.shoot(obj);self.assertEqual(g._clear_bonus,0)
+    def test_nonterminal_metal_hit_is_not_called_smashed(self):
+        self.room('kitchen');g=self.game
+        obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_fridge' and o.part_id=='case')
+        self.shoot(obj);self.assertFalse(obj.damage_model.depleted)
+        self.assertIn('BULA',g.feedback);self.assertNotIn('KROSSAT',g.feedback)
+        self.assertEqual(g.entity_states()[obj.entity_id],'hit')
+        first=g.scores[0];g.art.effects.flush();g.art._refresh_meshes()
+        self.shoot(obj);self.assertEqual(len(g._variety_entities),1)
+        self.assertEqual(g.scores[0]-first,125);self.assertNotIn('NY PRYL',g.feedback)
+    def test_camera_animation_is_not_quantized_to_twenty_fps(self):
+        self.room('kitchen');g=self.game
+        obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_window' and o.part_id=='glass')
+        self.shoot(obj);now=time.monotonic();g.reaction_at=now;g._reaction_start_mono=now
+        with patch('time.monotonic',return_value=now),patch.object(g.art,'render',wraps=g.art.render) as render:
+            g.render(self.screen)
+            with patch('time.monotonic',return_value=now+.01):g.render(self.screen)
+            self.assertEqual(render.call_count,2)
+        self.assertGreater(g.art.effects.physics.elapsed,0.)
+        self.assertEqual(g.get_hit_regions(),())
+        self.assertFalse(g.art._mesh_shapes_current)
+    def test_airborne_debris_delays_rearm_then_refreshes_exact_stable_ids(self):
+        self.room('kitchen');g=self.game
+        obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_window' and o.part_id=='glass')
+        self.shoot(obj);g.render(self.screen)
+        body=next(iter(g.art.effects.physics.bodies.values()));body.position[1]+=1.
+        g._reaction_start_mono=time.monotonic()-4;g.update(1/60)
+        self.assertEqual(g.phase,'result');self.assertFalse(g.art.reaction_complete())
+        for _ in range(600):g.art.effects.physics.update(1/60)
+        self.assertTrue(g.art.reaction_complete());g.update(1/60)
+        self.assertEqual(g.phase,'settling');g.render(self.screen)
+        self.assertTrue(g.art._mesh_shapes_current)
+        ids=g.art._meshes.id_buffer.copy();g.art._refresh_meshes()
+        np.testing.assert_array_equal(ids,g.art._meshes.id_buffer)
+
+    def test_unknown_on_last_attempt_rearms_instead_of_finishing(self):
+        self.room('kitchen');g=self.game;g.used[0]=g.shots_per_player-1;g.streak=4
+        g._effects_before=len(g.manager.effect_requests);g._finish('UNKNOWN',123,None,None)
+        g.render(self.screen);g._reaction_start_mono=time.monotonic()-1.1;token=g.token;g.update(1/60)
+        self.assertEqual(g.phase,'settling');self.assertGreater(g.token,token)
+        self.assertEqual(g.used[0],g.shots_per_player-1);self.assertEqual(g.streak,4)
+
+    def test_empty_aquarium_does_not_restart_an_ambient_fish_hop(self):
+        g=self.game;room=next(r for r in g.art.rooms if r['template']=='living')
+        from copy import deepcopy
+        room=deepcopy(room)
+        for entry in room['items']:
+            if 'home_aquarium' in entry.get('alternatives',[]):entry['alternatives']=['home_aquarium']
+        g.art.select_room(room);g._choose_room_layout=lambda:g._choose_layout();g._next_target()
+        self.assertTrue(g.art.has_ambient());g.phase='live';g.render(self.screen)
+        glass=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_aquarium' and o.part_id=='glass')
+        self.shoot(glass);g.art.effects.flush();self.assertFalse(g.art.has_ambient())
+        for _ in range(900):g.art.effects.physics.update(1/60)
+        self.assertTrue(g.art.reaction_complete());g._arm_shot();self.assertEqual(g.phase,'settling')
+
+    def test_glow_context_is_rebuilt_from_the_new_presented_surface(self):
+        self.room('kitchen');g=self.game
+        with patch.object(g,'_uses_glow',return_value=True):
+            g._arm_shot();self.assertIsNone(g.get_precision_glow_context())
+            g.render(self.screen);g.on_frame_presented(time.time());first=g.get_precision_glow_context()
+            self.assertIsNotNone(first)
+            glass=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_window' and o.part_id=='glass')
+            self.shoot(glass);self.assertIsNone(g.get_precision_glow_context())
+            g.art.effects.flush()
+            for _ in range(600):g.art.effects.physics.update(1/60)
+            g._arm_shot();self.assertIsNone(g.get_precision_glow_context())
+            g.render(self.screen);g.on_frame_presented(time.time());second=g.get_precision_glow_context()
+            self.assertNotEqual(first['key'],second['key'])
+            self.assertNotIn(glass.object_id,{r.object_id for r in second['regions']})
+
+
+if __name__=='__main__':unittest.main()
