@@ -154,7 +154,7 @@ class HomePropsTests(unittest.TestCase):
     def test_seven_rooms_fit_ten_items_at_true_scale(self):
         from content.games.home_room_art import HomeRoomArt
         from content.games.light_targets_game import LightTargetsGame
-        game=LightTargetsGame(None,pygame.Rect(0,0,800,600));game.art=HomeRoomArt((800,600))
+        game=LightTargetsGame(None,pygame.Rect(0,0,800,600));game.art=HomeRoomArt((800,600));game.art.rooms=json.loads((ROOT/'layouts.json').read_text())['rooms']
         try:
             self.assertEqual(len(game.art.rooms),7)
             for room in game.art.rooms:
@@ -181,7 +181,7 @@ class HomePropsTests(unittest.TestCase):
 
     def test_room_furniture_contacts_and_appliance_bays(self):
         from content.games.home_room_art import HomeRoomArt
-        art=HomeRoomArt((800,600))
+        art=HomeRoomArt((800,600));art.rooms=json.loads((ROOT/'layouts.json').read_text())['rooms']
         try:
             for room in art.rooms:
                 art.select_room(room)
@@ -210,7 +210,7 @@ class HomePropsTests(unittest.TestCase):
     def test_debris_is_hidden_by_fixed_scenery_without_changing_bodies(self):
         from content.games.home_room_art import HomeRoomArt
         from src.engine.game_objects.props import draw_prop_debris
-        art=HomeRoomArt((800,600));manager=ObjectManager()
+        art=HomeRoomArt((800,600));art.rooms=json.loads((ROOT/'layouts.json').read_text())['rooms'];manager=ObjectManager()
         try:
             art.select_room(art.rooms[0]);kind='home_window'
             anchor=art.placement_anchor(kind,next(a for a in art.manifest['anchors'] if a['id']=='window'))
@@ -229,6 +229,25 @@ class HomePropsTests(unittest.TestCase):
             self.assertFalse(pygame.surfarray.array_alpha(hidden).any())
             for previous,body in zip(poses,art.effects.physics.bodies.values()):np.testing.assert_array_equal(previous,body.position)
         finally:art.close()
+
+    def test_architectural_room_surfaces_are_visible_and_pending_frames_freeze(self):
+        from content.games.home_room_art import HomeRoomArt
+        from content.games.light_targets_game import LightTargetsGame
+        game=LightTargetsGame(None,pygame.Rect(0,0,800,600));game.art=HomeRoomArt((800,600))
+        game.font=pygame.font.Font(None,22);game.big=pygame.font.Font(None,38);game.sound_enabled=False
+        surface=pygame.Surface((800,600))
+        try:
+            for room in game.art.rooms:
+                if not room.get('camera'):continue
+                game.art.select_room(room);game._choose_room_layout=lambda:game._choose_layout()
+                game._next_target();self.assertEqual(len(game.items),10,room['id'])
+                for item in game.items:
+                    self.assertTrue(any(game.manager.get(oid).hittable for oid in item['parts'].values()),(room['id'],item['kind']))
+                game.phase='live';game.render(surface);before=pygame.surfarray.array3d(surface).copy()
+                game._frozen=surface.copy();game.phase='waiting';game.render(surface)
+                np.testing.assert_array_equal(before,pygame.surfarray.array3d(surface))
+                self.assertFalse(game.art._meshes.id_buffer[:64].any())
+        finally:game.on_exit()
 
     def test_room_layouts_at_distance_limits(self):
         from content.games.home_room_art import HomeRoomArt

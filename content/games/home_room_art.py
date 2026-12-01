@@ -5,7 +5,7 @@ import json
 import time
 import numpy as np
 import pygame
-from content.games.home_room_projection import calibration,project,reproject_plate
+from content.games.home_room_projection import calibration,project,reproject_plate,camera_project,camera_matrix,camera_plate
 
 from src.engine.game_objects import ObjectGeometry,WorldPlacement
 from src.engine.game_objects.props import (prop_definition,spawn_prop,PropEffects,
@@ -28,6 +28,7 @@ class HomeRoomArt:
         self.room_id=None;self.room_spec={};self._plates={};self.effects=None;self.manager=None
         self.projection=calibration()
         self.distance_m=50.
+        self._meshes=None;self._mesh_key=None
         self._animation_time=0.
         self._plate_depths={};self._placement_depths={}
         self.background=pygame.transform.smoothscale(pygame.image.load(str(ROOT/self.rooms[0]['image'])),size)
@@ -44,7 +45,9 @@ class HomeRoomArt:
             image=Image.open(ROOT/room['image']).convert('RGB')
             with np.load(ROOT/room['depth_map']) as data:depth=data['depth']
             reference=room['reference']
-            if all(abs(reference['geometry'][k]-v)<1e-8 for k,v in self.projection.__dict__.items()) and room['distance_m']==reference['distance_m']:
+            if room.get('camera'):
+                self._plates[plate_key],self._plate_depths[plate_key]=camera_plate(image,depth,reference,room['distance_m'],self.size,self.projection)
+            elif all(abs(reference['geometry'][k]-v)<1e-8 for k,v in self.projection.__dict__.items()) and room['distance_m']==reference['distance_m']:
                 self._plates[plate_key]=pygame.transform.smoothscale(pygame.image.load(str(ROOT/room['image'])),self.size)
                 self._plate_depths[plate_key]=cv2.resize(depth,self.size,interpolation=cv2.INTER_NEAREST)
             else:
@@ -53,11 +56,54 @@ class HomeRoomArt:
         self.background=self._plates[plate_key];self._plate=self.background
         self._background_depth=self._plate_depths[plate_key]
         for anchor in room['anchors']:
-            x,y,px,py,depth=project(anchor['world'],room['distance_m'],self.size,self.projection)
-            ground=project([anchor['world'][0],anchor['world'][1],0],room['distance_m'],self.size,self.projection)
+            x,y,px,py,depth=self.project(anchor['world'])
+            ground=self.project([anchor['world'][0],anchor['world'][1],0])
             anchor.update(anchor=[x/self.size[0],y/self.size[1]],unit_height=py/self.size[1],floor_y=ground[1]/self.size[1],distance_m=depth)
         self.manifest['anchors']=room['anchors']
+        if room.get('camera') and self._meshes is None:
+            from content.games.home_room_meshes import RoomMeshes
+            self._meshes=RoomMeshes(self.size)
         self.objects={k:prop_definition(k,room['view_id']) for k in self.objects}
+
+    def project(self,point):
+        if self.room_spec.get('camera'):return camera_project(point,self.distance_m,self.size,self.projection,self.room_spec['camera'])
+        return project(point,self.distance_m,self.size,self.projection)
+
+    def authored_layout(self,rng=None):
+        if self._meshes is None:
+            from content.games.home_room_meshes import RoomMeshes
+            self._meshes=RoomMeshes(self.size)
+        items=[];occupied=[];used=set();kind_uses={}
+        for entry in self.room_spec['items']:
+            anchor=dict(entry['anchor']);anchor['world']=list(anchor['world'])
+            if anchor['id'] in used:continue
+            kind=(rng.choice(entry['alternatives']) if rng is not None and entry.get('alternatives') else entry['kind'])
+            maximum=3 if kind in ('home_plate','home_drinking_glass','home_book_stack','home_candle','home_picture_frame') else 1
+            if kind_uses.get(kind,0)>=maximum:continue
+            if anchor.get('surface_z') is not None:anchor['world'][2]=anchor['surface_z']-self.objects[kind]['bounds_m'][0][2]*anchor.get('scale',1.)
+            if kind in ('home_monitor','home_keyboard','home_computer_mouse','home_laptop') and anchor['support']!='table':continue
+            vertices=self._meshes.vertices(kind)
+            from src.engine.game_objects.physics import rotation_matrix
+            h=anchor.get('heading',0.);rotation=rotation_matrix((np.cos(h/2),0,np.sin(h/2),0))
+            world=vertices@rotation.T*anchor.get('scale',1.)
+            origin=np.asarray(anchor['world'])[[0,2,1]]*np.array([1,1,-1]);world+=origin
+            lo,hi=world.min(0),world.max(0)
+            if any(np.all(hi>left+.005) and np.all(lo<right-.005) for left,right in occupied):continue
+            support=anchor.get('support_bounds')
+            if support and (lo[0]<support[0]-.003 or hi[0]>support[1]+.003 or -hi[2]<support[2]-.003 or -lo[2]>support[3]+.003):continue
+            vp,eye,forward=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
+            clip=np.column_stack((world,np.ones(len(world))))@vp.T
+            xy=(clip[:,:2]/clip[:,3,None]*[1,-1]+1)*np.asarray(self.size)/2
+            pixels=np.rint(xy).astype(int);valid=(pixels[:,0]>=0)&(pixels[:,0]<self.size[0])&(pixels[:,1]>=72)&(pixels[:,1]<self.size[1])&(clip[:,3]>.03)
+            if not valid.any():continue
+            pixels=pixels[valid];z=(world[valid]-eye)@forward
+            if np.count_nonzero(z<=self._background_depth[pixels[:,1],pixels[:,0]]+.02)<3:continue
+            x,y,_,py,d=self.project(anchor['world']);anchor.update(anchor=[x/self.size[0],y/self.size[1]],unit_height=py/self.size[1],distance_m=d)
+            g=self.geometry(kind,anchor)
+            if g.width<2 or g.height<2:continue
+            items.append(dict(kind=kind,anchor=anchor,geometry=g,parts={}));occupied.append((lo,hi));used.add(anchor['id']);kind_uses[kind]=kind_uses.get(kind,0)+1
+            if len(items)==10:return items
+        return []
 
     def placement_anchor(self,kind,anchor):
         """Keep the actual mesh on its support and outside the rear wall."""
@@ -114,6 +160,17 @@ class HomeRoomArt:
         return np.count_nonzero(occluded)<=max(2,int(np.count_nonzero(mask)*.01))
 
     def geometry(self,kind,anchor,height=None):
+        if self.room_spec.get('camera'):
+            vertices=self._meshes.vertices(kind)
+            from src.engine.game_objects.physics import rotation_matrix
+            heading=anchor.get('heading',0.);rotation=rotation_matrix((np.cos(heading/2),0,np.sin(heading/2),0))
+            world=vertices@rotation.T*anchor.get('scale',1.)
+            origin=np.array(anchor['world'])[[0,2,1]]*np.array([1,1,-1]);world+=origin
+            vp,_,_=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
+            clip=np.column_stack((world,np.ones(len(world))))@vp.T
+            xy=clip[:,:2]/clip[:,3,None];xy=(xy*np.array([1,-1])+1)*np.array(self.size)/2
+            lo=np.maximum(0,np.floor(xy.min(0))-3);hi=np.minimum(self.size,np.ceil(xy.max(0))+3)
+            return ObjectGeometry(float(lo[0]),float(lo[1]),max(0.,float(hi[0]-lo[0])),max(0.,float(hi[1]-lo[1])))
         spec=self.objects[kind];crop=spec['crop'];size=spec['render_size'];p=spec['projection']
         delta=-np.array(p['center']);ppm=size[0]/p['span_m']
         px=size[0]/2+delta@np.array(p['right'])*ppm
@@ -129,31 +186,43 @@ class HomeRoomArt:
     def bind(self,manager,items,owner):
         if self.effects:self.effects.close()
         self.manager=manager
-        surfaces=tuple((tuple(s['bounds']),float(s['height'])) for s in self.room_spec.get('surfaces',[]))
-        def support_height(x,z):
+        surfaces=tuple(self.room_spec.get('surfaces',[]))
+        def support_height(x,z,ceiling=float('inf')):
             # Engine Y-up Z maps to negative Blender Y.
-            return max([0.]+[h for (left,right,front,back),h in surfaces if left<=x<=right and front<=-z<=back])
-        self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85))
+            return max([0.]+[float(s['height']) for s in surfaces if s['height']<=ceiling and s['bounds'][0]<=x<=s['bounds'][1] and s['bounds'][2]<=-z<=s['bounds'][3] and (s.get('shape')!='circle' or (x-s['center'][0])**2+(-z-s['center'][1])**2<=s['radius']**2)])
+        self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85,surface_height=support_height if self.room_spec.get('camera') else None))
         self._effect_time=None
         for item in items:
             kind=item['kind'];g=item['geometry'];anchor=item['anchor'];spec=self.objects[kind]
             ppm=spec['render_size'][0]/spec['projection']['span_m']
             pixel_per_m_y=g.height/spec['crop'][3]*ppm*spec['projection']['up'][1]
             shelf_y=anchor['world'][2]
-            parts=spawn_prop(manager,kind,item['entity_id'],g,owner=owner,view=self.room_spec['view_id'],
+            parts=spawn_prop(manager,kind,item['entity_id'],g,owner=owner,view=self.room_spec['view_id'],scale=anchor.get('scale',1.),heading=anchor.get('heading',0.),
                              touch_radius=2.25*self.size[0]/(self.projection.viewport_physical_width_cm*10),
                              world=WorldPlacement(distance_m=anchor['distance_m'],world_x_m=anchor['world'][0],world_y_m=shelf_y,world_z_m=-anchor['world'][1]))
             for obj in parts:
                 part=spec['parts'][obj.part_id];item['parts'][obj.part_id]=obj.object_id
+                obj.metadata['room_part_tints']=anchor.get('part_tints',{})
                 obj.metadata.update(sprite_kind=kind,points=150 if part['material'] in ('glass','ceramic') else 100,support=anchor['support'],asset_schema=self.manifest['schema'],asset_manifest_sha256=self.manifest_sha256,
                                     room_distance_m=self.distance_m,prop_distance_m=anchor['distance_m'],range_projection=dict(self.projection.__dict__))
                 obj.metadata['prop_screen_projection']=dict(
                     eye=[0.,(self.projection.viewport_bottom_world_cm+self.projection.viewport_physical_height_cm/2)/100,self.distance_m],
                     right=[1.,0.,0.],up=[0.,1.,0.],forward=[0.,0.,-1.],center=[self.size[0]/2,self.size[1]/2],
                     focal=[self.size[0]*self.projection.wall_distance_m/(self.projection.viewport_physical_width_cm/100),self.size[1]*self.projection.wall_distance_m/(self.projection.viewport_physical_height_cm/100)])
-        refresh_prop_visible_shapes(manager.objects)
+        if self.room_spec.get('camera'):
+            self._refresh_meshes()
+        else:refresh_prop_visible_shapes(manager.objects)
+
+    def _mesh_state(self):
+        return (tuple((o.object_id,o.damage_model.depleted,o.metadata.get('prop_released'),o.visible,tuple(tuple(p) for p in o.metadata.get('prop_impacts',()))) for o in self.manager.objects),tuple((b.body_id,b.position.tobytes(),b.orientation.tobytes()) for b in self.effects.physics.bodies.values()))
+
+    def _refresh_meshes(self):
+        vp,eye,forward=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
+        self._mesh_image=self._meshes.render(self.manager.objects,self.effects.physics,vp,eye,forward,self._background_depth)
+        self._mesh_key=self._mesh_state()
 
     def prepare_round(self,items):
+        if self.room_spec.get('camera'):return
         for item in items:
             spec=self.objects[item['kind']];prepare_prop_images(item['kind'],view=self.room_spec['view_id'])
             masks=[]
@@ -175,8 +244,12 @@ class HomeRoomArt:
             self.effects.flush();self.effects.physics.update(dt)
             for obj in self.manager.objects:
                 if obj.metadata.get('prop_kind')=='home_aquarium':obj.metadata['prop_animation_frame']=int(self._animation_time*30)%120
-            refresh_prop_visible_shapes(self.manager.objects)
+            if self.room_spec.get('camera'):self._refresh_meshes()
+            else:refresh_prop_visible_shapes(self.manager.objects)
         else:self._effect_time=None
+        if self.room_spec.get('camera'):
+            if self._mesh_key!=self._mesh_state():self._refresh_meshes()
+            surface.blit(self._mesh_image,(0,0));return
         # Live target pixels stay in front of frozen decorative debris. Moving
         # debris may cross them only in the closed post-decision presentation.
         if frame is None:draw_prop_debris(surface,self.effects.physics,occlusion_depth=self._background_depth)
@@ -184,6 +257,7 @@ class HomeRoomArt:
         if frame is not None:draw_prop_debris(surface,self.effects.physics,occlusion_depth=self._background_depth)
 
     def close(self):
+        if self._meshes:self._meshes.close();self._meshes=None
         if self.effects:self.effects.close();self.effects=None
 
 def room_art(size,*,natural=False):

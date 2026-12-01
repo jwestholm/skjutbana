@@ -1,3 +1,29 @@
+## 2026-12-01 — Photographic camera rooms and shared mesh presentation
+
+- Rebuilt the living room from the previously discussed Hemnet reference: an
+  interior camera, floral wallpaper, charcoal sectional, round oak table,
+  curtains and pendant. All seven rooms now use native Cycles-rendered
+  architectural plates (`photo_*.blend/png`) with axial fixed-scene depth.
+  Reference photos informed original geometry; photo pixels are not shipped.
+- PANG draws shared GLB props with the existing trench model loader through an
+  offscreen EGL renderer. Visible part IDs produce ordinary engine HitShapes;
+  fixed scenery and nearer meshes occlude rear surfaces. The existing
+  ObjectManager, protected shot windows, PropEffects and DebrisPhysics retain
+  damage/measurement authority. Fragments use their real 3D transforms.
+- Camera profiles use engine calibrated range projection. The 40–100 m UI is
+  explicitly labelled room scale: an apparent-range reference plane, not the
+  physical location of the wide-angle architectural camera. Models, supports
+  and physics remain metre-scale. Legacy front-view layouts remain available
+  as authoring data in layouts.json.
+- Layered support contacts prevent lower-shelf fragments from jumping onto an
+  upper shelf. Fixed furniture remains intact. Desktop preview bypasses only
+  projector gamma brightening; projector rendering retains its saved gamma.
+- Validation uses software rendering and simulated game hits, not physical
+  camera/projector accuracy measurements. Seven-room simulated window/lamp
+  checks passed in `/tmp/photo_rooms_final_20261201_C/`; all 85 regression
+  tests passed (88.496 s). Regression output is
+  `/tmp/photo_final_85_regressions_20261201.log`.
+
 ## 2026-12-01 — Distinct furnished PANG rooms and destructible fixtures
 
 - Replaced the seven near-identical room layouts with room-specific furniture,

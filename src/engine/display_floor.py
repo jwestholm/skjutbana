@@ -66,6 +66,9 @@ def brightness_gamma(scene=None) -> float:
     Order: env SKJUTBANA_DISPLAY_GAMMA > content/settings.json "display": {"gamma"} (menu: Inställningar > Ljushet)
     > the game's display_gamma > engine default 0.5 (measured: Range 33->100 %, Kompetensprov 67->100 %,
     ShootDontShoot 42->90 % on projected test shots, 0 far awards, all audio-only controls abstained)."""
+    from src.engine import display_guard
+    if display_guard.desktop_preview is True:
+        return 1.0  # Projector illumination is not a monitor colour grade.
     import os
     env = os.environ.get("SKJUTBANA_DISPLAY_GAMMA")
     if env:

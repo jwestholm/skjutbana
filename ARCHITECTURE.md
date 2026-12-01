@@ -1251,3 +1251,20 @@ rows with export-scoped group identity. Sampling saves exact row selections and 
 or grows training data automatically. A supervised address-limited training process permits the
 parent to publish a failure after OOM/SIGKILL. Runtime code never consumes this SHADOW scorer.
 OBJECT-specific schema and packed camera reading remain separate future integrations.
+
+
+## Architectural PANG room presentation — 2026-12-01
+
+HomeRoomArt supports camera-profile rooms as well as legacy front-view layouts.
+RoomMeshes reuses field_props.PropModel for shared GLBs, rendering RGBA and
+visible part IDs against an authored axial depth plate. IDs become existing
+HitShapes; they never manufacture measured physical XY. Props and fragments use
+the same camera projection, including fixed-scenery occlusion. Aquarium motion
+and queued effects remain frozen throughout protected measurement windows.
+
+Room range is a calibrated apparent-scale reference plane, labelled as scale in
+PANG; it is not the architectural camera's literal distance. Runtime object
+positions, support surfaces and fragment transforms remain in metres. The
+optional physics surface_height callback selects supports below a fragment's
+previous contact height, preserving stacked shelves without upward snapping.
+It remains a floor/support solver without wall or body/body collisions.

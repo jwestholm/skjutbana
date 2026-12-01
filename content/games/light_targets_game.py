@@ -193,6 +193,7 @@ class LightTargetsGame:
 
     def _choose_layout(self):
         w,h=self.viewport.size
+        if getattr(self.art,'room_spec',{}).get('camera'):return self.art.authored_layout(self.rng)
         if w<640 or h<480:return []
         if self.art.rooms and not self.art.natural:
             import numpy as np
@@ -545,7 +546,7 @@ class LightTargetsGame:
             lines = [title, f'{self.players} spelare • {self.shots_per_player} skott var',
                      '1 / 2 spelare    5 / 0 = fem / tio skott', 'ENTER startar. Ett skott på REDO. ESC: meny.',
                      'G: målupplysning '+('PÅ' if self._uses_glow() else 'AV')+' • Delträffar ger bonus.',
-                     (f'Rum {self.art.distance_m:g} m • − / + avstånd • M: ljud {"på" if self.sound_enabled else "av"}.' if getattr(self.art,'shared_props',False) else f'Luftgevär 20 m. M: ljud {"på" if self.sound_enabled else "av"}.')]
+                     (f'{"Rumsskala" if self.art.room_spec.get("camera") else "Rum"} {self.art.distance_m:g} m • − / + avstånd • M: ljud {"på" if self.sound_enabled else "av"}.' if getattr(self.art,'shared_props',False) else f'Luftgevär 20 m. M: ljud {"på" if self.sound_enabled else "av"}.')]
             if self.phase=='finished' and self.last_outcome:lines.append('Senast: '+self.feedback)
             for i,line in enumerate(lines):surf.blit(self.font.render(line,True,INK),(42,120+i*38))
         else:
@@ -561,7 +562,7 @@ class LightTargetsGame:
             pygame.draw.rect(surf,banner,(0,0,self.viewport.w,64))
             if self._uses_glow() and self.phase=='settling':status='VISA MÅLEN – '+{'show_targets':'titta på målen','ready':'referens klar','measuring':'mäter','no_frames':'kamerabilder saknas'}.get(self._glow_state,'väntar på stabil mätbild')
             if self.art.rooms:status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}.get(self.art.room_template,self.art.room_template)
-            if getattr(self.art,'shared_props',False):status+=f' • {self.art.distance_m:g} m'
+            if getattr(self.art,'shared_props',False):status+=f' • {"skala " if self.art.room_spec.get("camera") else ""}{self.art.distance_m:g} m'
             if self.phase=='live' and self.last_outcome:status+=' • senast '+{'HIT':'TRÄFF','MISS':'MISS','UNKNOWN':'OSÄKERT'}[self.last_outcome]
             surf.blit(self.font.render(header,True,text),(18,8))
             surf.blit(self.font.render(status,True,text),(18,33))

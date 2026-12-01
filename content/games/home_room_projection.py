@@ -60,3 +60,40 @@ def reproject_plate(image,depth,reference,distance,size,geometry,*,return_depth=
         if holes.any():out=cv2.inpaint(out,holes,3,cv2.INPAINT_TELEA)
     surface=pygame.image.frombuffer(out.tobytes(),size,'RGB').copy()
     return (surface,out_depth) if return_depth else surface
+
+
+def camera_project(point,distance,size,geometry,camera):
+    """Architectural view with a calibrated apparent-range reference plane.
+
+    Physical XY is unchanged. The room camera and the apparent target range
+    are separate quantities, as with looking at a photograph through a window.
+    """
+    delta=np.asarray(point)-np.asarray(camera['eye'])
+    z=max(.1,float(delta@camera['forward']))
+    effective=z*distance*camera['range_depth_ratio']
+    viewport=pygame.Rect((0,0),size)
+    px=projected_lateral_offset_px(1.,effective,viewport,geometry)
+    py=projected_target_height_px(100.,effective,viewport,geometry)
+    return size[0]/2+float(delta@camera['right'])*px,size[1]/2-float(delta@camera['up'])*py,px,py,effective
+
+
+def camera_matrix(distance,size,geometry,camera):
+    eye=np.asarray(camera['eye'])[[0,2,1]]*np.array([1,1,-1])
+    basis=[np.asarray(camera[k])[[0,2,1]]*np.array([1,1,-1]) for k in ('right','up','forward')]
+    view=np.eye(4);view[:3,:3]=np.stack((basis[0],basis[1],-basis[2]));view[:3,3]=-view[:3,:3]@eye
+    near,far=.03,1000.;p=np.zeros((4,4));ratio=distance*camera['range_depth_ratio']
+    p[0,0]=2*geometry.wall_distance_m/(geometry.viewport_physical_width_cm/100)/ratio
+    p[1,1]=2*geometry.wall_distance_m/(geometry.viewport_physical_height_cm/100)/ratio
+    p[2,2]=-(far+near)/(far-near);p[2,3]=-2*far*near/(far-near);p[3,2]=-1
+    return p@view,eye,basis[2]
+
+
+def camera_plate(image,depth,reference,distance,size,geometry):
+    import cv2
+    h,w=depth.shape;ref=RangeProjectionGeometry(**reference['geometry']);d=reference['distance_m']
+    sx=size[0]/w*(geometry.wall_distance_m/geometry.viewport_physical_width_cm)/(ref.wall_distance_m/ref.viewport_physical_width_cm)*d/distance
+    sy=size[1]/h*(geometry.wall_distance_m/geometry.viewport_physical_height_cm)/(ref.wall_distance_m/ref.viewport_physical_height_cm)*d/distance
+    matrix=np.array([[sx,0,size[0]/2-sx*w/2],[0,sy,size[1]/2-sy*h/2]],dtype='f4')
+    rgb=cv2.warpAffine(np.asarray(image),matrix,size,flags=cv2.INTER_LINEAR,borderValue=(140,143,140))
+    z=cv2.warpAffine(depth,matrix,size,flags=cv2.INTER_NEAREST,borderValue=float('inf'))
+    return pygame.image.frombuffer(rgb.tobytes(),size,'RGB').copy(),z

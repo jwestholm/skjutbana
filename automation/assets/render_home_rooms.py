@@ -74,7 +74,7 @@ for index,(kind,color) in enumerate(palettes.items()):
     back_width={'living':2.5,'bedroom':1.6,'study':3.4,'hall':1.8,'bathroom':1.8,'utility':3.2,'kitchen':3.7}.get(kind,4.6)
     back_center={'living':1.1,'bedroom':-.8,'bathroom':.6,'hall':-.2,'kitchen':-.35,'utility':-.4}.get(kind,0.)
     box((back_center,1.15,back_height-.035),(back_width,.62,.07),white)
-    for x in (back_center-back_width/2+.1,back_center+back_width/2-.1):box((x,1.15,back_height/2),(.065,.54,back_height),oak)
+    for x in (back_center-back_width/2+.1,back_center+back_width/2-.1):box((x,1.15,(back_height-.07)/2),(.065,.54,back_height-.07),oak)
     front_table=kind in ('living','kitchen','study')
     front_height=.42 if kind=='living' else .74
     table_x,table_width,table_depth={'living':(-.50,1.50,.70),'kitchen':(-.35,1.80,.90),'study':(.25,1.70,.70)}.get(kind,(0.,0.,0.))
@@ -82,7 +82,7 @@ for index,(kind,color) in enumerate(palettes.items()):
         box((table_x,-.50,front_height-.035),(table_width,table_depth,.07),oak)
         for x in (table_x-table_width/2+.10,table_x+table_width/2-.10):
             for y in (-.50-table_depth/2+.08,-.50+table_depth/2-.08):
-                box((x,y,front_height/2),(.065,.065,front_height),oak)
+                box((x,y,(front_height-.07)/2),(.065,.065,front_height-.07),oak)
     if kind in ('kitchen','bathroom','utility'):
         box((back_center,1.15,back_height/2),(back_width-.1,.58,back_height-.07),white)
         count=max(1,round(back_width/.9))

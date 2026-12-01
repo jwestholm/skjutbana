@@ -38,8 +38,8 @@ def decorate(kind, box, material, wall, white, oak, fabric, back_center, back_wi
     if kind not in ('bathroom','utility','kitchen'):
         for j in range(19):
             x=-2.85+j*.31
-            box((x,0,.002),(.007,3.7,.003),metal)
-            for k in range(3):box((x+.15,-1.25+k*1.25+(j%2)*.3,.002),(.30,.006,.003),metal)
+            box((x,0,.002),(.0012,3.7,.003),metal)
+            for k in range(3):box((x+.15,-1.25+k*1.25+(j%2)*.3,.002),(.30,.001,.003),metal)
     else:
         for x in range(-9,10):box((x*.32,0,.003),(.009,3.7,.004),white)
         for y in range(-5,6):box((0,y*.32,.003),(5.7,.009,.004),white)
@@ -110,6 +110,11 @@ def decorate(kind, box, material, wall, white, oak, fabric, back_center, back_wi
             for z in (.19,.41,.61):
                 box((x,-.80,z),(.36,.02,.15),white);box((x,-.82,z),(.11,.025,.014),metal)
         box((tx,.02,.46),(.48,.45,.08),fabric);box((tx,.24,.77),(.48,.08,.56),fabric)
+        cylinder((tx,.02,.23),.025,.40,metal)
+        for i in range(5):
+            t=i*math.tau/5
+            arm=box((tx+.12*math.cos(t),.02+.12*math.sin(t),.055),(.26,.035,.035),metal);arm.rotation_euler.z=t
+            ellipsoid((tx+.24*math.cos(t),.02+.24*math.sin(t),.035),(.035,.027,.035),metal)
         for x in (sx-sw/2-.03,sx+sw/2+.03):box((x,1.41,1.07),(.065,.43,2.12),oak)
         for z in (.35,2.1):box((sx,1.49,z),(sw+.12,.38,.045),oak)
     elif kind=='hall':

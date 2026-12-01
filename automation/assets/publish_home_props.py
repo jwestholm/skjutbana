@@ -8,6 +8,13 @@ def publish(root):
     props=json.loads(raw)['props'];rooms=json.loads(room_raw)['rooms']
     assert len(props)>=100 and len(rooms)==7
     assert set(props)=={k for room in rooms for k in room['kinds']}
+    for room in rooms:
+        assert (root/room['image']).is_file()
+        assert (root/room['depth_map']).is_file()
+        if room.get('camera'):
+            assert len(room['items']) >= 10
+            assert room['camera']['range_depth_ratio'] > 0
+            assert all(len(room['camera'][key]) == 3 for key in ('eye','right','up','forward'))
     for spec in props.values():
         assert set(spec['views'])=={'iso_left','iso_right','front'}
         for view in spec['views'].values():

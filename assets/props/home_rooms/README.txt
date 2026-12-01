@@ -26,8 +26,9 @@ This is a bounded visual reaction, not a fluid-volume simulation.
 Seven room plates have real camera depth and world-space support anchors.
 The 2D game uses src.engine.range_projection, the configured projector width,
 height, wall distance and eye height. Object scale follows its virtual depth;
-small items are never inflated to appliance size. The authored reference camera
-is 50 m away; the runtime can reproject the room using its static depth map.
+small items are never inflated to appliance size. Camera-profile rooms use a 50 m apparent-scale reference plane; their
+wide-angle architectural camera is inside the room. RGB and axial depth plates
+share that calibration with perspective GLB props and fragments.
 The introductory -/+ keys select 40..100 m. Room decorations stay separate from
 fixed walls, floors and furniture. Physics does not alter physical shot XY.
 
@@ -92,3 +93,17 @@ Reference photographs, consulted for layout and material relationships only:
   https://www.vestige-home.com/portfolio/prairie-in-goshen
 - Bathroom vanity, tiles and ceiling lighting:
   https://tiles.co.nz/tile-blog/tile-tales-behind-the-design-of-precision-homes-showhome-in-pukekohe-with-designer-alisha/
+
+Photographic camera rebuild (2026-12-01)
+--------------------------------------
+Canonical front-view authoring layouts are retained in layouts.json.
+Generate six-room placements in normal Python:
+  python3 -m automation.assets.prepare_photo_placements
+In Blender, rebuild living with build_home_room_realism.py and EXPORT_PHOTO=True;
+convert_home_photo_rooms.py exports the other six rooms through a yielding timer.
+Do not start a second conversion while /tmp/photo_room_conversion.json is running.
+photo_KIND.blend preserves each native scene. photo_KIND.png and its depth NPZ
+contain fixed architecture only; destructible objects are real runtime GLBs.
+Then run the software checks above and republish ready.json.
+The camera renderer requires moderngl with EGL support. Legacy sprite views are
+still shared with other games; the camera path renders real fragment transforms.

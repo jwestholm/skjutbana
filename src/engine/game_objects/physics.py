@@ -80,10 +80,11 @@ class DebrisBody:
 
 class DebrisPhysics:
     """Bounded fixed-step ground/contact simulation; one world per game scene."""
-    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.):
+    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.,surface_height=None):
         if not math.isfinite(step) or step<=0:raise ValueError('positive step required')
         if not math.isfinite(gravity) or gravity<0 or not math.isfinite(time_scale) or time_scale<=0:raise ValueError('finite gravity and positive time scale required')
         self.ground_height=ground_height or (lambda x,z:0.)
+        self.surface_height=surface_height
         self.gravity=float(gravity);self.time_scale=float(time_scale)
         self.step=float(step);self.max_bodies=int(max_bodies);self.bodies={}
         self._accumulator=0.;self.elapsed=0.;self.dropped_time=0.
@@ -91,6 +92,7 @@ class DebrisPhysics:
     def add(self,body:DebrisBody):
         if body.body_id in self.bodies:raise ValueError('duplicate debris id: '+body.body_id)
         if len(self.bodies)>=self.max_bodies:raise OverflowError('debris budget exhausted')
+        body._support_ceiling=float(body.corners()[:,1].min())+.02
         self.bodies[body.body_id]=body;return body
 
     def remove_instance(self,instance_id):
@@ -107,6 +109,10 @@ class DebrisPhysics:
                 if not b.sleeping:self._advance(b,self.step)
             self._accumulator-=self.step;self.elapsed+=self.step
 
+    def _height(self,b,x,z,ceiling):
+        if self.surface_height:return self.surface_height(x,z,min(ceiling,b._support_ceiling))
+        return self.ground_height(x,z)
+
     def _motion(self,b):
         """Optional prop reactions; ground contacts still use the same solver."""
         motion=b.metadata.get('motion')
@@ -114,7 +120,7 @@ class DebrisPhysics:
         age=self.elapsed-b.metadata.get('motion_started',0.)
         if motion=='fish_flop' and age>=8.:return
         if motion=='water_drop' and b.metadata.get('deformation_scale'):return
-        points=b.corners();gap=min(float(p[1])-self.ground_height(float(p[0]),float(p[2])) for p in points)
+        points=b.corners();ceiling=float(points[:,1].max())+.004;gap=min(float(p[1])-self._height(b,float(p[0]),float(p[2]),ceiling) for p in points)
         if gap>.012:return
         seed=sum(ord(c) for c in b.body_id)
         if motion=='fish_flop' and age<8. and self.elapsed>=b.metadata.get('next_flop',0.):
@@ -129,6 +135,7 @@ class DebrisPhysics:
             b.velocity*=.25;b.angular_velocity[:]=0.;b.restitution=0.
 
     def _advance(self,b,dt):
+        ceiling=float(b.corners()[:,1].max())+.004
         b.velocity[1]-=self.gravity*dt;b.velocity*=math.exp(-.12*dt)
         b.angular_velocity*=math.exp(-.6*dt)
         b.position+=b.velocity*dt
@@ -137,7 +144,7 @@ class DebrisPhysics:
         b.orientation/=np.linalg.norm(b.orientation)
         rot=rotation_matrix(b.orientation)
         inv_i=(rot*b._inverse_inertia)@rot.T
-        corners=b.corners();heights=np.array([self.ground_height(float(p[0]),float(p[2])) for p in corners])
+        corners=b.corners();heights=np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in corners])
         gaps=corners[:,1]-heights;touch=float(gaps.min())<.002
         if touch:
             # Correct the actual rotated support, never just the body's origin.

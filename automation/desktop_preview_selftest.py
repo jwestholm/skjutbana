@@ -29,6 +29,18 @@ class Tests(unittest.TestCase):
             events=pygame.event.get();self.assertTrue(any(e.type==pygame.KEYDOWN for e in events));self.assertTrue(any(e.type==pygame.MOUSEBUTTONDOWN for e in events))
             pygame.quit()
 
+    def test_desktop_colours_are_not_lifted_by_projector_gamma(self):
+        import pygame
+        from src.engine import display_floor
+        with patch.dict(os.environ,{'SKJUTBANA_DISPLAY_GAMMA':'0.5'}):
+            with patch.object(displays,'desktop_preview',True):
+                surface=pygame.Surface((4,4));surface.fill((40,60,90))
+                display_floor._apply_brightness(surface)
+                self.assertEqual(surface.get_at((0,0))[:3],(40,60,90))
+            with patch.object(displays,'desktop_preview',False):
+                surface.fill((40,60,90));display_floor._apply_brightness(surface)
+                self.assertGreater(surface.get_at((0,0))[0],90)
+
     def test_absent_projector_does_not_select_saved_offscreen_slot(self):
         with patch('pygame.display.get_desktop_sizes',return_value=[(1920,1080)]),patch('src.engine.settings.load_camera_calibration',return_value=CAL):
             self.assertIsNone(displays.projector_display_index())

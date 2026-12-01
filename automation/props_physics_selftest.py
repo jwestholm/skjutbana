@@ -16,6 +16,18 @@ class PhysicsTests(unittest.TestCase):
         self.assertLess(body.corners()[:,1].min(),.003);self.assertTrue(body.sleeping)
         np.testing.assert_allclose(np.linalg.norm(body.orientation),1,atol=1e-6)
 
+    def test_stacked_shelves_do_not_lift_a_lower_piece_to_the_top(self):
+        def surfaces(x,z,ceiling):
+            return max([0.]+[h for h in (.5,1.,1.5) if abs(x)<.4 and abs(z)<.4 and h<=ceiling])
+        world=DebrisPhysics(surface_height=surfaces)
+        lower=world.add(DebrisBody('lower',[0,.65,0],[.025,.025,.025]))
+        upper=world.add(DebrisBody('upper',[.1,1.7,0],[.025,.025,.025]))
+        outside=world.add(DebrisBody('outside',[1.,1.7,0],[.025,.025,.025]))
+        for _ in range(300):world.update(1/60)
+        self.assertAlmostEqual(lower.corners()[:,1].min(),.5,delta=.003)
+        self.assertAlmostEqual(upper.corners()[:,1].min(),1.5,delta=.003)
+        self.assertAlmostEqual(outside.corners()[:,1].min(),0.,delta=.003)
+
     def test_fixed_step_is_frame_rate_independent(self):
         results=[]
         for rate in (30,60,120):

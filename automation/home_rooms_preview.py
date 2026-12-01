@@ -28,9 +28,23 @@ def main():
             game._choose_room_layout=lambda:game._choose_layout()
             game._next_target();assert len(game.items)==10,room['id']
             game.phase='live';game.render(screen);pygame.image.save(screen,out/(room['template']+'.png'))
-            glass=next(o for o in game.manager.objects if o.metadata.get('prop_kind')=='home_window' and o.part_id=='glass')
-            g=glass.geometry;shape=glass.shape_snapshot()
-            point=next((x+.5,y+.5) for y in range(int(g.y),int(g.bottom)) for x in range(int(g.x),int(g.right)) if shape_contains(shape,x+.5,y+.5) and len(game.manager._current_hits(x+.5,y+.5))==1)
+            def unique_point(obj):
+                if room.get('camera'):
+                    import cv2,numpy as np
+                    code=game.art._meshes.object_codes.get(obj.object_id)
+                    if code is None:return None
+                    mask=(game.art._meshes.id_buffer==code).astype('uint8')
+                    distance=cv2.distanceTransform(mask,cv2.DIST_L2,5)
+                    y,x=np.unravel_index(distance.argmax(),distance.shape)
+                    if distance[y,x]>0 and len(game.manager._current_hits(x+.5,y+.5))==1:return (x+.5,y+.5)
+                g=obj.geometry;shape=obj.shape_snapshot()
+                return next(((x+.5,y+.5) for y in range(int(g.y),int(g.bottom)) for x in range(int(g.x),int(g.right)) if shape_contains(shape,x+.5,y+.5) and len(game.manager._current_hits(x+.5,y+.5))==1),None)
+            glass=None;point=None
+            for obj in game.manager.objects:
+                if obj.metadata.get('prop_kind')!='home_window' or not obj.part_id.startswith('glass') or not obj.hittable:continue
+                point=unique_point(obj)
+                if point is not None:glass=obj;break
+            assert glass is not None,(room['id'],'no displayed window surface')
             game._on_hit(S(game_x=point[0],game_y=point[1],is_simulated=True,shot_id=100+index))
             assert game.last_outcome=='HIT',(room['id'],game.last_outcome)
             assert not glass.active
@@ -48,9 +62,7 @@ def main():
                 for name in ('shade','mount'):
                     obj=game.manager.get(ceiling['parts'][name])
                     if not obj.active:continue
-                    g=obj.geometry;shape=obj.shape_snapshot()
-                    point=next(((x+.5,y+.5) for y in range(int(g.y),int(g.bottom)) for x in range(int(g.x),int(g.right))
-                        if shape_contains(shape,x+.5,y+.5) and len(game.manager._current_hits(x+.5,y+.5))==1),None)
+                    point=unique_point(obj)
                     if point is not None:break
                 assert point is not None,(room['id'],'ceiling has no unique simulated hit point')
                 game.phase='live';game._on_hit(S(game_x=point[0],game_y=point[1],is_simulated=True,shot_id=200+index*10+lamp_shots))
