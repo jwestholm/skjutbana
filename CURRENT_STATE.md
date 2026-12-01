@@ -1,3 +1,18 @@
+## 2026-12-01 — Fix stale PANG intro in the actual SDL window
+
+- Reproduced Enter advancing PANG to live while the real desktop window kept
+  showing its intro. The shared EGL mesh renderer conflicted with SDL's hidden
+  OpenGL surface presenter; buffer-only/dummy-video tests missed the failure.
+- App now selects SDL_FRAMEBUFFER_ACCELERATION=0 before initializing its CPU
+  surface window. EGL prop rendering is retained. This is process-local display
+  setup, with no change to physical coordinates, calibration or detector policy.
+- GameScene respects a game's explicit mouse-hit readiness. PANG accepts mouse
+  shots only while live and without an active shot; menus/results do not shoot.
+- Added an opt-in real-window regression that posts Enter through the scene
+  wrappers, then compares actual desktop pixels with intro/live buffers. It
+  passed at `/tmp/pang_sdl_presentation_final_20261201/` with normalized image
+  errors below 0.002. This validates desktop presentation, not physical accuracy.
+
 ## 2026-12-01 — Photographic camera rooms and shared mesh presentation
 
 - Rebuilt the living room from the previously discussed Hemnet reference: an

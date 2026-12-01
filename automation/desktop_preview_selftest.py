@@ -9,6 +9,25 @@ from src.engine import display_guard as displays
 CAL={'setup_at_calibration':{'window':{'display_index':1,'desktop_sizes':[[1920,1080],[1024,768]],'sdl_desktop_position':[2135,95]}}}
 
 class Tests(unittest.TestCase):
+    def test_pang_intro_does_not_forward_clicks_as_shots(self):
+        import pygame
+        from src.engine.scenes.game import GameScene
+        from src.engine.scenes.overlay_scene import OverlayScene
+        from content.games.light_targets_game import LightTargetsGame
+        game=LightTargetsGame.__new__(LightTargetsGame)
+        game.active_shot=None
+        scene=GameScene('unused','unused');scene.game=game
+        overlay=OverlayScene(scene)
+        click=pygame.event.Event(pygame.MOUSEBUTTONDOWN,button=1,pos=(100,120))
+        with patch('src.engine.scenes.overlay_scene.hit_input.push_mouse_hit') as push:
+            for phase in ('intro','finished','unsupported','settling','waiting','result'):
+                game.phase=phase;overlay.handle_event(click)
+            push.assert_not_called()
+            game.phase='live';overlay.handle_event(click)
+            push.assert_called_once_with(100,120)
+            game.active_shot=123;overlay.handle_event(click)
+            push.assert_called_once()
+
     def test_app_starts_on_first_screen_without_swallowing_keyboard_or_mouse(self):
         import pygame
         from src.engine.app import App
@@ -19,6 +38,7 @@ class Tests(unittest.TestCase):
              patch.object(App,'_init_led_runtime'),patch.object(App,'_sync_runtime_services'), \
              patch.object(App,'_apply_scene_led'),patch.object(App,'_update_window_caption'),patch('src.engine.voice_control.VoiceController'):
             app=App()
+            self.assertEqual(os.environ.get('SDL_FRAMEBUFFER_ACCELERATION'),'0')
             self.assertTrue(displays.desktop_preview);self.assertEqual(app._automation_window.display_index,0)
             width,height=pygame.display.get_desktop_sizes()[0];x,y=app._automation_window.position
             self.assertTrue(0<=x<width and 0<=y<height)

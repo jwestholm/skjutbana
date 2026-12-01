@@ -45,6 +45,10 @@ class App:
         if optical and any(os.environ.get(k) for k in ('SKJUTBANA_GT_CAPTURE_ROOT',
                 'SKJUTBANA_PHYSICAL_CAPTURE_BINDING','SKJUTBANA_OBJECT_CROP_ROOT')):
             raise ValueError('optical lab cannot share physical shot capture')
+        # This window presents CPU surfaces. SDL's hidden OpenGL texture
+        # presenter conflicts with standalone EGL prop rendering: flip() can
+        # leave the intro visible while game input continues behind it.
+        os.environ['SDL_FRAMEBUFFER_ACCELERATION'] = '0'
         pygame.init()
 
         self.base_caption = "Skjutbana"

@@ -493,6 +493,10 @@ class LightTargetsGame:
                              "fem skott": "5", "tio skott": "0"})
         return commands
 
+    @property
+    def wants_mouse_simulated_hits(self):
+        return self.phase == 'live' and self.active_shot is None
+
     def handle_event(self, event):
         if event.type != pygame.KEYDOWN:return None
         # The mode is chosen in the intro.  Toggling it during settling used

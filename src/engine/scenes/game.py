@@ -58,7 +58,8 @@ class GameScene(Scene):
 
     @property
     def wants_mouse_simulated_hits(self):
-        return self.shot_input_mode != "SHOT_ONLY"
+        return bool(getattr(self.game, 'wants_mouse_simulated_hits',
+                            self.shot_input_mode != "SHOT_ONLY"))
 
     @property
     def shot_critical_updates_required(self):
