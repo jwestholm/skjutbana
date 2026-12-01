@@ -99,6 +99,9 @@ class AutoCalibration:
 
     def run(self, app, reason: str) -> dict:
         import pygame
+        from src.engine.display_guard import projector_display_index
+        if projector_display_index() is None:
+            return dict(reason=reason,saved=False,skipped='no_projector_display')
         _RUN_T0[0] = time.time()
         from src.engine.camera.aruco_calibrator import ArucoCalibrator
         from src.engine.camera.camera_manager import camera_manager

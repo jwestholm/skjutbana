@@ -13,6 +13,32 @@ import os
 import time
 
 CHECK_S = 2.0
+desktop_preview: bool | None = None  # Set by App, not by offline policy fixtures.
+
+
+def projector_display_index(count: int | None = None) -> int | None:
+    """Use the calibrated SDL display slot only while that topology exists."""
+    import pygame
+    from src.engine.settings import load_camera_calibration
+    sizes=pygame.display.get_desktop_sizes()
+    count=len(sizes) if count is None else min(count,len(sizes))
+    if count<1:return None
+    win=(((load_camera_calibration() or {}).get('setup_at_calibration') or {}).get('window') or {})
+    saved=win.get('desktop_sizes') or []
+    if saved and count<len(saved):return None
+    try:index=int(win.get('display_index',1 if count>1 else 0))
+    except (TypeError,ValueError):return None
+    if count==1:
+        # A calibrated projector-only installation remains supported. An absent
+        # second screen must never be replaced by its old desktop coordinates.
+        return 0 if len(saved)==1 and index==0 and tuple(saved[0])==tuple(sizes[0]) else None
+    return index if 0<=index<count else None
+
+
+def center_on_primary() -> None:
+    from pygame._sdl2 import WINDOWPOS_CENTERED
+    from src.engine.display_window import display_window
+    display_window().position=WINDOWPOS_CENTERED  # SDL display zero, including nonzero desktop origins.
 
 
 class DisplayGuard:
@@ -20,7 +46,8 @@ class DisplayGuard:
         self.last_check = 0.0
         self.last_count: int | None = None
 
-    def step(self) -> str | None:
+    def step(self, app=None) -> str | None:
+        global desktop_preview
         if os.environ.get("SKJUTBANA_DISPLAY_GUARD", "1") == "0":
             return None
         now = time.monotonic()
@@ -33,8 +60,15 @@ class DisplayGuard:
         except Exception:
             return None
         previous, self.last_count = self.last_count, count
-        if previous is None or count <= previous:
+        if previous is None or count == previous:
             return None
+        desktop_preview=projector_display_index(count) is None
+        if app is not None:app._sync_runtime_services(force=True)
+        if desktop_preview:
+            center_on_primary()
+            pygame.mouse.set_visible(True)
+            return '[DISPLAY-GUARD] projector unavailable; first-screen desktop preview'
+        if count<previous:return None
         return self._restore(count)
 
     def _restore(self, count: int) -> str | None:

@@ -1,3 +1,31 @@
+## 2026-12-01 — Manual startup without a projector
+
+- App startup uses the calibrated SDL display slot only when its saved display
+  topology is available; otherwise display zero is selected and the kept-alive
+  SDL window wrapper centres the window on that screen. No saved projector
+  position is restored into a missing desktop area. A calibrated projector-only
+  installation remains supported when its sole display geometry matches.
+- Desktop preview skips automatic ArUco runs before they move the window or
+  drain keyboard/mouse events. It leaves the saved physical calibration intact,
+  disables physical scanning and optical reference waits, and keeps normal
+  simulated mouse input. Mouse game XY now uses the requested window point
+  directly, independent of homography/lens round-trip error; physical XY is
+  unchanged. DisplayGuard returns to preview on disconnect and restores the
+  projector position/calibration request on reconnect without fighting ordinary
+  deliberate window moves.
+- The separate trench bridge receives an explicit desktop-preview flag: it starts
+  normal mouse/keyboard gameplay instead of waiting for camera adjudication.
+  The host ignores microphone shots in that mode and does not prepare optical
+  hole detection; projector startup retains the existing physical bridge path.
+- Validation: 8 desktop regression tests, the display hotplug assertion selftest,
+  and 127 existing precision-flash, physical-foundation, object-readiness and
+  trench tests passed. The desktop tests include actual App initialization on an
+  SDL dummy display with hardware services mocked, first-display placement and
+  keyboard/mouse events surviving the skipped calibration. Hardware projector
+  reconnection itself was simulated, not physically exercised.
+  Logs: `/tmp/desktop_fallback_20261201_7vknorla/` and
+  `/tmp/desktop_app_start_20261201_final.log`.
+
 ## 2026-12-01 — 100 household props and calibrated PANG rooms
 
 - Authored two sets of 50 distinct household object types under

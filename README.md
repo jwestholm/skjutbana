@@ -24,6 +24,11 @@ python main.py
 
 Kräver: Python 3.10+, pygame, opencv-python, numpy, ffmpeg i PATH.
 
+Vid vanlig start väljs den kalibrerade projektorskärmen om den finns i den
+anslutna skärmuppsättningen. Annars öppnas ett fönster på första skärmen för
+tangentbord och mus, utan automatisk kamerakalibrering eller ljusreferenser.
+Projektorns sparade kalibrering ändras inte av skrivbordsläget.
+
 ## Kalibrering (första gången)
 
 1. **Justera skjutgränser** — Inställningar → Justera skjutgränser. Flytta/skala den gröna ramen till projektionsytan.

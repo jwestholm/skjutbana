@@ -333,6 +333,11 @@ class HitInput:
         if requested_screen_y is None:
             requested_screen_y = screen_y
 
+        if is_simulated:
+            # Mouse XY is already authoritative in the local window. Camera
+            # homography/lens round trips must not shift a desktop click.
+            screen_x,screen_y=float(requested_screen_x),float(requested_screen_y)
+
         (
             viewport_x,
             viewport_y,

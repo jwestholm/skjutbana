@@ -35,7 +35,8 @@ REWIND_S = float(os.environ.get("SKYTTEGRAV_REWIND_S", "0.28"))  # same as Ballo
 #                      XY ("DETECT x y score shot"); resolved here against the frozen shot frame.
 #   click            - debug without the projector: the mouse test shot's known point instead of the camera.
 #   manual           - the old operator keys SPACE = TRÄFF, M = BOM.
-VERDICT = os.environ.get("SKYTTEGRAV_VERDICT", "camera")
+DESKTOP_PREVIEW = os.environ.get('SKYTTEGRAV_DESKTOP_PREVIEW') == '1'
+VERDICT = os.environ.get("SKYTTEGRAV_VERDICT", "click" if DESKTOP_PREVIEW else "camera")
 DETECT_TIMEOUT_S = 2.5     # after the freeze; no camera answer -> BOM (logged as timeout)
 # Play-test without a gun (automation only, default off): a left click in the 3D window asks
 # Skjutbana for a projected test shot at that point (synthetic hole + synthetic audio peak through
@@ -137,16 +138,17 @@ class SkjutbanaTrench(Trench):
         self.shot_log_path = os.environ.get("SKYTTEGRAV_SHOT_LOG") or None
         self.shot_count = 0
         self.mode_label = {"camera": "KAMERA", "click": "TEST-KLICK"}.get(VERDICT)   # None = MANUELL keys
+        if DESKTOP_PREVIEW:self.mode_label='SKÄRM'
         self.hud = HudOverlay(self.ctx)
         self.test_holes = []     # window px; from Skjutbana testShot (automation only)
         self._reference_epoch = 0
         self._reference_ready = VERDICT != 'camera'
         self._verdict_frame = None
 
-        if not self.set_manual_mode(True):
+        if not self.set_manual_mode(not DESKTOP_PREVIEW):
             raise RuntimeError("Kunde inte aktivera MANUELL")
 
-        if VERDICT == 'camera':
+        if VERDICT == 'camera' and not DESKTOP_PREVIEW:
             self._need_reference('game_start')
 
         threading.Thread(

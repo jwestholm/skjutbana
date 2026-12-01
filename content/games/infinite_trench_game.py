@@ -29,6 +29,8 @@ class InfiniteTrenchGame:
     wants_mouse_simulated_hits = False
 
     def __init__(self, game_root, viewport):
+        from src.engine.display_guard import desktop_preview
+        self.desktop_preview=desktop_preview is True
         self.game_dir = (Path(game_root) / "3d").resolve()
         self.viewport = viewport.copy()
         self.process = None
@@ -67,7 +69,7 @@ class InfiniteTrenchGame:
         self._launch_pending = True
         try:
             from src.engine.startup_calibration import auto_calibration
-            if auto_calibration.enabled():
+            if auto_calibration.enabled() and not self.desktop_preview:
                 auto_calibration.request("game_start", delay_s=0.3)
                 print("[SKYTTEGRAV] kalibrerar före 3D-start", flush=True)
         except Exception as exc:
@@ -82,7 +84,7 @@ class InfiniteTrenchGame:
 
     def _launch(self):
         self._launch_pending = False
-        threading.Thread(target=self.hole_finder.prepare, name="skyttegrav-area", daemon=True).start()
+        if not self.desktop_preview:threading.Thread(target=self.hole_finder.prepare, name="skyttegrav-area", daemon=True).start()
         self._launched_at = time.monotonic()
         self._reference_done = False
         script = self.game_dir / "skjutbana_bridge.py"
@@ -96,6 +98,7 @@ class InfiniteTrenchGame:
         # Open the 3D window where the Skjutbana window is (the projector), not where SDL puts
         # a new window by default (the operator's primary monitor) - bug test 2026-11-25.
         env = os.environ.copy()
+        if self.desktop_preview:env['SKYTTEGRAV_DESKTOP_PREVIEW']='1'
         # Shot-freeze frame log (Skyttegraven auto-detect plan, step 1).
         env.setdefault("SKYTTEGRAV_SHOT_LOG", str(log_dir / "skyttegrav_shots.jsonl"))
         self.shot_log_path = env["SKYTTEGRAV_SHOT_LOG"]
@@ -163,6 +166,7 @@ class InfiniteTrenchGame:
             return False
 
     def _on_audio_peak(self, event):
+        if self.desktop_preview:return
         # Called by AudioPeakDetector in Skjutbanan's main thread.
         # No fabricated game coordinates or image verification.
         # Send the peak's own time (wall clock -> CLOCK_MONOTONIC, shared by both processes) so the 3D

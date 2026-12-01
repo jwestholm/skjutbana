@@ -49,11 +49,18 @@ class App:
 
         self.base_caption = "Skjutbana"
         pygame.display.set_caption(self.base_caption)
-        self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+        from src.engine import display_guard as displays
+        target_display=displays.projector_display_index()
+        displays.desktop_preview=target_display is None
+        self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT),display=target_display or 0)
 
         # Create the SDL2 wrapper once and reuse it for window automation.
         from src.engine.display_window import display_window
         self._automation_window = display_window()   # one kept-alive wrapper (pygame pg_window pointer)
+        if displays.desktop_preview:
+            displays.center_on_primary()
+            pygame.mouse.set_visible(True)
+            print('[DISPLAY] No projector display: keyboard/mouse preview on first screen',flush=True)
 
         self.clock = pygame.time.Clock()
         self.running = True
@@ -653,9 +660,10 @@ class App:
     # =====================================================
 
     def _sync_runtime_services(self, force: bool = False) -> None:
+        from src.engine.display_guard import desktop_preview
         wants_scanning = bool(
             getattr(self.scene, "wants_hit_scanning", False)
-        )
+        ) and desktop_preview is not True
 
         if wants_scanning:
             if force or not hit_scanner.enabled:

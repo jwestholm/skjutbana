@@ -1119,7 +1119,7 @@ def install_v2224_runtime(AppClass: Any) -> None:
                     auto_calibration.request('startup', delay_s=1.0)   # let the window/camera settle first
                 auto_calibration.step(self)
                 from src.engine.display_guard import display_guard
-                display_guard.step()          # projector display came back -> window home + recalibrate
+                display_guard.step(self)      # projector display came back -> window home + recalibrate
                 precision_flash.pre_step(self)
                 lens_model.apply_pending()   # background lens fit -> saved on the main thread
                 _stall.mark('pre_step')

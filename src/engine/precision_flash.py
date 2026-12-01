@@ -157,6 +157,8 @@ def resolve_policy(scene: Any, env: dict | None = None) -> tuple[bool, str, str]
     env = os.environ if env is None else env
     precision = canonical_level(getattr(scene, "hit_precision", None), getattr(scene, "shot_input_mode", None))
     preference = str(getattr(scene, "precision_flash", None) or "auto").lower()
+    from src.engine.display_guard import desktop_preview
+    if desktop_preview is True:return False,precision,'off'
     if preference not in FLASH_PREFERENCES:
         preference = "auto"
     forced = str(env.get("SKJUTBANA_PRECISION_FLASH", "") or "").lower()
