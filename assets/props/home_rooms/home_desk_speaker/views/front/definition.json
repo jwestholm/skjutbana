@@ -1,0 +1,69 @@
+{
+  "label": "Skrivbordsh\u00f6gtalare",
+  "span_m": 0.437,
+  "height_m": 0.23,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [
+        "cone"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "cone": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_desk_speaker/home_desk_speaker.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.12,
+    0.13
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1058,
+      0
+    ],
+    "span_m": 0.437
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.06,
+      -0.07,
+      0.0
+    ],
+    [
+      0.06,
+      0.06,
+      0.23
+    ]
+  ]
+}

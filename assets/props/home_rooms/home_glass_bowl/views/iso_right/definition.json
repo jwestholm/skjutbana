@@ -1,0 +1,59 @@
+{
+  "label": "Glassk\u00e5l",
+  "span_m": 0.5471999999999999,
+  "height_m": 0.157,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_glass_bowl/home_glass_bowl.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.24,
+    0.24
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.0736,
+      0
+    ],
+    "span_m": 0.5471999999999999
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.12,
+      -0.12,
+      0.003
+    ],
+    [
+      0.12,
+      0.12,
+      0.16
+    ]
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "label": "Pedalhink",
+  "span_m": 0.627,
+  "height_m": 0.315,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "home_bathroom_bin/home_bathroom_bin.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.25,
+    0.28
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1472,
+      0
+    ],
+    "span_m": 0.627
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.125,
+      -0.155,
+      0.005
+    ],
+    [
+      0.125,
+      0.125,
+      0.32
+    ]
+  ]
+}

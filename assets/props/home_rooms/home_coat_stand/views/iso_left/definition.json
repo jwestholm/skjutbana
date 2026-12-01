@@ -1,0 +1,66 @@
+{
+  "label": "Kl\u00e4dst\u00e4ll",
+  "span_m": 3.04,
+  "height_m": 1.554938,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "coat": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_coat_stand/home_coat_stand.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bedroom",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.344348,
+    0.396051
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -1.3437809087690766e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667289316654205,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.7130000000000001,
+      0
+    ],
+    "span_m": 3.04
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.12299,
+      -0.198026,
+      -0.004938
+    ],
+    [
+      0.221358,
+      0.198026,
+      1.55
+    ]
+  ]
+}

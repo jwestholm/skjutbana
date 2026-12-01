@@ -1,0 +1,75 @@
+{
+  "label": "Handduksh\u00e4ngare",
+  "span_m": 0.7979999999999999,
+  "height_m": 0.288073,
+  "fps": 10,
+  "parts": {
+    "rail": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "towel_left",
+        "towel_right"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "towel_left": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach",
+      "terminal_state": "torn"
+    },
+    "towel_right": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_towel_rack/home_towel_rack.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "wall"
+  ],
+  "footprint_m": [
+    0.36,
+    0.018
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.17848,
+      0
+    ],
+    "span_m": 0.7979999999999999
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.18,
+      -0.01,
+      0.099927
+    ],
+    [
+      0.18,
+      0.008,
+      0.388
+    ]
+  ]
+}

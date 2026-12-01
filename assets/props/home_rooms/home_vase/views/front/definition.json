@@ -1,0 +1,59 @@
+{
+  "label": "Keramikvas",
+  "span_m": 0.722,
+  "height_m": 0.377,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    }
+  },
+  "model_3d": "home_vase/home_vase.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.15,
+    0.15
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1748,
+      0
+    ],
+    "span_m": 0.722
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.075,
+      -0.075,
+      0.003
+    ],
+    [
+      0.075,
+      0.075,
+      0.38
+    ]
+  ]
+}

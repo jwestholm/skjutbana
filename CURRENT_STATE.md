@@ -1,3 +1,61 @@
+## 2026-12-01 — 100 household props and calibrated PANG rooms
+
+- Authored two sets of 50 distinct household object types under
+  `assets/props/home_rooms/`: native `home_props.blend`, shared metre-scale GLBs,
+  three 2D views per kind, per-part sprites, exact GLB-derived view depths and
+  mesh-contact vertices. Views/color choices are not counted as new objects.
+  Contact sheets show all 100; physical dimensions come from actual rest GLB
+  vertices, not rotated object bounding-box corners containing empty space.
+- PANG now selects seven furnished room types: living room, kitchen, bathroom,
+  bedroom, study, hall and utility room. The existing engine range-projection
+  functions use calibrated wall/viewport dimensions and each object's fictional
+  depth. Default room distance is 50 m, adjustable 40..100 m in the intro.
+  Support bounds reject shelf/table overhang; actual mesh minima put objects on
+  surfaces. Static room depth permits reprojection when distance/calibration
+  changes. Fixed room structures remain separate from loose breakable targets.
+- Reuses GameObject/ObjectManager identity, durability, structural reactions,
+  shot snapshots and deferred PropEffects. Surface scars use the supplied 2D XY
+  only after the protected query closes. Depth-aware 2D composition keeps hidden
+  intact parts available for later reveal. Lights depend on functional parts;
+  3D transparent GLB primitives render after opaque geometry without depth writes.
+- Window glass has twelve irregular local regions across two panes. A hit releases
+  only its region (two/three bounded shard groups), once; other regions remain
+  intact. TV/monitor/lamp damage removes the corresponding light/emission.
+  Aquarium glass releases 24 planar shards, three fish and twelve spill drops
+  (39 bodies). Fish swim only between protected measurement windows, then fall
+  and flop briefly; water drops flatten on floor contact. This is a finite visual
+  reaction, not a fluid-volume simulation or a repeating particle emitter.
+- Mesh contacts and an interior vertex-based centre of mass keep thin fragments
+  stable on the actual floor. Box inertia and ground-only collisions remain
+  approximations; no debris/debris or wall solver was added. Planar 2D fragments
+  now follow their 3D plane and foreshortening, using another authored view when
+  the source is edge-on. Volumetric sprite rotation remains an approximation.
+  Flat shape unions allow up to 64 visible components, preserving empty gaps
+  behind a fan guard rather than replacing them with a filled hit rectangle.
+- A manifest-matching `ready.json` selects only a complete pack. Exports invalidate
+  that marker; game entry reloads asset caches so a previously cached field-only
+  catalog cannot hide newly built household kinds. Legacy PANG art remains the
+  fallback while a pack is incomplete. Native recipes preserve other scenes and
+  bind each generated scene's own material names when rebuilding in Blender.
+- Validation: 159 selftests passed (10 household plus the existing 149 prop,
+  trench, scene-hit, object physical-query/readiness and soldier-rig checks).
+  Two consecutive raw pack builds produced byte-identical catalogs and retained
+  full-size authoring frames. All 100 GLBs drew through the real prop OpenGL
+  adapter offscreen using llvmpipe (software rendering, not GPU timing evidence).
+  All seven PANG room layouts passed simulated mouse window hits through the
+  normal scoring path; the aquarium's 39 bodies reached the floor, settled,
+  released only once and stayed unchanged during frozen rendering.
+  Artifacts: `/tmp/home_final_validation_20261201_ajn82fi1/`.
+  A separate game-entry lifecycle check passed the published factory selection,
+  G-mode toggle, 45 m distance change and pixel-identical waiting frames:
+  `/tmp/home_game_lifecycle_20261201_8pluguye/`.
+  The final furniture-only placement update for TV/aquarium/monitor was rechecked
+  with all 10 household tests and the seven-room scoring preview:
+  `/tmp/home_placement_validation_20261201_b_w0w9xc/`.
+  These are software checks, not new projector/camera physical accuracy results;
+  the new room art, calibrated distance presentation and small regions still
+  require physical validation before any physical accuracy improvement is claimed.
+
 ## 2026-11-30 — Shared field/range props and engine debris physics
 
 - Added 34 project-authored shared prop types at `assets/props/trench_field/`:

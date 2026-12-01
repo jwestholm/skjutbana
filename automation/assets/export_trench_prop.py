@@ -28,24 +28,27 @@ for ob in scene.objects:
                         seen_curves.add(curve.as_pointer())
                         visibility_curves.append((curve,curve.mute));curve.mute=True
 kind=globals()['PROP_KIND'];part=globals().get('RENDER_PART');damaged=globals().get('DAMAGED',False)
+view=globals().get('VIEW_ID');view_direction=globals().get('VIEW_DIRECTION')
 spec=json.loads(scene['prop_definitions'])[kind]
 variants={o.get('prop_part') for o in scene.objects if o.get('prop_kind')==kind and o.get('damage_variant')}
 objects=[o for o in scene.objects if o.get('prop_kind')==kind and o.type=='MESH'
          and bool(o.get('damage_variant'))==bool(damaged and o.get('prop_part') in variants)]
 parent=bpy.data.objects[kind];position=parent.location.copy();parent.location=(0,0,0)
 for ob in objects:ob.hide_viewport=False;ob.hide_set(False)
-out=root/kind;out.mkdir(parents=True,exist_ok=True)
+model_out=root/kind
+out=model_out/('views/'+view) if view else model_out
+out.mkdir(parents=True,exist_ok=True);model_out.mkdir(parents=True,exist_ok=True)
 for o in scene.objects:
     if o.type=='MESH':o.hide_render=(o not in objects or (part is not None and o.get('prop_part')!=part))
 scene.frame_set(1)
-if part is None:
+if part is None and view in (None,'iso_left'):
     bpy.ops.object.select_all(action='DESELECT');parent.select_set(True)
     for o in objects:o.hide_set(False);o.select_set(True)
     for o in scene.objects:
         if o.type=='LIGHT' and o.get('prop_kind')==kind:o.select_set(True)
     bpy.context.view_layer.objects.active=parent
     props=bpy.ops.export_scene.gltf.get_rna_type().properties
-    kwargs=dict(filepath=str(out/(kind+('_damaged' if damaged else '')+'.glb')),use_selection=True,use_active_scene=True,export_extras=True,
+    kwargs=dict(filepath=str(model_out/(kind+('_damaged' if damaged else '')+'.glb')),use_selection=True,use_active_scene=True,export_extras=True,
                 export_animations=True,export_animation_mode='SCENE',export_anim_scene_split_object=False,
                 export_lights=True,export_frame_range=True)
     # Blender's export_format enum is dynamic; its default is the supported GLB.
@@ -55,6 +58,7 @@ if part is None:
 
 camera=scene.camera
 camera.location=(1.3,-2,1.15)
+if view_direction is not None:camera.location=Vector((0,0,spec['height_m']*.46))+Vector(view_direction)
 camera.rotation_euler=(Vector((0,0,spec['height_m']*.46))-camera.location).to_track_quat('-Z','Y').to_euler()
 camera.data.ortho_scale=spec['span_m']
 # All parts use the same camera/canvas. No geometry or silhouette comes from a
@@ -92,6 +96,7 @@ else:
     spec['projection']=dict(right=(np.array((camera.matrix_world.col[0].x,camera.matrix_world.col[0].z,-camera.matrix_world.col[0].y))).tolist(),
         up=(np.array((camera.matrix_world.col[1].x,camera.matrix_world.col[1].z,-camera.matrix_world.col[1].y))).tolist(),
         center=[0,spec['height_m']*.46,0],span_m=spec['span_m'])
+    if view:spec['view_id']=view
     if not damaged:(out/'definition.json').write_text(json.dumps(spec,indent=2))
 parent.location=position
 for o in scene.objects:

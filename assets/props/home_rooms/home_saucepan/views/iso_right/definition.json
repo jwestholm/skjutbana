@@ -1,0 +1,68 @@
+{
+  "label": "Kastrull",
+  "span_m": 0.722,
+  "height_m": 0.195,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "home_saucepan/home_saucepan.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.408,
+    0.216
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.09200000000000001,
+      0
+    ],
+    "span_m": 0.722
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.108,
+      -0.108,
+      0.005
+    ],
+    [
+      0.3,
+      0.108,
+      0.2
+    ]
+  ]
+}

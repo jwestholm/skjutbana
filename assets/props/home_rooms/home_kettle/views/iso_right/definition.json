@@ -1,0 +1,68 @@
+{
+  "label": "Vattenkokare",
+  "span_m": 0.5509999999999999,
+  "height_m": 0.27,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_kettle/home_kettle.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.371617,
+    0.2
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1334,
+      0
+    ],
+    "span_m": 0.5509999999999999
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.160617,
+      -0.1,
+      0.005
+    ],
+    [
+      0.211,
+      0.1,
+      0.275
+    ]
+  ]
+}

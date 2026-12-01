@@ -1,0 +1,60 @@
+{
+  "label": "Stekpanna",
+  "span_m": 1.178,
+  "height_m": 0.047,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "home_frying_pan/home_frying_pan.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.57,
+    0.28
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.023000000000000003,
+      0
+    ],
+    "span_m": 1.178
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.14,
+      -0.14,
+      0.003
+    ],
+    [
+      0.43,
+      0.14,
+      0.05
+    ]
+  ]
+}

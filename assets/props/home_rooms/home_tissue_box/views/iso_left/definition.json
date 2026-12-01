@@ -1,0 +1,69 @@
+{
+  "label": "N\u00e4sduksask",
+  "span_m": 0.437,
+  "height_m": 0.1705,
+  "fps": 10,
+  "parts": {
+    "box": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [
+        "tissue"
+      ],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    },
+    "tissue": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_tissue_box/home_tissue_box.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.23,
+    0.13
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.069,
+      0
+    ],
+    "span_m": 0.437
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.115,
+      -0.065,
+      0.0
+    ],
+    [
+      0.115,
+      0.065,
+      0.1705
+    ]
+  ]
+}

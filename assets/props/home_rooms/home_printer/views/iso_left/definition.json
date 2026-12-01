@@ -1,0 +1,76 @@
+{
+  "label": "Skrivare",
+  "span_m": 0.855,
+  "height_m": 0.304,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "plastic",
+      "integrity": 3,
+      "detach": [],
+      "effect": "plastic_crack",
+      "fixed": true,
+      "terminal_state": "cracked"
+    },
+    "door": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [
+        "panel"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "panel": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_printer/home_printer.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.45,
+    0.515
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1334,
+      0
+    ],
+    "span_m": 0.855
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.225,
+      -0.34,
+      0.0
+    ],
+    [
+      0.225,
+      0.175,
+      0.304
+    ]
+  ]
+}

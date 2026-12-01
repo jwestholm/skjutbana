@@ -1,0 +1,67 @@
+{
+  "label": "Smyckeskrin",
+  "span_m": 0.475,
+  "height_m": 0.139,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "lid": {
+      "material": "wood",
+      "integrity": 1,
+      "detach": [],
+      "effect": "wood_split"
+    }
+  },
+  "model_3d": "home_jewelry_box/home_jewelry_box.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bedroom",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.26,
+    0.18
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.06440000000000001,
+      0
+    ],
+    "span_m": 0.475
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.13,
+      -0.09,
+      0.0
+    ],
+    [
+      0.13,
+      0.09,
+      0.139
+    ]
+  ]
+}

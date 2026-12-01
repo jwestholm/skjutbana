@@ -1,0 +1,60 @@
+{
+  "label": "Sk\u00e4rbr\u00e4da",
+  "span_m": 0.722,
+  "height_m": 0.028,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "wood",
+      "integrity": 1,
+      "detach": [],
+      "effect": "wood_split",
+      "terminal_state": "split"
+    }
+  },
+  "model_3d": "home_chopping_board/home_chopping_board.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.38,
+    0.24
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.01288,
+      0
+    ],
+    "span_m": 0.722
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.19,
+      -0.12,
+      0.0
+    ],
+    [
+      0.19,
+      0.12,
+      0.028
+    ]
+  ]
+}

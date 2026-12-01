@@ -1,0 +1,70 @@
+{
+  "label": "Garderob",
+  "span_m": 3.515,
+  "height_m": 1.85,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "wood",
+      "integrity": 4,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "door_left": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    },
+    "door_right": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    }
+  },
+  "model_3d": "home_wardrobe/home_wardrobe.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bedroom",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.97,
+    0.605
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.8510000000000001,
+      0
+    ],
+    "span_m": 3.515
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.485,
+      -0.32,
+      0.0
+    ],
+    [
+      0.485,
+      0.285,
+      1.85
+    ]
+  ]
+}

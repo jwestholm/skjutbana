@@ -1,0 +1,70 @@
+{
+  "label": "Skosk\u00e5p",
+  "span_m": 1.4249999999999998,
+  "height_m": 0.65,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "wood",
+      "integrity": 4,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "door_left": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    },
+    "door_right": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    }
+  },
+  "model_3d": "home_shoe_rack/home_shoe_rack.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "hall",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.77,
+    0.355
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.29900000000000004,
+      0
+    ],
+    "span_m": 1.4249999999999998
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.385,
+      -0.195,
+      0.0
+    ],
+    [
+      0.385,
+      0.16,
+      0.65
+    ]
+  ]
+}

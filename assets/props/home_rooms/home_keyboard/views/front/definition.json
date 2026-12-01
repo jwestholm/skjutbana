@@ -1,0 +1,60 @@
+{
+  "label": "Tangentbord",
+  "span_m": 0.817,
+  "height_m": 0.0355,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    }
+  },
+  "model_3d": "home_keyboard/home_keyboard.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.43,
+    0.15
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.016100000000000003,
+      0
+    ],
+    "span_m": 0.817
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.215,
+      -0.075,
+      -0.0005
+    ],
+    [
+      0.215,
+      0.075,
+      0.035
+    ]
+  ]
+}

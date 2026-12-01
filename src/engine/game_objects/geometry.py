@@ -11,6 +11,7 @@ import math
 from typing import Any, Iterable, Mapping, Sequence
 
 SCHEMA_VERSION = "2.25.0"
+MAX_UNION_PARTS = 64
 
 
 def _finite(value: Any, default: float = 0.0) -> float:
@@ -95,9 +96,9 @@ class HitShapeSpec:
 
     @classmethod
     def union(cls, *parts: 'HitShapeSpec') -> 'HitShapeSpec':
-        """A small explicit union of existing shapes, e.g. body/head/beak."""
-        if not 1 <= len(parts) <= 8 or any(p.kind=='union' for p in parts):
-            raise ValueError('shape union requires 1..8 non-union parts')
+        """A bounded flat union, including disconnected visible mesh fragments."""
+        if not 1 <= len(parts) <= MAX_UNION_PARTS or any(p.kind=='union' for p in parts):
+            raise ValueError(f'shape union requires 1..{MAX_UNION_PARTS} non-union parts')
         return cls(kind='union',parts=tuple(parts))
 
     @classmethod
@@ -160,7 +161,7 @@ class HitShapeSpec:
 def shape_bounds(snapshot: Mapping[str, Any]) -> tuple[float, float, float, float] | None:
     kind = str(snapshot.get("kind", "rect")).lower()
     if kind == 'union':
-        bounds=[shape_bounds(p) for p in snapshot.get('parts',())[:8] if p.get('kind')!='union']
+        bounds=[shape_bounds(p) for p in snapshot.get('parts',())[:MAX_UNION_PARTS] if p.get('kind')!='union']
         bounds=[b for b in bounds if b is not None]
         if not bounds:return None
         x,y=min(b[0] for b in bounds),min(b[1] for b in bounds)
@@ -216,6 +217,26 @@ def _point_in_polygon(x: float, y: float, points: Sequence[tuple[float, float]])
 
 _TOUCH_DIRS = tuple((math.cos(2 * math.pi * k / 24), math.sin(2 * math.pi * k / 24)) for k in range(24))
 
+def mask_polygons(mask):
+    """Trace rendered occupancy, preserving holes with zero-area bridges."""
+    import cv2
+    import numpy as np
+    contours,hierarchy=cv2.findContours(np.asarray(mask,dtype='uint8'),cv2.RETR_CCOMP,cv2.CHAIN_APPROX_SIMPLE)
+    if hierarchy is None:return []
+    result=[]
+    for index,c in enumerate(contours):
+        if hierarchy[0,index,3]!=-1 or cv2.contourArea(c)<1:continue
+        outer=c[:,0,:].tolist();child=int(hierarchy[0,index,2])
+        while child!=-1:
+            hole=contours[child][:,0,:].tolist()
+            if len(hole)>=3:
+                distance=((np.array(outer)[:,None,:]-np.array(hole)[None,:,:])**2).sum(2)
+                a,b=np.unravel_index(distance.argmin(),distance.shape)
+                outer=outer[:a+1]+hole[b:]+hole[:b+1]+[outer[a]]+outer[a+1:]
+            child=int(hierarchy[0,child,0])
+        if len(outer)>=3:result.append(outer)
+    return result
+
 
 def shape_contains(snapshot: Mapping[str, Any], x: float, y: float) -> bool:
     """Exact point collision against a frozen shape snapshot.
@@ -234,7 +255,7 @@ def shape_contains(snapshot: Mapping[str, Any], x: float, y: float) -> bool:
     py = float(y)
 
     if kind == 'union':
-        return any(shape_contains(p,px,py) for p in snapshot.get('parts',())[:8] if p.get('kind')!='union')
+        return any(shape_contains(p,px,py) for p in snapshot.get('parts',())[:MAX_UNION_PARTS] if p.get('kind')!='union')
 
     if kind == "polygon":
         try:

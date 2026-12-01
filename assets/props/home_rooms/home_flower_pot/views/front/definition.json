@@ -1,0 +1,67 @@
+{
+  "label": "Blomkruka",
+  "span_m": 0.9,
+  "height_m": 0.447,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [
+        "leaves"
+      ],
+      "effect": "ceramic_shatter"
+    },
+    "leaves": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach"
+    }
+  },
+  "model_3d": "home_flower_pot/home_flower_pot.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.24,
+    0.24
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.2162,
+      0
+    ],
+    "span_m": 0.9
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.12,
+      -0.12,
+      0.003
+    ],
+    [
+      0.12,
+      0.12,
+      0.45
+    ]
+  ]
+}

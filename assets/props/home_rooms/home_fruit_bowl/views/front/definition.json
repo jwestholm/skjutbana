@@ -1,0 +1,59 @@
+{
+  "label": "Fruktsk\u00e5l",
+  "span_m": 0.5471999999999999,
+  "height_m": 0.187,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    }
+  },
+  "model_3d": "home_fruit_bowl/home_fruit_bowl.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.24,
+    0.24
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.09200000000000001,
+      0
+    ],
+    "span_m": 0.5471999999999999
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.12,
+      -0.12,
+      0.003
+    ],
+    [
+      0.12,
+      0.12,
+      0.19
+    ]
+  ]
+}

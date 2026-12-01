@@ -1,0 +1,64 @@
+{
+  "label": "V\u00e4ggklocka",
+  "span_m": 0.722,
+  "height_m": 0.38,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "face": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_wall_clock/home_wall_clock.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "wall"
+  ],
+  "footprint_m": [
+    0.38,
+    0.068
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1748,
+      0
+    ],
+    "span_m": 0.722
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.19,
+      -0.043,
+      0.0
+    ],
+    [
+      0.19,
+      0.025,
+      0.38
+    ]
+  ]
+}

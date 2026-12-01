@@ -1,0 +1,59 @@
+{
+  "label": "Dricksglas",
+  "span_m": 0.34199999999999997,
+  "height_m": 0.177,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_drinking_glass/home_drinking_glass.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.09,
+    0.09
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.0828,
+      0
+    ],
+    "span_m": 0.34199999999999997
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.045,
+      -0.045,
+      0.003
+    ],
+    [
+      0.045,
+      0.045,
+      0.18
+    ]
+  ]
+}

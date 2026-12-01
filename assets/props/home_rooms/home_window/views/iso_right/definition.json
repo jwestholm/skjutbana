@@ -1,0 +1,148 @@
+{
+  "label": "F\u00f6nster",
+  "span_m": 1.805,
+  "height_m": 0.935,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "wood",
+      "integrity": 3,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "latch": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    },
+    "glass": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_01": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_02": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_03": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_04": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_05": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_06": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_07": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_08": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_09": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_10": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    },
+    "glass_region_11": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "mass_kg": 0.018
+    }
+  },
+  "model_3d": "home_window/home_window.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "hall",
+  "supports": [
+    "window"
+  ],
+  "footprint_m": [
+    0.755,
+    0.1105
+  ],
+  "bounds_m": [
+    [
+      -0.3775,
+      -0.0755,
+      0.0075
+    ],
+    [
+      0.3775,
+      0.035,
+      0.9425
+    ]
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.43010000000000004,
+      0
+    ],
+    "span_m": 1.805
+  },
+  "view_id": "iso_right"
+}

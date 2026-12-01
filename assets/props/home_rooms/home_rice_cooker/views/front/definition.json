@@ -1,0 +1,68 @@
+{
+  "label": "Riskokare",
+  "span_m": 0.57,
+  "height_m": 0.311,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_rice_cooker/home_rice_cooker.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.28,
+    0.28
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.14536000000000002,
+      0
+    ],
+    "span_m": 0.57
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.14,
+      -0.14,
+      0.005
+    ],
+    [
+      0.14,
+      0.14,
+      0.316
+    ]
+  ]
+}

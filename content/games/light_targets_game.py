@@ -17,6 +17,7 @@ from src.engine.input.hit_regions import object_hit_regions, hit_context_snapsho
 from src.engine.input.hit_input import hit_input
 from src.engine.settings import load_range_projection_settings
 from content.games.light_room_art import LightRoomArt
+from content.games.home_room_art import room_art
 from content.games.light_room_audio import build_sounds
 
 BACKGROUND = (255, 255, 192)
@@ -97,7 +98,7 @@ class LightTargetsGame:
         if self._subscribed: return
         self.font = pygame.font.Font(None, 23)
         self.big = pygame.font.Font(None, 38)
-        self.art = LightRoomArt(self.viewport.size,natural=self._uses_glow())
+        self.art = room_art(self.viewport.size,natural=self._uses_glow())
         self._load_room_history()
         self._sounds = build_sounds()
         event_bus.subscribe(self._on_object_event)
@@ -105,6 +106,7 @@ class LightTargetsGame:
         self._subscribed = True
 
     def on_exit(self):
+        if self.art is not None and hasattr(self.art,'close'):self.art.close()
         for sound in self._sounds.values():
             sound.stop()
         self._sounds.clear()
@@ -137,7 +139,7 @@ class LightTargetsGame:
         return self.precision_flash=='object_glow' and resolve_policy(self)[0]
 
     def get_precision_glow_context(self):
-        if not self._uses_glow() or not self.items or self.phase in ('intro','finished','unsupported'):return None
+        if not self._uses_glow() or not self.items or self.phase in ('intro','finished','unsupported','ambient'):return None
         settings=load_range_projection_settings();width_mm=10.*float(settings.get('viewport_physical_width_cm',90))
         height_mm=10.*float(settings.get('viewport_physical_height_cm',width_mm/10*self.viewport.h/self.viewport.w))
         return dict(key=self.owner+':'+str(self.layout_id),viewport=list(self.viewport),
@@ -196,37 +198,48 @@ class LightTargetsGame:
             import numpy as np
             from content.games.light_room_safety import camera_proxy
             plate_dn=camera_proxy(pygame.surfarray.array3d(self.art._plate))
+        shared=getattr(self.art,'shared_props',False)
         base=[k for k in (('vase','bottle','plant') if self.art.rooms else ('vase','jar','bowl','bottle','lamp')) if k in self.art.objects]
         allowed=getattr(self.art,'room_spec',{}).get('kinds',tuple(self.art.objects))
         base=[k for k in base if k in allowed]
+        if shared:
+            base=list(self.art.room_spec.get('required_kinds',()))
+            pool=[k for k in allowed if k not in base];base+=self.rng.sample(pool,min(3-len(base),len(pool)))
         extras=[k for k in self.art.objects if k not in base and k in allowed]
         supports={'books':('shelf',),'tv':(('tv_bench',) if self.art.rooms else ('table','bench')),'lamp':('table','bench','shelf'),
                   'clock':('shelf','sill','table','bench'),'mug':('shelf','sill','table','bench'),'frame':('shelf','sill','table','bench')}
         # Place constrained items first, then backtrack locally if a wide object
-        # blocks a later anchor. Shapes remain large and non-overlapping.
+        # blocks a later anchor. Shared props retain their real dimensions.
         for _ in range(32):
             extra=[k for k in ('tv','books') if k in extras]
             pool=[k for k in extras if k not in extra]
             extra+=self.rng.sample(pool,min(len(pool),OBJECTS_PER_ROOM-len(base)-len(extra)))
             order=base+extra
             order+=[self.rng.choice(getattr(self.art,'room_spec',{}).get('repeat_kinds',base)) for _ in range(OBJECTS_PER_ROOM-len(order))]
-            self.rng.shuffle(order);order.sort(key=lambda k:len(supports.get(k,range(8))))
+            self.rng.shuffle(order)
+            order.sort(key=lambda k:sum(a['support'] in self.art.objects[k]['supports'] for a in self.art.manifest['anchors']) if shared else len(supports.get(k,range(8))))
             choices=[]
             for kind in order:
                 candidates=[]
                 for anchor in self.art.manifest['anchors']:
+                    if shared:
+                        anchor=self.art.placement_anchor(kind,anchor)
+                        if anchor is None:continue
+                    if shared and anchor['support'] not in self.art.objects[kind]['supports']:continue
                     if kind in supports and anchor['support'] not in supports[kind]:continue
-                    if self.art.rooms and anchor['support']=='tv_bench' and kind!='tv':continue
+                    if self.art.rooms and not shared and anchor['support']=='tv_bench' and kind!='tv':continue
                     if self.art.rooms and kind=='bowl' and anchor['support']=='floor':continue
                     factor={'bowl':.68,'lamp':.95,'bottle':1.04,'tv':.82,'books':.85}.get(kind,1.)
-                    for size in self.rng.sample([.82,.96,1.08],3):
-                        height=max(78,min(132,min(124,h*.21)*factor*size))
-                        if self.art.rooms:
-                            metres={'vase':.46,'jar':.33,'bowl':.24,'bottle':.40,'lamp':.52,'tv':.85,'books':.31,'plant':.55,'clock':.29,'mug':(.22 if self.art.natural else .34),'frame':.28}[kind]
-                            minimum=60 if kind in ('books','bottle','vase') else 40
-                            height=max(minimum,min(125,h*anchor['unit_height']*metres*size))
-                        g=self.art.geometry(kind,anchor,height)
-                        if g.x<w*.075 or g.right>w*.93 or g.y<104 or g.bottom>h*.94:continue
+                    for size in ([1.] if shared else self.rng.sample([.82,.96,1.08],3)):
+                        if shared:g=self.art.geometry(kind,anchor)
+                        else:
+                            height=max(78,min(132,min(124,h*.21)*factor*size))
+                            if self.art.rooms:
+                                metres={'vase':.46,'jar':.33,'bowl':.24,'bottle':.40,'lamp':.52,'tv':.85,'books':.31,'plant':.55,'clock':.29,'mug':(.22 if self.art.natural else .34),'frame':.28}[kind]
+                                minimum=60 if kind in ('books','bottle','vase') else 40
+                                height=max(minimum,min(125,h*anchor['unit_height']*metres*size))
+                            g=self.art.geometry(kind,anchor,height)
+                        if g.x<w*.075 or g.right>w*.93 or g.y<(72 if shared else 104) or g.bottom>h*.94:continue
                         lighting_cost=0.
                         if self.art.rooms and not self.art.natural:
                             area=pygame.Rect(g.aabb).inflate(24,24).clip(pygame.Rect(0,104,w,h-104))
@@ -261,10 +274,10 @@ class LightTargetsGame:
         self.reaction_at=None;self.reaction_wall_ts=None;self._reaction_start_mono=None
         self._reaction_visible=False;self._reaction_presented=False;self._effect_ids=set()
         self._cue=None;self._sfx=None;self._clear_bonus=0;self._impact_xy=None
-        self.phase='settling';self.phase_at=time.monotonic()
+        self.phase='ambient' if getattr(self.art,'has_ambient',lambda:False)() else 'settling';self.phase_at=time.monotonic()
         for obj in self.manager.objects:obj.metadata['lamp_token']=self.token
         print('[LAMP-TARGET] '+json.dumps(dict(owner=self.owner,token=self.token,layout_id=self.layout_id,
-            player=self.player+1,shape='visible_part_alpha_polygons',game_version='polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,
+            player=self.player+1,shape='visible_part_alpha_polygons',game_version='shared-home-rooms-1' if getattr(self.art,'shared_props',False) else 'polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,room_distance_m=getattr(self.art,'distance_m',None),
             asset_manifest_sha256=self.art.manifest_sha256,
             objects=[dict(entity_id=i['entity_id'],kind=i['kind'],support=i['anchor']['support'],
                 anchor_id=i['anchor']['id'],geometry=list(i['geometry'].aabb),parts=i['parts']) for i in self.items],
@@ -283,6 +296,7 @@ class LightTargetsGame:
         for index,item in enumerate(self.items):
             kind=item['kind'];entity=f'{kind}_{self.layout_id}_{index+1}';item['entity_id']=entity
             anchor=item['anchor'];aid=str(self.art.room_id)+anchor['id'];self._anchor_uses[aid]=self._anchor_uses.get(aid,0)+1
+            if getattr(self.art,'shared_props',False):continue
             for part,spec in self.art.objects[kind]['parts'].items():
                 pieces=[HitShapeSpec.polygon(p) for p in spec['polygons']]
                 shape=pieces[0] if len(pieces)==1 else HitShapeSpec.union(*pieces)
@@ -296,6 +310,9 @@ class LightTargetsGame:
                     points=spec['points'],support=anchor['support'],asset_schema=self.art.manifest['schema'],
                     asset_manifest_sha256=self.art.manifest_sha256)
                 self.manager.add(obj)
+        if getattr(self.art,'shared_props',False):
+            self.art.bind(self.manager,self.items,self.owner)
+            for obj in self.manager.objects:obj.metadata.update(lamp_owner=self.owner,player=self.player+1)
         self.target=self.items[0]['geometry'];self.color=PALETTE[self.layout_id%len(PALETTE)]
         self._glow_regions=deepcopy(tuple(self.manager.get_hit_regions()))
         self._glow_ready=False;self._glow_state="show_targets"
@@ -387,7 +404,7 @@ class LightTargetsGame:
         self._reaction_visible=False;self._reaction_presented=False;self._reaction_start_mono=None
         requests=self.manager.effect_requests[self._effects_before:]
         self._effect_ids={e.object_id for e in requests if e.payload.get('kind')=='spawn_effect'}
-        self.broken_ids={o.object_id for o in self.manager.objects if not o.visible}
+        self.broken_ids={o.object_id for o in self.manager.objects if not o.visible or (getattr(self.art,'shared_props',False) and not o.active)}
         oid=(result or {}).get('object_decision',{}).get('object_id') if outcome=='HIT' else None
         obj=self.manager.get(oid) if oid else None
         xy=(hypothesis or {}).get('game_xy')
@@ -396,6 +413,8 @@ class LightTargetsGame:
         self.effect_sides.update({part:side for part in self._effect_ids})
         cues=[e.payload.get('name') for e in requests if e.payload.get('kind')=='play_sound']
         self._cue=next((cue for cue in ('shatter','topple','petal') if cue in cues),None)
+        if outcome=='HIT' and obj is not None and getattr(self.art,'shared_props',False):
+            self._cue='shatter' if self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]['material'] in ('glass','ceramic') else 'topple'
         if outcome in ('MISS','UNKNOWN'):self._cue='miss' if outcome=='MISS' else 'unknown'
         self._clear_bonus=500 if outcome=='HIT' and self.manager.objects and not any(o.active for o in self.manager.objects) else 0
         if self._frozen is None and self._last_frame is not None:
@@ -424,19 +443,22 @@ class LightTargetsGame:
             shot_peak_ts=self.active_peak, player=self.player+1, outcome=outcome, points=points,
             shots_used=self.used[self.player], source='SIMULATED' if simulated else 'OBJECT',
             hypothesis_xy=(hypothesis or {}).get('camera_xy'), miss_distance_mm=(result or {}).get('object_decision',{}).get('distance_mm') if outcome=='MISS' else None, reason=(result or {}).get('reason'),
-            game_version='polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,object_id=oid,entity_id=obj.entity_id if obj else None,
+            game_version='shared-home-rooms-1' if getattr(self.art,'shared_props',False) else 'polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,object_id=oid,entity_id=obj.entity_id if obj else None,
             part_id=obj.part_id if obj else None,impact_game_xy=xy,effect_side=side,clear_bonus=self._clear_bonus,
             broken_object_ids=sorted(self.broken_ids), reaction_not_before_wall_ts=self.reaction_wall_ts,
             wall_ts=time.time())), flush=True)
 
     def update(self, dt):
         now = time.monotonic()
+        if self.phase=='ambient' and now-self.phase_at>=1.2:
+            self.phase='settling';self.phase_at=now;self.presented_ts=None;self.presented_mono=None
+            self._render_key=None
         if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready):
             self.phase = 'live';self.ready_wall_ts=time.time()
         elif self.phase == 'waiting' and now-self.phase_at > (8.5 if self._uses_glow() else 4):
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
-        elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= RESULT_DWELL_S:
+        elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= (3.0 if getattr(self.art,'has_ambient',lambda:False)() else 2.0 if getattr(self.art,'shared_props',False) else RESULT_DWELL_S):
             if self.used[self.player] >= self.shots_per_player:
                 if self.player+1 < self.players:
                     self.player += 1; self.streak = 0; self._next_target()
@@ -461,7 +483,8 @@ class LightTargetsGame:
         # hit policy and target layout frozen once play has begun.
         if event.key==pygame.K_g and self.phase in ('intro','finished'):
             self.object_highlight = not self.object_highlight
-            self.art=LightRoomArt(self.viewport.size,natural=self._uses_glow())
+            if hasattr(self.art,'close'):self.art.close()
+            self.art=room_art(self.viewport.size,natural=self._uses_glow())
             self._last_frame=None;self._render_key=None
             return None
         if event.key==pygame.K_m:
@@ -470,6 +493,10 @@ class LightTargetsGame:
                 for sound in self._sounds.values():sound.stop()
             return None
         if self.phase in ('intro', 'finished', 'unsupported'):
+            if getattr(self.art,'shared_props',False) and event.key in (pygame.K_PLUS,pygame.K_EQUALS,pygame.K_KP_PLUS,pygame.K_MINUS,pygame.K_KP_MINUS):
+                delta=-5. if event.key in (pygame.K_MINUS,pygame.K_KP_MINUS) else 5.
+                self.art.distance_m=max(40.,min(100.,self.art.distance_m+delta));self._render_key=None
+                return None
             if event.key in (pygame.K_1, pygame.K_2): self.players = 1 if event.key == pygame.K_1 else 2
             elif event.key in (pygame.K_5, pygame.K_0): self.shots_per_player = 5 if event.key == pygame.K_5 else 10
             elif event.key in (pygame.K_RETURN, pygame.K_SPACE): self.start()
@@ -481,6 +508,7 @@ class LightTargetsGame:
         if (self.phase == 'waiting' or hold_result) and self._frozen is not None:
             screen.blit(self._frozen, self.viewport.topleft); return
         effect_frame=None
+        if self.phase=='ambient':effect_frame=int((now-self.phase_at)*BREAK_FPS)
         if self.phase=='result' and self.reaction_at is not None:
             if self._reaction_start_mono is None:self._reaction_start_mono=now
             effect_frame=int(max(0.0,now-self._reaction_start_mono)*BREAK_FPS)
@@ -500,14 +528,14 @@ class LightTargetsGame:
             lines = [title, f'{self.players} spelare • {self.shots_per_player} skott var',
                      '1 / 2 spelare    5 / 0 = fem / tio skott', 'ENTER startar. Ett skott på REDO. ESC: meny.',
                      'G: målupplysning '+('PÅ' if self._uses_glow() else 'AV')+' • Delträffar ger bonus.',
-                     f'Luftgevär 20 m. M: ljud {"på" if self.sound_enabled else "av"}.']
+                     (f'Rum {self.art.distance_m:g} m • − / + avstånd • M: ljud {"på" if self.sound_enabled else "av"}.' if getattr(self.art,'shared_props',False) else f'Luftgevär 20 m. M: ljud {"på" if self.sound_enabled else "av"}.')]
             if self.phase=='finished' and self.last_outcome:lines.append('Senast: '+self.feedback)
             for i,line in enumerate(lines):surf.blit(self.font.render(line,True,INK),(42,120+i*38))
         else:
             self.art.render(surf,self.items,self.broken_ids,self._effect_ids if self.phase=='result' else (),effect_frame,self.effect_sides)
             if self.phase=='result' and self._impact_xy is not None and effect_frame is not None and effect_frame<4:
                 pygame.draw.circle(surf,(255,234,154),tuple(round(v) for v in self._impact_xy),10+5*effect_frame,3)
-            status = 'REDO' if self.phase == 'live' else ('VÄNTA' if self.phase == 'settling' else self.feedback)
+            status = 'REDO' if self.phase == 'live' else ('VÄNTA' if self.phase in ('ambient','settling') else self.feedback)
             states=self.entity_states()
             remaining=sum(v!='broken' for v in states.values())
             header=f'PANG! P{self.player+1} • {self.used[self.player]}/{self.shots_per_player} • {self.scores[self.player]} p • {remaining} kvar'
@@ -515,7 +543,8 @@ class LightTargetsGame:
             banner,text=colors.get(self.last_outcome,((192,196,190),INK)) if self.phase=='result' else ((192,196,190),INK)
             pygame.draw.rect(surf,banner,(0,0,self.viewport.w,64))
             if self._uses_glow() and self.phase=='settling':status='VISA MÅLEN – '+{'show_targets':'titta på målen','ready':'referens klar','measuring':'mäter','no_frames':'kamerabilder saknas'}.get(self._glow_state,'väntar på stabil mätbild')
-            if self.art.rooms:status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum'}[self.art.room_template]
+            if self.art.rooms:status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}.get(self.art.room_template,self.art.room_template)
+            if getattr(self.art,'shared_props',False):status+=f' • {self.art.distance_m:g} m'
             if self.phase=='live' and self.last_outcome:status+=' • senast '+{'HIT':'TRÄFF','MISS':'MISS','UNKNOWN':'OSÄKERT'}[self.last_outcome]
             surf.blit(self.font.render(header,True,text),(18,8))
             surf.blit(self.font.render(status,True,text),(18,33))

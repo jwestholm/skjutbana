@@ -34,6 +34,42 @@ never damage hitboxes. Detector thresholds and experimental flags are unchanged.
 This region-scope extension has offline synthetic checks, not new physical accuracy
 measurements. Terrain/walls and remaining baked props are inventoried separately.
 
+### Household pack and calibrated 2D rooms — 2026-12-01
+
+`assets/props/home_rooms` adds 100 household kinds and three authored views per
+kind, sharing the same metre-scale GLBs and per-part damage definitions. The
+existing prop factory reads multiple catalogs; it creates no parallel object or
+hit authority. Local view-depth maps are rasterized from the same GLB triangles.
+The 2D compositor and frozen selectable silhouettes use those maps to expose
+only the front selectable part. Hidden intact parts remain active and can be
+revealed by damage; light state depends on functionality, not current visibility.
+
+PANG's `HomeRoomArt` adapts the pack to seven room types. World-space support
+bounds reject overhanging shelf/table placements; actual mesh minima put objects
+on their supports. `home_room_projection` calls the engine's existing calibrated
+range-projection functions. Virtual room depth, configured wall distance and
+physical viewport dimensions determine each object's screen size. Static room
+plates carry real depth for reprojection when distance/calibration differs from
+their reference camera. Released debris can consume the same pinhole projection.
+These are fictional room coordinates and never replace measured physical XY.
+
+The native Blender recipes, bounded export timer and seven-room renderer live
+under `automation/assets`. A matching `ready.json` is written only after the
+complete asset/gameplay checks; rebuilding invalidates it. Incomplete household
+exports leave the previous PANG art available. This build marker has no detector
+status, SHADOW policy or physical correctness authority.
+
+Window glass is twelve irregular local regions, rather than one whole-window
+explosion. A terminal hit releases only that region once. Prop surface scars
+retain the actual supplied 2D impact position. Aquarium swimming runs only in an
+explicit ambient/post-decision presentation phase; ambient frames expose neither
+OBJECT regions nor an object-glow reference context. Settling, live and waiting
+frames freeze both fish and debris. Fish/water release through ordinary scoped
+structural reactions; finite floor-flop/drop-flattening effects share the existing
+ground solver. Planar sprites now follow real mesh-plane rotation/foreshortening,
+with alternate authored views for edge-on source fragments. This improves the
+presentation, not the physical hit detector's measured accuracy.
+
 ## PoseWithGuns / Kinect boundary — 2026-11-26
 
 `posewithguns/` is a standalone package. It runs in its own venv (`~/.venvs/posewithguns`) and owns the Kinect v1

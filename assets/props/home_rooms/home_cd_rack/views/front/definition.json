@@ -1,0 +1,102 @@
+{
+  "label": "CD-st\u00e4ll",
+  "span_m": 0.6839999999999999,
+  "height_m": 0.36,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "disc0",
+        "disc1",
+        "disc2",
+        "disc3",
+        "disc4"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "disc0": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "disc1": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "disc2": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "disc3": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "disc4": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    }
+  },
+  "model_3d": "home_cd_rack/home_cd_rack.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.182,
+    0.135
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1656,
+      0
+    ],
+    "span_m": 0.6839999999999999
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.091,
+      -0.07,
+      0.0
+    ],
+    [
+      0.091,
+      0.065,
+      0.36
+    ]
+  ]
+}

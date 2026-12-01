@@ -1,0 +1,94 @@
+{
+  "label": "Datorsk\u00e4rm",
+  "span_m": 1.026,
+  "height_m": 0.4695,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "plastic",
+      "integrity": 2,
+      "detach": [
+        "screen",
+        "stand"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked",
+      "whole_on_break": true
+    },
+    "screen": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "stand": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "home_monitor/home_monitor.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "bench"
+  ],
+  "footprint_m": [
+    0.54,
+    0.19
+  ],
+  "light": {
+    "part": "screen",
+    "requires": [
+      "case",
+      "screen"
+    ],
+    "offset_m": [
+      0,
+      0.31,
+      0.04
+    ],
+    "color": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "power": 3.0,
+    "radius_m": 0.8
+  },
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.2208,
+      0
+    ],
+    "span_m": 1.026
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.27,
+      -0.095,
+      0.0055
+    ],
+    [
+      0.27,
+      0.095,
+      0.475
+    ]
+  ]
+}

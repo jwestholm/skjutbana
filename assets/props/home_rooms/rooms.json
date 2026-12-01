@@ -1,0 +1,4579 @@
+{
+  "schema": "shared-home-rooms-1",
+  "rooms": [
+    {
+      "id": "living_home",
+      "template": "living",
+      "image": "room_living.png",
+      "depth_map": "room_living.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.715491533279419,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.8267130255699158,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "tv_bench",
+          "world": [
+            -1.55,
+            1.15,
+            0.52
+          ],
+          "anchor": [
+            0.2878788113594055,
+            0.6605738699436188
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            1.8,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "tv_bench",
+          "world": [
+            -0.93,
+            1.15,
+            0.52
+          ],
+          "anchor": [
+            0.37272727489471436,
+            0.6605738699436188
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            1.8,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "tv_bench",
+          "world": [
+            -0.31000000000000005,
+            1.15,
+            0.52
+          ],
+          "anchor": [
+            0.4575757682323456,
+            0.6605738699436188
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            1.8,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "tv_bench",
+          "world": [
+            0.30999999999999983,
+            1.15,
+            0.52
+          ],
+          "anchor": [
+            0.5424242615699768,
+            0.6605738699436188
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            1.8,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "tv_bench",
+          "world": [
+            0.9299999999999999,
+            1.15,
+            0.52
+          ],
+          "anchor": [
+            0.6272727251052856,
+            0.6605738699436188
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            1.8,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "tv_bench",
+          "world": [
+            1.55,
+            1.15,
+            0.52
+          ],
+          "anchor": [
+            0.7121211886405945,
+            0.6605738699436188
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            1.8,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "table0",
+          "support": "table",
+          "world": [
+            -0.95,
+            -0.5,
+            0.42
+          ],
+          "anchor": [
+            0.3656565845012665,
+            0.6847815215587616
+          ],
+          "unit_height": 0.18855217099189758,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table1",
+          "support": "table",
+          "world": [
+            -0.35,
+            -0.5,
+            0.42
+          ],
+          "anchor": [
+            0.4505050480365753,
+            0.6847815215587616
+          ],
+          "unit_height": 0.18855217099189758,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table2",
+          "support": "table",
+          "world": [
+            0.35,
+            -0.5,
+            0.42
+          ],
+          "anchor": [
+            0.5494949221611023,
+            0.6847815215587616
+          ],
+          "unit_height": 0.18855217099189758,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table3",
+          "support": "table",
+          "world": [
+            0.95,
+            -0.5,
+            0.42
+          ],
+          "anchor": [
+            0.6343434453010559,
+            0.6847815215587616
+          ],
+          "unit_height": 0.18855217099189758,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_tv",
+        "home_aquarium",
+        "home_painting",
+        "home_picture_frame",
+        "home_vase",
+        "home_flower_pot",
+        "home_table_lamp",
+        "home_wall_clock",
+        "home_floor_speaker",
+        "home_glass_bowl",
+        "home_vintage_radio",
+        "home_game_console",
+        "home_remote",
+        "home_small_bookshelf",
+        "home_glass_carafe",
+        "home_ceramic_pitcher",
+        "home_decor_lantern",
+        "home_record_player",
+        "home_cd_rack",
+        "home_ceramic_figurine",
+        "home_book_stack",
+        "home_candle",
+        "home_window"
+      ],
+      "repeat_kinds": [
+        "home_aquarium",
+        "home_picture_frame",
+        "home_vase",
+        "home_flower_pot",
+        "home_glass_bowl",
+        "home_vintage_radio",
+        "home_game_console",
+        "home_remote",
+        "home_glass_carafe",
+        "home_ceramic_pitcher",
+        "home_decor_lantern",
+        "home_record_player",
+        "home_cd_rack",
+        "home_ceramic_figurine",
+        "home_book_stack",
+        "home_candle"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    },
+    {
+      "id": "kitchen_home",
+      "template": "kitchen",
+      "image": "room_kitchen.png",
+      "depth_map": "room_kitchen.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.17328698933124542,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.28450843691825867,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.715491533279419,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.8267130255699158,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "bench",
+          "world": [
+            -2.05,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.2194526344537735,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.3,
+            2.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "bench",
+          "world": [
+            -1.23,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.3316715657711029,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.3,
+            2.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "bench",
+          "world": [
+            -0.4099999999999999,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.4438905119895935,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.3,
+            2.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "bench",
+          "world": [
+            0.41000000000000014,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.5561094880104065,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.3,
+            2.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "bench",
+          "world": [
+            1.23,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.6683284044265747,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.3,
+            2.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "bench",
+          "world": [
+            2.05,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.7805473804473877,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.3,
+            2.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "table0",
+          "support": "table",
+          "world": [
+            -0.95,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.3656565845012665,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table1",
+          "support": "table",
+          "world": [
+            -0.35,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.4505050480365753,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table2",
+          "support": "table",
+          "world": [
+            0.35,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.5494949221611023,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table3",
+          "support": "table",
+          "world": [
+            0.95,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.6343434453010559,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_fridge",
+        "home_microwave",
+        "home_toaster",
+        "home_kettle",
+        "home_coffee_maker",
+        "home_blender",
+        "home_plate",
+        "home_drinking_glass",
+        "home_wine_bottle",
+        "home_fruit_bowl",
+        "home_stand_mixer",
+        "home_rice_cooker",
+        "home_kitchen_scale",
+        "home_chopping_board",
+        "home_knife_block",
+        "home_frying_pan",
+        "home_saucepan",
+        "home_pasta_jar",
+        "home_spice_rack",
+        "home_egg_carton",
+        "home_tissue_box",
+        "home_storage_tote",
+        "home_window"
+      ],
+      "repeat_kinds": [
+        "home_microwave",
+        "home_toaster",
+        "home_kettle",
+        "home_coffee_maker",
+        "home_blender",
+        "home_plate",
+        "home_drinking_glass",
+        "home_wine_bottle",
+        "home_fruit_bowl",
+        "home_stand_mixer",
+        "home_rice_cooker",
+        "home_kitchen_scale",
+        "home_chopping_board",
+        "home_knife_block",
+        "home_frying_pan",
+        "home_saucepan",
+        "home_pasta_jar",
+        "home_spice_rack",
+        "home_egg_carton",
+        "home_tissue_box",
+        "home_storage_tote"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    },
+    {
+      "id": "bathroom_home",
+      "template": "bathroom",
+      "image": "room_bathroom.png",
+      "depth_map": "room_bathroom.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.17328698933124542,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.28450843691825867,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.715491533279419,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.8267130255699158,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "bench",
+          "world": [
+            -0.050000000000000044,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.49315738677978516,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.30000000000000004,
+            1.5,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "bench",
+          "world": [
+            0.20999999999999996,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.5287389755249023,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.30000000000000004,
+            1.5,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "bench",
+          "world": [
+            0.47,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.5643206238746643,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.30000000000000004,
+            1.5,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "bench",
+          "world": [
+            0.73,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.5999022126197815,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.30000000000000004,
+            1.5,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "bench",
+          "world": [
+            0.99,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.6354838609695435,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.30000000000000004,
+            1.5,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "bench",
+          "world": [
+            1.25,
+            1.15,
+            0.85
+          ],
+          "anchor": [
+            0.6710654497146606,
+            0.6003588140010834
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.30000000000000004,
+            1.5,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_mirror",
+        "home_medicine_cabinet",
+        "home_soap_dispenser",
+        "home_toothbrush_cup",
+        "home_perfume_bottle",
+        "home_bathroom_scale",
+        "home_hair_dryer",
+        "home_tissue_box",
+        "home_electric_toothbrush",
+        "home_electric_razor",
+        "home_shampoo_bottle",
+        "home_bathroom_bin",
+        "home_toilet_brush",
+        "home_toilet_roll_holder",
+        "home_towel_rack",
+        "home_glass_storage_jar",
+        "home_drinking_glass",
+        "home_candle",
+        "home_storage_tote",
+        "home_window"
+      ],
+      "repeat_kinds": [
+        "home_soap_dispenser",
+        "home_toothbrush_cup",
+        "home_perfume_bottle",
+        "home_bathroom_scale",
+        "home_hair_dryer",
+        "home_tissue_box",
+        "home_electric_toothbrush",
+        "home_electric_razor",
+        "home_shampoo_bottle",
+        "home_bathroom_bin",
+        "home_toilet_brush",
+        "home_glass_storage_jar",
+        "home_drinking_glass",
+        "home_candle",
+        "home_storage_tote"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    },
+    {
+      "id": "bedroom_home",
+      "template": "bedroom",
+      "image": "room_bedroom.png",
+      "depth_map": "room_bedroom.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.17328698933124542,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.28450843691825867,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "bench",
+          "world": [
+            -1.55,
+            1.15,
+            0.72
+          ],
+          "anchor": [
+            0.2878788113594055,
+            0.6240798830986023
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            0.19999999999999996,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "bench",
+          "world": [
+            -1.25,
+            1.15,
+            0.72
+          ],
+          "anchor": [
+            0.32893452048301697,
+            0.6240798830986023
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            0.19999999999999996,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "bench",
+          "world": [
+            -0.9500000000000001,
+            1.15,
+            0.72
+          ],
+          "anchor": [
+            0.3699902296066284,
+            0.6240798830986023
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            0.19999999999999996,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "bench",
+          "world": [
+            -0.6500000000000001,
+            1.15,
+            0.72
+          ],
+          "anchor": [
+            0.41104596853256226,
+            0.6240798830986023
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            0.19999999999999996,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "bench",
+          "world": [
+            -0.3500000000000001,
+            1.15,
+            0.72
+          ],
+          "anchor": [
+            0.4521016776561737,
+            0.6240798830986023
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            0.19999999999999996,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "bench",
+          "world": [
+            -0.050000000000000044,
+            1.15,
+            0.72
+          ],
+          "anchor": [
+            0.49315738677978516,
+            0.6240798830986023
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.8,
+            0.19999999999999996,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_bedside_lamp",
+        "home_alarm_clock",
+        "home_wardrobe",
+        "home_bedside_drawer",
+        "home_jewelry_box",
+        "home_clothes_basket",
+        "home_candle",
+        "home_bedside_tray",
+        "home_dresser",
+        "home_analog_clock",
+        "home_bedside_carafe",
+        "home_standing_mirror",
+        "home_coat_stand",
+        "home_suitcase",
+        "home_picture_frame",
+        "home_vase",
+        "home_book_stack",
+        "home_drinking_glass",
+        "home_window"
+      ],
+      "repeat_kinds": [
+        "home_bedside_lamp",
+        "home_alarm_clock",
+        "home_bedside_drawer",
+        "home_jewelry_box",
+        "home_clothes_basket",
+        "home_candle",
+        "home_bedside_tray",
+        "home_analog_clock",
+        "home_bedside_carafe",
+        "home_picture_frame",
+        "home_vase",
+        "home_book_stack",
+        "home_drinking_glass"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    },
+    {
+      "id": "study_home",
+      "template": "study",
+      "image": "room_study.png",
+      "depth_map": "room_study.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.17328698933124542,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.28450843691825867,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.715491533279419,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.8267130255699158,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "bench",
+          "world": [
+            -1.45,
+            1.15,
+            0.74
+          ],
+          "anchor": [
+            0.3015640377998352,
+            0.6204304993152618
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.7,
+            1.7,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "bench",
+          "world": [
+            -0.87,
+            1.15,
+            0.74
+          ],
+          "anchor": [
+            0.38093844056129456,
+            0.6204304993152618
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.7,
+            1.7,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "bench",
+          "world": [
+            -0.29000000000000004,
+            1.15,
+            0.74
+          ],
+          "anchor": [
+            0.4603128135204315,
+            0.6204304993152618
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.7,
+            1.7,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "bench",
+          "world": [
+            0.2899999999999998,
+            1.15,
+            0.74
+          ],
+          "anchor": [
+            0.5396872162818909,
+            0.6204304993152618
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.7,
+            1.7,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "bench",
+          "world": [
+            0.8699999999999999,
+            1.15,
+            0.74
+          ],
+          "anchor": [
+            0.6190615892410278,
+            0.6204304993152618
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.7,
+            1.7,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "bench",
+          "world": [
+            1.45,
+            1.15,
+            0.74
+          ],
+          "anchor": [
+            0.6984359622001648,
+            0.6204304993152618
+          ],
+          "unit_height": 0.18246987462043762,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -1.7,
+            1.7,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "table0",
+          "support": "table",
+          "world": [
+            -0.95,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.3656565845012665,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table1",
+          "support": "table",
+          "world": [
+            -0.35,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.4505050480365753,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table2",
+          "support": "table",
+          "world": [
+            0.35,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.5494949221611023,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "table3",
+          "support": "table",
+          "world": [
+            0.95,
+            -0.5,
+            0.74
+          ],
+          "anchor": [
+            0.6343434453010559,
+            0.624444842338562
+          ],
+          "unit_height": 0.18855220079421997,
+          "floor_y": 0.7639734447002411,
+          "view_id": "front",
+          "support_bounds": [
+            -1.3,
+            1.3,
+            -0.825,
+            -0.175
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_printer",
+        "home_monitor",
+        "home_laptop",
+        "home_desk_speaker",
+        "home_desk_lamp",
+        "home_book_stack",
+        "home_desk_organizer",
+        "home_globe",
+        "home_keyboard",
+        "home_computer_mouse",
+        "home_desktop_pc",
+        "home_router",
+        "home_headphones",
+        "home_microphone",
+        "home_tablet",
+        "home_desk_fan",
+        "home_picture_frame",
+        "home_vase",
+        "home_candle",
+        "home_window"
+      ],
+      "repeat_kinds": [
+        "home_printer",
+        "home_monitor",
+        "home_laptop",
+        "home_desk_speaker",
+        "home_desk_lamp",
+        "home_book_stack",
+        "home_desk_organizer",
+        "home_globe",
+        "home_keyboard",
+        "home_computer_mouse",
+        "home_desktop_pc",
+        "home_router",
+        "home_headphones",
+        "home_microphone",
+        "home_tablet",
+        "home_desk_fan",
+        "home_picture_frame",
+        "home_vase",
+        "home_candle"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    },
+    {
+      "id": "hall_home",
+      "template": "hall",
+      "image": "room_hall.png",
+      "depth_map": "room_hall.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.17328698933124542,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.28450843691825867,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.715491533279419,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.8267130255699158,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "bench",
+          "world": [
+            -0.6500000000000001,
+            1.15,
+            0.8
+          ],
+          "anchor": [
+            0.41104596853256226,
+            0.6094822883605957
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.9000000000000001,
+            1.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "bench",
+          "world": [
+            -0.3100000000000001,
+            1.15,
+            0.8
+          ],
+          "anchor": [
+            0.4575757682323456,
+            0.6094822883605957
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.9000000000000001,
+            1.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "bench",
+          "world": [
+            0.029999999999999916,
+            1.15,
+            0.8
+          ],
+          "anchor": [
+            0.5041055679321289,
+            0.6094822883605957
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.9000000000000001,
+            1.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "bench",
+          "world": [
+            0.3699999999999999,
+            1.15,
+            0.8
+          ],
+          "anchor": [
+            0.5506353974342346,
+            0.6094822883605957
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.9000000000000001,
+            1.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "bench",
+          "world": [
+            0.71,
+            1.15,
+            0.8
+          ],
+          "anchor": [
+            0.5971651673316956,
+            0.6094822883605957
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.9000000000000001,
+            1.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "bench",
+          "world": [
+            1.05,
+            1.15,
+            0.8
+          ],
+          "anchor": [
+            0.6436949968338013,
+            0.6094822883605957
+          ],
+          "unit_height": 0.18246984481811523,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -0.9000000000000001,
+            1.3,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_shoe_rack",
+        "home_window",
+        "home_radiator",
+        "home_umbrella_stand",
+        "home_key_cabinet",
+        "home_mail_holder",
+        "home_picture_frame",
+        "home_vase",
+        "home_flower_pot",
+        "home_mirror",
+        "home_candle",
+        "home_book_stack"
+      ],
+      "repeat_kinds": [
+        "home_picture_frame",
+        "home_vase",
+        "home_flower_pot",
+        "home_candle",
+        "home_book_stack"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    },
+    {
+      "id": "utility_home",
+      "template": "utility",
+      "image": "room_utility.png",
+      "depth_map": "room_utility.depth.npz",
+      "reference": {
+        "distance_m": 50.0,
+        "geometry": {
+          "wall_distance_m": 6.3,
+          "viewport_physical_width_cm": 90.0,
+          "viewport_physical_height_cm": 70.0,
+          "viewport_bottom_world_cm": 105.0
+        }
+      },
+      "distance_m": 50.0,
+      "view_id": "front",
+      "anchors": [
+        {
+          "id": "floor0-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.16187052428722382,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.27697843313217163,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.39208632707595825,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.6079136729240417,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.7230215668678284,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor0-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            -1.35,
+            0.0
+          ],
+          "anchor": [
+            0.838129460811615,
+            0.7685855329036713
+          ],
+          "unit_height": 0.19184651970863342,
+          "floor_y": 0.7685855329036713,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-0",
+          "support": "floor",
+          "world": [
+            -2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.17328698933124542,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-1",
+          "support": "floor",
+          "world": [
+            -1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.28450843691825867,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-2",
+          "support": "floor",
+          "world": [
+            -0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.3957298994064331,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-3",
+          "support": "floor",
+          "world": [
+            0.75,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.6042701005935669,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-4",
+          "support": "floor",
+          "world": [
+            1.55,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.715491533279419,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "floor1-5",
+          "support": "floor",
+          "world": [
+            2.35,
+            0.35,
+            0.0
+          ],
+          "anchor": [
+            0.8267130255699158,
+            0.7595171183347702
+          ],
+          "unit_height": 0.1853690892457962,
+          "floor_y": 0.7595171183347702,
+          "view_id": "front",
+          "support_bounds": [
+            -2.75,
+            2.75,
+            -1.75,
+            1.8
+          ]
+        },
+        {
+          "id": "back0",
+          "support": "bench",
+          "world": [
+            -1.75,
+            1.15,
+            0.9
+          ],
+          "anchor": [
+            0.26050832867622375,
+            0.5912353098392487
+          ],
+          "unit_height": 0.18246981501579285,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.0,
+            2.0,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back1",
+          "support": "bench",
+          "world": [
+            -1.05,
+            1.15,
+            0.9
+          ],
+          "anchor": [
+            0.35630500316619873,
+            0.5912353098392487
+          ],
+          "unit_height": 0.18246981501579285,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.0,
+            2.0,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back2",
+          "support": "bench",
+          "world": [
+            -0.3500000000000001,
+            1.15,
+            0.9
+          ],
+          "anchor": [
+            0.4521016776561737,
+            0.5912353098392487
+          ],
+          "unit_height": 0.18246981501579285,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.0,
+            2.0,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back3",
+          "support": "bench",
+          "world": [
+            0.34999999999999964,
+            1.15,
+            0.9
+          ],
+          "anchor": [
+            0.5478983521461487,
+            0.5912353098392487
+          ],
+          "unit_height": 0.18246981501579285,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.0,
+            2.0,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back4",
+          "support": "bench",
+          "world": [
+            1.0499999999999998,
+            1.15,
+            0.9
+          ],
+          "anchor": [
+            0.6436949968338013,
+            0.5912353098392487
+          ],
+          "unit_height": 0.18246981501579285,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.0,
+            2.0,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "back5",
+          "support": "bench",
+          "world": [
+            1.75,
+            1.15,
+            0.9
+          ],
+          "anchor": [
+            0.7394916415214539,
+            0.5912353098392487
+          ],
+          "unit_height": 0.18246981501579285,
+          "floor_y": 0.7554581612348557,
+          "view_id": "front",
+          "support_bounds": [
+            -2.0,
+            2.0,
+            0.84,
+            1.46
+          ]
+        },
+        {
+          "id": "shelf0",
+          "support": "shelf",
+          "world": [
+            -0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.39172467589378357,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf1",
+          "support": "shelf",
+          "world": [
+            0.0,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.5,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf2",
+          "support": "shelf",
+          "world": [
+            0.8,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.6082753539085388,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "shelf3",
+          "support": "shelf",
+          "world": [
+            1.6,
+            1.72,
+            1.5725
+          ],
+          "anchor": [
+            0.7165506482124329,
+            0.46887123584747314
+          ],
+          "unit_height": 0.18045884370803833,
+          "floor_y": 0.7526428401470184,
+          "view_id": "front",
+          "support_bounds": [
+            -1.1,
+            1.9,
+            1.59,
+            1.85
+          ]
+        },
+        {
+          "id": "wall0",
+          "support": "wall",
+          "world": [
+            -0.8,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.3919753134250641,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall1",
+          "support": "wall",
+          "world": [
+            0.2,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.5270061492919922,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall2",
+          "support": "wall",
+          "world": [
+            1.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.6485339403152466,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "wall3",
+          "support": "wall",
+          "world": [
+            2.1,
+            1.84,
+            1.7
+          ],
+          "anchor": [
+            0.7835648059844971,
+            0.4459880590438843
+          ],
+          "unit_height": 0.18004119396209717,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        },
+        {
+          "id": "window",
+          "support": "window",
+          "world": [
+            -1.9,
+            1.84,
+            1.2
+          ],
+          "anchor": [
+            0.2434413582086563,
+            0.5360086262226105
+          ],
+          "unit_height": 0.18004116415977478,
+          "floor_y": 0.7520580291748047,
+          "view_id": "front",
+          "support_bounds": null
+        }
+      ],
+      "kinds": [
+        "home_laundry_basket",
+        "home_vacuum",
+        "home_storage_tote",
+        "home_watering_can",
+        "home_washing_machine",
+        "home_detergent_bottle",
+        "home_spray_bottle",
+        "home_tool_caddy",
+        "home_soap_dispenser",
+        "home_tissue_box",
+        "home_clothes_basket",
+        "home_radiator",
+        "home_kettle",
+        "home_desk_organizer",
+        "home_window"
+      ],
+      "repeat_kinds": [
+        "home_laundry_basket",
+        "home_vacuum",
+        "home_storage_tote",
+        "home_watering_can",
+        "home_detergent_bottle",
+        "home_spray_bottle",
+        "home_tool_caddy",
+        "home_soap_dispenser",
+        "home_tissue_box",
+        "home_clothes_basket",
+        "home_kettle",
+        "home_desk_organizer"
+      ],
+      "required_kinds": [
+        "home_window"
+      ]
+    }
+  ]
+}

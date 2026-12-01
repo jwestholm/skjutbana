@@ -1,0 +1,87 @@
+{
+  "label": "Akvarium",
+  "span_m": 1.2349999999999999,
+  "height_m": 0.405,
+  "fps": 10,
+  "parts": {
+    "base": {
+      "material": "plastic",
+      "integrity": 3,
+      "detach": [],
+      "effect": "plastic_crack",
+      "fixed": true,
+      "terminal_state": "cracked"
+    },
+    "glass": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "fish",
+        "water"
+      ],
+      "effect": "glass_shatter",
+      "shard_cluster_size": 1
+    },
+    "fish": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "selectable": false,
+      "animation": "swim",
+      "debris_motion": "fish_flop"
+    },
+    "water": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "selectable": false,
+      "debris_motion": "water_drop"
+    }
+  },
+  "model_3d": "home_aquarium/home_aquarium.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "bench",
+    "tv_bench"
+  ],
+  "footprint_m": [
+    0.65,
+    0.3
+  ],
+  "bounds_m": [
+    [
+      -0.325,
+      -0.15,
+      0.0
+    ],
+    [
+      0.325,
+      0.15,
+      0.405
+    ]
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.18630000000000002,
+      0
+    ],
+    "span_m": 1.2349999999999999
+  },
+  "view_id": "iso_right"
+}

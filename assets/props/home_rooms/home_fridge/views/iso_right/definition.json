@@ -1,0 +1,72 @@
+{
+  "label": "Kylsk\u00e5p",
+  "span_m": 3.4579999999999997,
+  "height_m": 1.78,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "metal",
+      "integrity": 5,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "upper_door": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    },
+    "lower_door": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "home_fridge/home_fridge.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.645,
+    0.68
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      1.793264381433346e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.2366729974746704,
+      0.9007819294929504,
+      -0.36411231756210327
+    ],
+    "center": [
+      0,
+      0.8372,
+      0
+    ],
+    "span_m": 3.4579999999999997
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.3225,
+      -0.3775,
+      0.02
+    ],
+    [
+      0.3225,
+      0.3025,
+      1.8
+    ]
+  ]
+}

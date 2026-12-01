@@ -19,6 +19,19 @@ def rotation_matrix(quaternion):
                      (2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)),
                      (2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y))))
 
+def support_points(points):
+    """Bounded actual mesh vertices for floor contact, not empty box corners."""
+    points=np.unique(np.asarray(points,dtype=float),axis=0)
+    if len(points)<=64:return points
+    directions=np.array([(x,y,z) for x in (-2,-1,0,1,2) for y in (-2,-1,0,1,2) for z in (-2,-1,0,1,2) if x or y or z],float)
+    directions/=np.linalg.norm(directions,axis=1)[:,None]
+    selected=np.unique(np.argmax(points@directions.T,axis=0))
+    if len(selected)>64:
+        axes=np.unique(np.r_[np.argmin(points,axis=0),np.argmax(points,axis=0)])
+        other=np.setdiff1d(selected,axes);remaining=64-len(axes)
+        selected=np.r_[axes,other[np.linspace(0,len(other)-1,remaining).astype(int)]]
+    return points[selected]
+
 
 @dataclass
 class DebrisBody:
@@ -33,6 +46,7 @@ class DebrisBody:
     friction: float = .65
     sleeping: bool = False
     metadata: dict = field(default_factory=dict)
+    contact_points: np.ndarray | None = None
     _quiet_time: float = field(default=0.,init=False)
 
     def __post_init__(self):
@@ -46,8 +60,15 @@ class DebrisBody:
         self.orientation/=n
         self.restitution=float(np.clip(self.restitution,0.,.8));self.friction=max(0.,float(self.friction))
         self._local_corners=np.array([(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)])*self.half_extents
+        if self.contact_points is not None:
+            self.set_contact_points(self.contact_points)
         h=self.half_extents
         self._inverse_inertia=3./(self.mass*np.array((h[1]**2+h[2]**2,h[0]**2+h[2]**2,h[0]**2+h[1]**2)))
+
+    def set_contact_points(self,points):
+        points=np.asarray(points,dtype=float)
+        if points.ndim!=2 or points.shape[1]!=3 or not len(points) or not np.isfinite(points).all():raise ValueError('finite mesh contact points required')
+        self.contact_points=support_points(points);self._local_corners=self.contact_points
 
     def corners(self):
         return self._local_corners@rotation_matrix(self.orientation).T+self.position
@@ -82,8 +103,30 @@ class DebrisPhysics:
         accepted=min(dt,.25);self.dropped_time+=dt-accepted;self._accumulator+=accepted*self.time_scale
         while self._accumulator+1.e-12>=self.step:
             for b in tuple(self.bodies.values()):
+                self._motion(b)
                 if not b.sleeping:self._advance(b,self.step)
             self._accumulator-=self.step;self.elapsed+=self.step
+
+    def _motion(self,b):
+        """Optional prop reactions; ground contacts still use the same solver."""
+        motion=b.metadata.get('motion')
+        if motion not in ('fish_flop','water_drop'):return
+        age=self.elapsed-b.metadata.get('motion_started',0.)
+        if motion=='fish_flop' and age>=8.:return
+        if motion=='water_drop' and b.metadata.get('deformation_scale'):return
+        points=b.corners();gap=min(float(p[1])-self.ground_height(float(p[0]),float(p[2])) for p in points)
+        if gap>.012:return
+        seed=sum(ord(c) for c in b.body_id)
+        if motion=='fish_flop' and age<8. and self.elapsed>=b.metadata.get('next_flop',0.):
+            strength=max(.15,1-age/8.)
+            b.sleeping=False;b._quiet_time=0.
+            b.velocity+=np.array((.06*math.sin(seed+age*7),.21,.035*math.cos(seed)))*strength
+            b.angular_velocity+=np.array((2.5,1.,4.*math.cos(seed+age)))*strength
+            b.metadata['next_flop']=self.elapsed+.32+(seed%13)*.017
+        elif motion=='water_drop' and not b.metadata.get('deformation_scale'):
+            stretch=np.array((2.8,.12,2.8));b.metadata['deformation_scale']=stretch.tolist()
+            b.set_contact_points(b._local_corners*stretch)
+            b.velocity*=.25;b.angular_velocity[:]=0.;b.restitution=0.
 
     def _advance(self,b,dt):
         b.velocity[1]-=self.gravity*dt;b.velocity*=math.exp(-.12*dt)

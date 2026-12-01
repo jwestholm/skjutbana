@@ -1,0 +1,76 @@
+{
+  "label": "Byr\u00e5",
+  "span_m": 1.9,
+  "height_m": 0.82,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "wood",
+      "integrity": 4,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "drawer0": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    },
+    "drawer1": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    },
+    "drawer2": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split"
+    }
+  },
+  "model_3d": "home_dresser/home_dresser.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bedroom",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    1.005,
+    0.48
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.3772,
+      0
+    ],
+    "span_m": 1.9
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.5025,
+      -0.26,
+      0.0
+    ],
+    [
+      0.5025,
+      0.22,
+      0.82
+    ]
+  ]
+}

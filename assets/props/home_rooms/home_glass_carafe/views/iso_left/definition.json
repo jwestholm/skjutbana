@@ -1,0 +1,59 @@
+{
+  "label": "Glaskaraff",
+  "span_m": 0.57,
+  "height_m": 0.295,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_glass_carafe/home_glass_carafe.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.15,
+    0.15
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.138,
+      0
+    ],
+    "span_m": 0.57
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.075,
+      -0.075,
+      0.005
+    ],
+    [
+      0.075,
+      0.075,
+      0.3
+    ]
+  ]
+}

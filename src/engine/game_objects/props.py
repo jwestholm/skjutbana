@@ -12,7 +12,7 @@ import math
 import hashlib
 import numpy as np
 
-from .geometry import ObjectGeometry,HitShapeSpec,WorldPlacement
+from .geometry import ObjectGeometry,HitShapeSpec,WorldPlacement,mask_polygons,MAX_UNION_PARTS
 from .presets import make_breakable_object
 from .events import EffectAction,ReactionRule
 from .physics import DebrisPhysics,DebrisBody,rotation_matrix
@@ -20,14 +20,38 @@ from .physics import DebrisPhysics,DebrisBody,rotation_matrix
 ASSET_ROOT=Path(__file__).resolve().parents[3]/'assets/props/trench_field'
 
 @lru_cache(maxsize=1)
-def _catalog():return json.loads((ASSET_ROOT/'catalog.json').read_text())['props']
+def _catalog():
+    result=json.loads((ASSET_ROOT/'catalog.json').read_text())['props']
+    def paths(value,root):
+        if isinstance(value,dict):
+            return {k:str(root/v) if k in ('sprite','damaged_sprite','model_3d','damaged_model_3d','depth_map','damaged_depth_map') and isinstance(v,str)
+                    else paths(v,root) for k,v in value.items()}
+        if isinstance(value,list):return [paths(v,root) for v in value]
+        return value
+    for path in sorted(ASSET_ROOT.parent.glob('*/catalog.json')):
+        if path.parent==ASSET_ROOT:continue
+        for kind,spec in json.loads(path.read_text())['props'].items():
+            if kind in result:raise ValueError('duplicate prop kind across packs: '+kind)
+            result[kind]=paths(spec,path.parent)
+    return result
 
-def prop_definition(kind):
-    """Return a caller-owned definition; never expose shared mutable state."""
-    return json.loads(json.dumps(_catalog()[kind]))
-
-def spawn_prop(manager,kind,instance_id,geometry,*,owner='',world=None,scale=1.,shapes=None,touch_radius=0.,heading=0.):
+def _definition(kind,view='default'):
     spec=_catalog()[kind]
+    if view in (None,'default',spec.get('view_id')):return spec
+    return spec['views'][view]
+
+def _object_definition(obj):return _definition(obj.metadata['prop_kind'],obj.metadata.get('prop_view','default'))
+
+def prop_definition(kind,view='default'):
+    """Return a caller-owned definition; never expose shared mutable state."""
+    return json.loads(json.dumps(_definition(kind,view)))
+
+def reload_prop_assets():
+    """Cold game-entry refresh after an asset build; never call during a shot."""
+    for cached in (_catalog,_image,_visible_shapes,_part_depth,_fragment_record,_fragment_axes):cached.cache_clear()
+
+def spawn_prop(manager,kind,instance_id,geometry,*,owner='',world=None,scale=1.,shapes=None,touch_radius=0.,heading=0.,view='default'):
+    spec=_definition(kind,view)
     if not instance_id or scale<=0:raise ValueError('unique instance id and positive scale required')
     if any(o.entity_id==instance_id and o.owner==owner for o in manager.objects):raise ValueError('duplicate prop instance')
     result=[]
@@ -41,11 +65,12 @@ def spawn_prop(manager,kind,instance_id,geometry,*,owner='',world=None,scale=1.,
         obj=make_breakable_object(oid,replace(geometry),integrity=p['integrity'],owner=owner,
             entity_id=instance_id,part_id=name,shape=shape,material_id=p['material'],
             break_effect=p['effect'],hide_on_break=False,z_index=int(p['layer']))
+        if p.get('selectable') is False:obj.hit_shape=None
         if p.get('detach'):obj.reactions.append(ReactionRule.on('object.broken',EffectAction.break_parts(*p['detach']),once=True))
         if p.get('terminal_state'):obj.reactions.append(ReactionRule.on('object.broken',EffectAction.set_state(p['terminal_state']),once=True))
         obj.world=world
         obj.metadata.update(prop_kind=kind,prop_instance_id=instance_id,prop_scale=float(scale),
-                            prop_sprite=p['sprite'],prop_3d=spec['model_3d'],prop_heading=float(heading))
+                            prop_sprite=p['sprite'],prop_3d=spec['model_3d'],prop_heading=float(heading),prop_view=view,prop_touch_radius=float(touch_radius))
         manager.add(obj);result.append(obj)
     return tuple(result)
 
@@ -55,8 +80,8 @@ def active_prop_lights(objects):
         if 'prop_kind' in o.metadata:groups.setdefault((o.owner,o.entity_id),{})[o.part_id]=o
     result=[]
     for (_,instance),parts in groups.items():
-        sample=next(iter(parts.values()));spec=_catalog()[sample.metadata['prop_kind']];light=spec.get('light')
-        if not light or not all(p in parts and parts[p].hittable for p in light['requires']):continue
+        sample=next(iter(parts.values()));spec=_object_definition(sample);light=spec.get('light')
+        if not light or not all(p in parts and parts[p].active and not parts[p].damage_model.depleted for p in light['requires']):continue
         origin=_origin(sample);angle=sample.metadata.get('prop_heading',0.)*.5
         rotation=rotation_matrix((math.cos(angle),0.,math.sin(angle),0.))
         position=origin+rotation@np.array(light['offset_m'])*sample.metadata['prop_scale']
@@ -75,26 +100,37 @@ class PropEffects:
     close() removes the listener; reset a scene by constructing a new bridge.
     """
     def __init__(self,manager,physics=None):
-        self.manager=manager;self.physics=physics or DebrisPhysics();self.pending=[]
+        self.manager=manager;self.physics=physics or DebrisPhysics();self.pending=[];self.pending_impacts=[]
         manager.events.subscribe(self._event)
 
     def close(self):self.manager.events.unsubscribe(self._event)
 
     def _event(self,event):
+        if event.event_type=='shot.hit':
+            obj=self.manager.get(event.object_id)
+            if obj and obj.metadata.get('prop_visible_render'):
+                self.pending_impacts.append((obj.object_id,float(event.payload['game_x']),float(event.payload['game_y'])))
+            return
         if event.event_type!='object.broken':return
         obj=self.manager.get(event.object_id)
         if obj and 'prop_kind' in obj.metadata and not obj.metadata.get('prop_queued'):
             obj.metadata['prop_queued']=True;self.pending.append(obj.object_id)
 
     def flush(self):
+        impacts,self.pending_impacts=self.pending_impacts,[]
+        for oid,x,y in impacts:
+            obj=self.manager.get(oid)
+            if obj is None:continue
+            g=obj.geometry;marks=obj.metadata.setdefault('prop_impacts',[])
+            marks.append([(x-g.x)/max(g.width,1.),(y-g.y)/max(g.height,1.)]);del marks[:-24]
         pending,self.pending=self.pending,[]
         for oid in pending:
             obj=self.manager.get(oid)
             if obj is None or obj.metadata.get('prop_released'):continue
-            spec=_catalog()[obj.metadata['prop_kind']]
+            spec=_object_definition(obj)
             if spec['parts'][obj.part_id].get('fixed'):continue
             if spec.get('fall_together'):
-                intact=[o for o in self.manager.objects if o.owner==obj.owner and o.entity_id==obj.entity_id and o.hittable]
+                intact=[o for o in self.manager.objects if o.owner==obj.owner and o.entity_id==obj.entity_id and o.active]
                 if spec['parts'][obj.part_id].get('whole_on_break'):intact.append(obj)
                 if intact:self._compound(intact,spec)
                 if obj.metadata.get('prop_released'):continue
@@ -103,7 +139,7 @@ class PropEffects:
     def _base_metadata(self,obj):
         return dict(instance_id=obj.entity_id,owner=obj.owner,prop_kind=obj.metadata['prop_kind'],
                     object_id=obj.object_id,origin=_origin(obj).tolist(),scale=obj.metadata['prop_scale'],
-                    geometry=list(obj.geometry.aabb),tint=obj.metadata.get('prop_tint'),heading=obj.metadata.get('prop_heading',0.))
+                    geometry=list(obj.geometry.aabb),tint=obj.metadata.get('prop_tint'),heading=obj.metadata.get('prop_heading',0.),view=obj.metadata.get('prop_view','default'),screen_projection=obj.metadata.get('prop_screen_projection'))
 
     def _orient_body(self,body,meta,origin):
         """Rotate an instance's debris about its world origin, in metre space."""
@@ -119,7 +155,15 @@ class PropEffects:
         seed=int.from_bytes(hashlib.sha256(obj.object_id.encode()).digest()[:8],'little');rng=np.random.default_rng(seed)
         part=spec['parts'][obj.part_id]
         fragments=part['fragments']
-        cluster_size=3 if part['material']=='glass' else 1
+        if part.get('animation')=='swim':
+            fragments=[]
+            for i,source in enumerate(part['fragments']):
+                offset,flip=_swim_pose(i,obj.metadata.get('prop_animation_frame',0))
+                f={**source,'position':(np.asarray(source['position'])+offset).tolist(),'mirror_x':flip}
+                if flip:
+                    w,x,y,z=source['orientation'];f['orientation']=[-y,z,w,-x]
+                fragments.append(f)
+        cluster_size=max(1,int(part.get('shard_cluster_size',3 if part['material'] in ('glass','ceramic') else 1)))
         for index,start in enumerate(range(0,len(fragments),cluster_size)):
             group=fragments[start:start+cluster_size]
             velocity=rng.uniform(-.18,.18,3);velocity[1]=.12
@@ -128,9 +172,15 @@ class PropEffects:
             if spec['parts'][obj.part_id]['material']=='metal':angular*=2.
             if part.get('settle_on_damage'):
                 velocity=np.zeros(3);angular=np.zeros(3)
+            if part.get('debris_motion')=='water_drop':velocity=np.array((rng.uniform(-.25,.25),.02,.40));angular=np.zeros(3)
             if len(group)==1:
                 f=group[0];center=np.array(f['position']);half=np.array(f['half_extents'])
                 orientation=np.array(f['orientation']);components=[dict(f,offset=[0,0,0],rest_orientation=f['orientation'])]
+                if f.get('support_points'):
+                    points=np.asarray(f['support_points']);com=points.mean(0)
+                    center+=rotation_matrix(orientation)@com
+                    half=np.maximum(abs(points-com).max(0),.001)
+                    components[0]['offset']=(-com).tolist()
             else:
                 corners=[]
                 for f in group:
@@ -142,7 +192,17 @@ class PropEffects:
             body=DebrisBody(f'{obj.object_id}@{obj.generation}:{index}',origin+center*scale,
                 half*scale,velocity,angular,orientation,
                 mass=float(part.get('mass_kg',.05 if part['material']=='metal' else .02*len(group))),
-                metadata={**meta,'components':components,'compound':len(group)>1})
+                metadata={**meta,'components':components,'compound':len(group)>1,
+                          'motion':part.get('debris_motion'),'motion_started':self.physics.elapsed})
+            contacts=[]
+            for f in group:
+                if not f.get('support_points'):contacts=[];break
+                points=np.asarray(f['support_points'])
+                if len(group)>1:points=points@rotation_matrix(f['orientation']).T+np.array(f['position'])-center
+                else:points=points+np.asarray(components[0]['offset'])
+                contacts.extend(points*scale)
+            if contacts:
+                body.set_contact_points(contacts)
             self._orient_body(body,meta,origin);self.physics.add(body)
         obj.metadata['prop_released']=True
 
@@ -158,6 +218,9 @@ class PropEffects:
         body=DebrisBody(sample.entity_id+':attached',np.array(meta['origin'])+center*scale,half*scale,
             velocity=np.array((.18,.25,.3)),angular_velocity=np.array((-4.,.8,3.5)),mass=.2,restitution=.02,
             metadata={**meta,'components':components,'compound':True})
+        if all(f.get('support_points') for f in fragments):
+            body.set_contact_points(np.concatenate([
+                (np.asarray(f['support_points'])@rotation_matrix(f['orientation']).T+np.array(f['position'])-center)*scale for f in fragments]))
         self._orient_body(body,meta,np.array(meta['origin']));self.physics.add(body)
         for obj in objects:obj.active=False;obj.metadata['prop_released']=True
 
@@ -173,20 +236,147 @@ def _image(path,tint=None):
         del a
     return image
 
-def prepare_prop_images(kind,tint=None):
+def prepare_prop_images(kind,tint=None,view='default'):
     tint=tuple(tint) if tint else None
-    for p in _catalog()[kind]['parts'].values():
+    for p in _definition(kind,view)['parts'].values():
         _image(p['sprite'],tint)
         for f in p['fragments']:_image(f['sprite'],tint)
+
+def _swim_pose(index,frame):
+    phase=frame/30.*math.tau/4+index*2.1
+    return np.array((.055*math.sin(phase),.009*math.sin(phase*2),0.)),math.cos(phase)<0
+
+def _swimming_part(image,part,spec,frame):
+    """Animate authored fish fragments inside the glass, in local metre space."""
+    import pygame
+    result=pygame.Surface(image.get_size(),pygame.SRCALPHA)
+    depth=np.full((image.get_height(),image.get_width()),np.inf,dtype='f4')
+    ppm=spec['render_size'][0]/spec['projection']['span_m'];crop=spec['crop']
+    right=np.asarray(spec['projection']['right']);up=np.asarray(spec['projection']['up']);back=np.cross(right,up)
+    for i,f in enumerate(part['fragments']):
+        offset,flip=_swim_pose(i,frame)
+        center=np.array(f['pixel_center'])*spec['render_size']-crop[:2]
+        center+=np.array((offset@right,-offset@up))*ppm
+        sprite=_image(f['sprite'])
+        if flip:sprite=pygame.transform.flip(sprite,True,False)
+        rect=sprite.get_rect(center=tuple(np.rint(center).astype(int)));result.blit(sprite,rect)
+        clipped=rect.clip(result.get_rect())
+        if clipped.width and clipped.height:
+            alpha=pygame.surfarray.array_alpha(sprite).T
+            cut=alpha[clipped.y-rect.y:clipped.bottom-rect.y,clipped.x-rect.x:clipped.right-rect.x]>0
+            block=depth[clipped.y:clipped.bottom,clipped.x:clipped.right]
+            block[cut]=-float((np.asarray(f['position'])+offset)@back)
+    return result,depth
+
+@lru_cache(maxsize=256)
+def _visible_shapes(kind,view,states,animation_frame=0):
+    import pygame
+    spec=_definition(kind,view);occupied=None;result={};records=[]
+    with_depth=all(p.get('depth_map') for p in spec['parts'].values())
+    for name,damaged,released in states:
+        p=spec['parts'][name];image=_image(p.get('damaged_sprite',p['sprite']) if damaged else p['sprite'])
+        alpha=pygame.surfarray.array_alpha(image).T
+        depth=None
+        if with_depth:
+            path=p.get('damaged_depth_map',p['depth_map']) if damaged else p['depth_map']
+            depth=_part_depth(path).copy()
+            # AA boundary pixels can touch a triangle without containing its
+            # centre. Extend depth only to the already-rendered occupied edge.
+            import cv2
+            edge=(alpha>=(8 if p['material']=='glass' else 128))&~np.isfinite(depth)
+            if edge.any():depth[edge]=cv2.erode(depth,np.ones((3,3),'uint8'))[edge]
+            if p.get('animation')=='swim' and not released:
+                image,depth=_swimming_part(image,p,spec,animation_frame)
+                alpha=pygame.surfarray.array_alpha(image).T
+        records.append((name,image,alpha,depth,released))
+    if with_depth:
+        for i,(name,image,alpha,depth,released) in enumerate(records):
+            visible=alpha>=(8 if spec['parts'][name]['material']=='glass' else 128);draw_mask=alpha>0
+            if released:visible[:]=False;draw_mask[:]=False
+            else:
+                for j,(other_name,_,other,z,other_released) in enumerate(records):
+                    if i==j or other_released:continue
+                    with np.errstate(invalid='ignore'):
+                        nearer=(z<depth-1e-6)|((abs(z-depth)<=1e-6)&(j>i))
+                    threshold=8 if spec['parts'][other_name]['material']=='glass' else 128
+                    visible&=~(nearer&(other>=threshold));draw_mask&=~(nearer&(other>=254))
+            result[name]=dict(shape=_mask_shape(visible) if spec['parts'][name].get('selectable',True) else None,image=None)
+        # Composite at each pixel's actual mesh depth, including transparent
+        # foreground glass. A global part-order cannot represent all views.
+        depths=np.stack([r[3] for r in records]);order=np.argsort(depths,axis=0)
+        colors=np.stack([pygame.surfarray.array3d(r[1]).transpose(1,0,2) for r in records]).astype('f4')/255.
+        alphas=np.stack([r[2] if not r[4] else np.zeros_like(r[2]) for r in records]).astype('f4')/255.
+        h,w=alphas.shape[1:];yy,xx=np.mgrid[:h,:w];rgb=np.zeros((h,w,3),'f4');a=np.zeros((h,w),'f4')
+        for rank in range(len(records)-1,-1,-1):
+            indices=order[rank];front=alphas[indices,yy,xx]
+            rgb=colors[indices,yy,xx]*front[:,:,None]+rgb*(1-front[:,:,None]);a=front+a*(1-front)
+        rgba=np.zeros((h,w,4),'uint8');rgba[:,:,:3]=np.clip(rgb/np.maximum(a[:,:,None],1e-8)*255,0,255);rgba[:,:,3]=np.clip(a*255,0,255)
+        result['_composite']=pygame.image.frombuffer(rgba.tobytes(),(w,h),'RGBA').copy()
+        return result
+    for name,damaged,released in reversed(states):
+        part=spec['parts'][name]
+        image=_image(part.get('damaged_sprite',part['sprite']) if damaged else part['sprite'])
+        alpha=pygame.surfarray.array_alpha(image).T>=128
+        if occupied is None:occupied=np.zeros_like(alpha)
+        if released:result[name]=dict(shape=None,image=None);continue
+        visible=alpha&~occupied;occupied|=alpha
+        result[name]=_visible_part(image,visible,np.ones_like(visible))
+    return result
+
+@lru_cache(maxsize=256)
+def _part_depth(path):
+    with np.load(ASSET_ROOT/path) as data:depth=data['depth'].copy()
+    depth.setflags(write=False);return depth
+
+def _visible_part(image,mask,draw_mask):
+    import pygame
+    shape=_mask_shape(mask)
+    rendered=image.copy();alpha=pygame.surfarray.pixels_alpha(rendered);alpha[~draw_mask.T]=0;del alpha
+    return dict(shape=shape,image=rendered)
+
+def _mask_shape(mask):
+    polygons=mask_polygons(mask)
+    if len(polygons)>MAX_UNION_PARTS:raise ValueError(f'too many visible shape components: {len(polygons)}')
+    shapes=[HitShapeSpec.polygon(tuple((x/mask.shape[1],y/mask.shape[0]) for x,y in p)) for p in polygons]
+    return shapes[0] if len(shapes)==1 else HitShapeSpec.union(*shapes) if shapes else None
+
+def refresh_prop_visible_shapes(objects):
+    """2D-only foreground occupancy matching draw_prop_parts' actual order.
+
+    Call outside protected queries. A hidden intact part remains ACTIVE and can
+    be revealed later; it simply has no currently visible selectable pixels.
+    Frozen old shapes are immutable snapshots. 3D games use their mesh rays.
+    """
+    groups={}
+    for obj in objects:groups.setdefault((obj.owner,obj.entity_id),[]).append(obj)
+    for parts in groups.values():
+        parts.sort(key=lambda o:(o.z_index,o.object_id));sample=parts[0]
+        states=tuple((o.part_id,bool(o.damage_model.depleted),bool(o.metadata.get('prop_released'))) for o in parts)
+        shapes=_visible_shapes(sample.metadata['prop_kind'],sample.metadata.get('prop_view','default'),states,sample.metadata.get('prop_animation_frame',0))
+        for obj in parts:
+            shape=shapes[obj.part_id]['shape']
+            obj.hit_shape=replace(shape,touch_radius=obj.metadata.get('prop_touch_radius',0.)) if shape is not None else None
+            obj.metadata['prop_visible_render']=True
 
 def draw_prop_parts(surface,objects):
     import pygame
     objects=tuple(objects)
+    clipped={};groups={}
+    for obj in objects:
+        if obj.metadata.get('prop_visible_render'):groups.setdefault((obj.owner,obj.entity_id),[]).append(obj)
+    for parts in groups.values():
+        parts.sort(key=lambda o:(o.z_index,o.object_id));sample=parts[0]
+        states=tuple((o.part_id,bool(o.damage_model.depleted),bool(o.metadata.get('prop_released'))) for o in parts)
+        images=_visible_shapes(sample.metadata['prop_kind'],sample.metadata.get('prop_view','default'),states,sample.metadata.get('prop_animation_frame',0))
+        if '_composite' in images:
+            first=next((o.object_id for o in parts if o.visible and not o.metadata.get('prop_released')),None)
+            clipped.update({o.object_id:images['_composite'] if o.object_id==first else None for o in parts})
+        else:clipped.update({o.object_id:images[o.part_id]['image'] for o in parts})
     # A 2D presentation of the same per-instance light state used by 3D games.
     # The game's frozen-frame/query gate remains responsible for display timing.
     for light in active_prop_lights(objects):
         obj=next(o for o in objects if o.entity_id==light['instance_id'] and o.part_id==light['part'])
-        spec=_catalog()[obj.metadata['prop_kind']];projection=spec['projection'];g=obj.geometry
+        spec=_object_definition(obj);projection=spec['projection'];g=obj.geometry
         offset=np.array(light['offset_m'])-np.array(projection['center']);size=spec['render_size'];crop=spec['crop']
         ppm=size[0]/projection['span_m']
         px=size[0]/2+offset@np.array(projection['right'])*ppm
@@ -197,11 +387,28 @@ def draw_prop_parts(surface,objects):
     for obj in sorted(objects,key=lambda o:(o.z_index,o.object_id)):
         if not obj.visible or obj.metadata.get('prop_released'):continue
         g=obj.geometry;tint=obj.metadata.get('prop_tint')
-        part=_catalog()[obj.metadata['prop_kind']]['parts'][obj.part_id]
+        part=_object_definition(obj)['parts'][obj.part_id]
         sprite=part.get('damaged_sprite',obj.metadata['prop_sprite']) if obj.damage_model.depleted else obj.metadata['prop_sprite']
         image=_image(sprite,tuple(tint) if tint else None)
+        if obj.object_id in clipped:image=clipped[obj.object_id]
+        if image is None:continue
         image=pygame.transform.smoothscale(image,(max(1,round(g.width)),max(1,round(g.height))))
         surface.blit(image,(round(g.x),round(g.y)))
+    # Exact shot positions, per instance. Apply only after flush(), never while
+    # collecting a frozen reference/shot window. These are surface scars, not
+    # detector evidence or new hit coordinates.
+    for obj in objects:
+        if not obj.visible or obj.metadata.get('prop_released'):continue
+        g=obj.geometry;material=_object_definition(obj)['parts'][obj.part_id]['material']
+        for u,v in obj.metadata.get('prop_impacts',()):
+            x=round(g.x+u*g.width);y=round(g.y+v*g.height)
+            radius=max(1,min(3,round(g.width*.013)))
+            pygame.draw.circle(surface,(145,139,123),(x,y),radius+1)
+            pygame.draw.circle(surface,(32,35,34),(x,y),radius)
+            if material in ('wood','glass','ceramic'):
+                for a in (.35,2.1,3.8,5.2):
+                    end=(round(x+math.cos(a)*(radius+4)),round(y+math.sin(a)*(radius+5)))
+                    pygame.draw.line(surface,(80,80,74),(x,y),end,1)
 
 @lru_cache(maxsize=16)
 def _glow(radius,color):
@@ -212,10 +419,10 @@ def _glow(radius,color):
         pygame.draw.circle(image,(*color,alpha),(radius+1,radius+1),r)
     return image
 
-def draw_prop_preview(surface,kind,rect,tint=None):
+def draw_prop_preview(surface,kind,rect,tint=None,view='default'):
     import pygame
     tint=tuple(tint) if tint else None
-    for part in sorted(_catalog()[kind]['parts'].values(),key=lambda p:p['layer']):
+    for part in sorted(_definition(kind,view)['parts'].values(),key=lambda p:p['layer']):
         image=_image(part['sprite'],tint)
         surface.blit(pygame.transform.smoothscale(image,(max(1,rect.width),max(1,rect.height))),rect.topleft)
 
@@ -224,18 +431,50 @@ def fragment_transforms(body):
     rot=rotation_matrix(body.orientation);scale=body.metadata['scale']
     for f in body.metadata['components']:
         local_rot=rotation_matrix(f['rest_orientation']) if body.metadata.get('compound') else np.eye(3)
-        rotation=rot@local_rot
+        rotation=rot@np.diag(body.metadata.get('deformation_scale',(1.,1.,1.)))@local_rot
         center=body.position+rot@(np.array(f['offset'])*scale)
         matrix=np.eye(4);matrix[:3,:3]=rotation*scale
         matrix[:3,3]=center-rotation@(np.array(f['center_local'])*scale)
         yield f['node'],matrix
+
+@lru_cache(maxsize=2048)
+def _fragment_record(kind,view,node):
+    for part in _definition(kind,view)['parts'].values():
+        for f in part['fragments']:
+            if f['node']==node:return f
+    return None
+
+@lru_cache(maxsize=2048)
+def _fragment_axes(kind,view,node):
+    f=_fragment_record(kind,view,node)
+    points=np.asarray(f.get('support_points',())) if f else ()
+    if len(points)<3:return None
+    _,values,axes=np.linalg.svd(points-points.mean(0),full_matrices=False)
+    # Flat glass, panels and thin fish use their real mesh plane. A bulky
+    # object keeps its volume-oriented sprite presentation.
+    if values[-1]>.30*values[0]:return None
+    return axes[:2].T
+
+def _warp_debris_sprite(sprite,transform):
+    import pygame
+    import cv2
+    u,s,v=np.linalg.svd(transform);transform=u@np.diag(np.maximum(s,.015))@v
+    w,h=sprite.get_size();corners=np.array([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]])@transform.T
+    extent=np.maximum(1,np.ceil(np.max(abs(corners),axis=0)*2).astype(int))
+    affine=np.column_stack((transform,extent/2-transform@np.array((w/2,h/2))))
+    pixels=np.frombuffer(pygame.image.tobytes(sprite,'RGBA'),dtype='uint8').reshape(h,w,4).astype('f4')/255.
+    pixels[:,:,:3]*=pixels[:,:,3,None]
+    warped=cv2.warpAffine(pixels,affine,tuple(extent),flags=cv2.INTER_LINEAR)
+    warped[:,:,:3]/=np.maximum(warped[:,:,3,None],1e-8)
+    rgba=np.clip(warped*255,0,255).astype('uint8')
+    return pygame.image.frombuffer(rgba.tobytes(),tuple(extent),'RGBA').copy()
 
 def draw_prop_debris(surface,physics):
     import pygame
     for body in physics.bodies.values():
         meta=body.metadata
         if 'prop_kind' not in meta:continue
-        spec=_catalog()[meta['prop_kind']];projection=spec['projection'];right=np.array(projection['right']);up=np.array(projection['up'])
+        spec=_definition(meta['prop_kind'],meta.get('view','default'));projection=spec['projection'];right=np.array(projection['right']);up=np.array(projection['up'])
         origin=np.array(meta['origin']);scale=meta['scale'];g=meta['geometry'];crop=spec['crop'];size=spec['render_size']
         ppm=size[0]/projection['span_m'];root=np.array(projection['center']);rot=rotation_matrix(body.orientation)
         tint=tuple(meta['tint']) if meta.get('tint') else None
@@ -245,10 +484,43 @@ def draw_prop_debris(surface,physics):
             pixel=np.array((size[0]*.5+delta@right*ppm,size[1]*.5-delta@up*ppm))
             x=g[0]+(pixel[0]-crop[0])/crop[2]*g[2];y=g[1]+(pixel[1]-crop[1])/crop[3]*g[3]
             sprite=_image(f['sprite'],tint)
+            if f.get('mirror_x'):sprite=pygame.transform.flip(sprite,True,False)
             sx=g[2]/crop[2];sy=g[3]/crop[3]
+            screen=meta.get('screen_projection')
+            if screen:
+                delta=center-np.asarray(screen['eye']);depth=float(delta@screen['forward'])
+                if depth<=.1:continue
+                x=screen['center'][0]+float(delta@screen['right'])*screen['focal'][0]/depth
+                y=screen['center'][1]-float(delta@screen['up'])*screen['focal'][1]/depth
+                sx=screen['focal'][0]/depth*scale/ppm;sy=screen['focal'][1]/depth*scale/ppm
+            if meta.get('deformation_scale'):
+                sx*=meta['deformation_scale'][0];sy*=meta['deformation_scale'][1]
             sprite=pygame.transform.smoothscale(sprite,(max(1,round(sprite.get_width()*sx)),max(1,round(sprite.get_height()*sy))))
             initial=rotation_matrix(f['rest_orientation'])
             turn=rot if meta.get('compound') else rot@initial.T
-            direction=turn@up;angle=-math.degrees(math.atan2(direction@right,direction@up))
-            sprite=pygame.transform.rotate(sprite,angle)
+            axes=_fragment_axes(meta['prop_kind'],meta.get('view','default'),f['node'])
+            if axes is not None:
+                source_basis=np.stack((right,-up))@initial@axes
+                # An edge-on source contains too few pixels to rotate fairly.
+                # Reuse a better authored view of the SAME fragment/GLB node.
+                if np.linalg.cond(source_basis)>20:
+                    for alternative in _definition(meta['prop_kind']).get('views',{}):
+                        record=_fragment_record(meta['prop_kind'],alternative,f['node'])
+                        if record is None:continue
+                        ap=_definition(meta['prop_kind'],alternative)['projection']
+                        candidate=np.stack((ap['right'],-np.asarray(ap['up'])))@initial@axes
+                        if np.linalg.cond(candidate)<np.linalg.cond(source_basis):
+                            source_basis=candidate;sprite=_image(record['sprite'],tint)
+                            if f.get('mirror_x'):sprite=pygame.transform.flip(sprite,True,False)
+                            sprite=pygame.transform.smoothscale(sprite,(max(1,round(sprite.get_width()*sx)),max(1,round(sprite.get_height()*sy))))
+                if np.linalg.cond(source_basis)<20:
+                    current=rot@initial if meta.get('compound') else rot
+                    target_basis=np.stack((right,-up))@current@axes
+                    stretch=np.diag((sx,sy))
+                    transform=stretch@target_basis@np.linalg.inv(source_basis)@np.linalg.inv(stretch)
+                    sprite=_warp_debris_sprite(sprite,transform)
+                else:
+                    direction=turn@up;sprite=pygame.transform.rotate(sprite,-math.degrees(math.atan2(direction@right,direction@up)))
+            else:
+                direction=turn@up;sprite=pygame.transform.rotate(sprite,-math.degrees(math.atan2(direction@right,direction@up)))
             surface.blit(sprite,sprite.get_rect(center=(round(x),round(y))))

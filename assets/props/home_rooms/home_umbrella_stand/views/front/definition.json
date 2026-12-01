@@ -1,0 +1,65 @@
+{
+  "label": "Paraplyst\u00e4ll",
+  "span_m": 1.3299999999999998,
+  "height_m": 0.683,
+  "fps": 10,
+  "parts": {
+    "pot": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [
+        "umbrellas"
+      ],
+      "effect": "ceramic_shatter"
+    },
+    "umbrellas": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_umbrella_stand/home_umbrella_stand.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "hall",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.24,
+    0.24
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.322,
+      0
+    ],
+    "span_m": 1.3299999999999998
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.12,
+      -0.12,
+      0.005
+    ],
+    [
+      0.12,
+      0.12,
+      0.688
+    ]
+  ]
+}

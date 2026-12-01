@@ -1,0 +1,75 @@
+{
+  "label": "K\u00f6ksmixer",
+  "span_m": 0.817,
+  "height_m": 0.415,
+  "fps": 10,
+  "parts": {
+    "base": {
+      "material": "plastic",
+      "integrity": 2,
+      "detach": [],
+      "effect": "plastic_crack",
+      "fixed": true,
+      "terminal_state": "cracked"
+    },
+    "jug": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "lid"
+      ],
+      "effect": "glass_shatter"
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_blender/home_blender.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.19,
+    0.19
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1978,
+      0
+    ],
+    "span_m": 0.817
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.095,
+      -0.095,
+      0.0
+    ],
+    [
+      0.095,
+      0.095,
+      0.415
+    ]
+  ]
+}

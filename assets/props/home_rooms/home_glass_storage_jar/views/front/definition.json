@@ -1,0 +1,67 @@
+{
+  "label": "Glasburk med lock",
+  "span_m": 0.323,
+  "height_m": 0.165,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "lid"
+      ],
+      "effect": "glass_shatter"
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_glass_storage_jar/home_glass_storage_jar.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.156,
+    0.156
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.0782,
+      0
+    ],
+    "span_m": 0.323
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.078,
+      -0.078,
+      0.005
+    ],
+    [
+      0.078,
+      0.078,
+      0.17
+    ]
+  ]
+}

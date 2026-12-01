@@ -1,0 +1,58 @@
+{
+  "label": "Vattenkanna",
+  "span_m": 0.874,
+  "height_m": 0.276,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "home_watering_can/home_watering_can.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "utility",
+  "supports": [
+    "floor",
+    "bench"
+  ],
+  "footprint_m": [
+    0.528864,
+    0.21
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -1.3437809087690766e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667289316654205,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.12926,
+      0
+    ],
+    "span_m": 0.874
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.307864,
+      -0.105,
+      0.005
+    ],
+    [
+      0.221,
+      0.105,
+      0.281
+    ]
+  ]
+}

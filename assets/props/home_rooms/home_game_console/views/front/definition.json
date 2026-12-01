@@ -1,0 +1,60 @@
+{
+  "label": "Spelkonsol",
+  "span_m": 0.589,
+  "height_m": 0.0735,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    }
+  },
+  "model_3d": "home_game_console/home_game_console.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "tv_bench",
+    "shelf",
+    "bench",
+    "table"
+  ],
+  "footprint_m": [
+    0.31,
+    0.247
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.03381,
+      0
+    ],
+    "span_m": 0.589
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.155,
+      -0.127,
+      0.0
+    ],
+    [
+      0.155,
+      0.12,
+      0.0735
+    ]
+  ]
+}

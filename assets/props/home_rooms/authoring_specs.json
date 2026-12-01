@@ -1,0 +1,5227 @@
+{
+  "home_tv": {
+    "label": "TV",
+    "span_m": 1.9,
+    "height_m": 0.704,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "plastic",
+        "integrity": 3,
+        "detach": [
+          "screen",
+          "stand"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "screen": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "stand": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_tv/home_tv.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "tv_bench",
+      "bench"
+    ],
+    "footprint_m": [
+      1.0,
+      0.185
+    ],
+    "light": {
+      "part": "screen",
+      "requires": [
+        "case",
+        "screen"
+      ],
+      "offset_m": [
+        0,
+        0.43,
+        0.05
+      ],
+      "color": [
+        0.25,
+        0.55,
+        1.0
+      ],
+      "power": 3.0,
+      "radius_m": 1.0
+    },
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.5,
+        -0.15,
+        0.006
+      ],
+      [
+        0.5,
+        0.035,
+        0.71
+      ]
+    ]
+  },
+  "home_aquarium": {
+    "label": "Akvarium",
+    "span_m": 1.2349999999999999,
+    "height_m": 0.405,
+    "fps": 10,
+    "parts": {
+      "base": {
+        "material": "plastic",
+        "integrity": 3,
+        "detach": [],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "fish",
+          "water"
+        ],
+        "effect": "glass_shatter",
+        "shard_cluster_size": 1
+      },
+      "fish": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "selectable": false,
+        "animation": "swim",
+        "debris_motion": "fish_flop"
+      },
+      "water": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "selectable": false,
+        "debris_motion": "water_drop"
+      }
+    },
+    "model_3d": "home_aquarium/home_aquarium.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "bench",
+      "tv_bench"
+    ],
+    "footprint_m": [
+      0.65,
+      0.3
+    ],
+    "bounds_m": [
+      [
+        -0.325,
+        -0.15,
+        0.0
+      ],
+      [
+        0.325,
+        0.15,
+        0.405
+      ]
+    ]
+  },
+  "home_painting": {
+    "label": "Inramad tavla",
+    "span_m": 1.178,
+    "height_m": 0.455,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [
+          "art",
+          "glass"
+        ],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "art": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_painting/home_painting.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.645,
+      0.046
+    ],
+    "bounds_m": [
+      [
+        -0.3225,
+        -0.026,
+        0.0025
+      ],
+      [
+        0.3225,
+        0.02,
+        0.4575
+      ]
+    ]
+  },
+  "home_picture_frame": {
+    "label": "Fotografiram",
+    "span_m": 0.5509999999999999,
+    "height_m": 0.285,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [
+          "art",
+          "glass"
+        ],
+        "effect": "wood_split",
+        "fixed": false,
+        "terminal_state": "split"
+      },
+      "art": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_picture_frame/home_picture_frame.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "shelf",
+      "table",
+      "bench"
+    ],
+    "footprint_m": [
+      0.265,
+      0.046
+    ],
+    "bounds_m": [
+      [
+        -0.1325,
+        -0.026,
+        0.0025
+      ],
+      [
+        0.1325,
+        0.02,
+        0.2875
+      ]
+    ]
+  },
+  "home_vase": {
+    "label": "Keramikvas",
+    "span_m": 0.722,
+    "height_m": 0.377,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_vase/home_vase.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.15,
+      0.15
+    ],
+    "bounds_m": [
+      [
+        -0.075,
+        -0.075,
+        0.003
+      ],
+      [
+        0.075,
+        0.075,
+        0.38
+      ]
+    ]
+  },
+  "home_flower_pot": {
+    "label": "Blomkruka",
+    "span_m": 0.9,
+    "height_m": 0.447,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [
+          "leaves"
+        ],
+        "effect": "ceramic_shatter"
+      },
+      "leaves": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach"
+      }
+    },
+    "model_3d": "home_flower_pot/home_flower_pot.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.24,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.12,
+        0.003
+      ],
+      [
+        0.12,
+        0.12,
+        0.45
+      ]
+    ]
+  },
+  "home_table_lamp": {
+    "label": "Bordslampa",
+    "span_m": 1.2349999999999999,
+    "height_m": 0.615,
+    "fps": 10,
+    "parts": {
+      "base": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented",
+        "layer": 1
+      },
+      "shade": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn",
+        "layer": 2
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "layer": 0
+      }
+    },
+    "model_3d": "home_table_lamp/home_table_lamp.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.26,
+      0.26
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "base",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.545,
+        0
+      ],
+      "color": [
+        1.0,
+        0.7,
+        0.3
+      ],
+      "power": 12.0,
+      "radius_m": 2.0
+    },
+    "bounds_m": [
+      [
+        -0.13,
+        -0.13,
+        0.005
+      ],
+      [
+        0.13,
+        0.13,
+        0.62
+      ]
+    ]
+  },
+  "home_wall_clock": {
+    "label": "V\u00e4ggklocka",
+    "span_m": 0.722,
+    "height_m": 0.38,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "face": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_wall_clock/home_wall_clock.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.38,
+      0.068
+    ],
+    "bounds_m": [
+      [
+        -0.19,
+        -0.043,
+        0.0
+      ],
+      [
+        0.19,
+        0.025,
+        0.38
+      ]
+    ]
+  },
+  "home_floor_speaker": {
+    "label": "Golvh\u00f6gtalare",
+    "span_m": 1.615,
+    "height_m": 0.85,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "cones": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_floor_speaker/home_floor_speaker.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.25,
+      0.3
+    ],
+    "bounds_m": [
+      [
+        -0.125,
+        -0.16,
+        0.0
+      ],
+      [
+        0.125,
+        0.14,
+        0.85
+      ]
+    ]
+  },
+  "home_glass_bowl": {
+    "label": "Glassk\u00e5l",
+    "span_m": 0.5471999999999999,
+    "height_m": 0.157,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_glass_bowl/home_glass_bowl.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.24,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.12,
+        0.003
+      ],
+      [
+        0.12,
+        0.12,
+        0.16
+      ]
+    ]
+  },
+  "home_fridge": {
+    "label": "Kylsk\u00e5p",
+    "span_m": 3.4579999999999997,
+    "height_m": 1.78,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "metal",
+        "integrity": 5,
+        "detach": [],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "upper_door": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      },
+      "lower_door": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      }
+    },
+    "model_3d": "home_fridge/home_fridge.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.645,
+      0.68
+    ],
+    "bounds_m": [
+      [
+        -0.3225,
+        -0.3775,
+        0.02
+      ],
+      [
+        0.3225,
+        0.3025,
+        1.8
+      ]
+    ]
+  },
+  "home_microwave": {
+    "label": "Mikrov\u00e5gsugn",
+    "span_m": 0.95,
+    "height_m": 0.31,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "plastic",
+        "integrity": 3,
+        "detach": [],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "door": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [
+          "panel"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "panel": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_microwave/home_microwave.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.5,
+      0.366
+    ],
+    "bounds_m": [
+      [
+        -0.25,
+        -0.196,
+        0.0
+      ],
+      [
+        0.25,
+        0.17,
+        0.31
+      ]
+    ]
+  },
+  "home_printer": {
+    "label": "Skrivare",
+    "span_m": 0.855,
+    "height_m": 0.304,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "plastic",
+        "integrity": 3,
+        "detach": [],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "door": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [
+          "panel"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "panel": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_printer/home_printer.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.45,
+      0.515
+    ],
+    "bounds_m": [
+      [
+        -0.225,
+        -0.34,
+        0.0
+      ],
+      [
+        0.225,
+        0.175,
+        0.304
+      ]
+    ]
+  },
+  "home_toaster": {
+    "label": "Br\u00f6drost",
+    "span_m": 0.532,
+    "height_m": 0.24,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented",
+        "whole_on_break": true
+      },
+      "toast": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_toaster/home_toaster.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.28,
+      0.17
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.14,
+        -0.085,
+        0.0
+      ],
+      [
+        0.14,
+        0.085,
+        0.24
+      ]
+    ]
+  },
+  "home_kettle": {
+    "label": "Vattenkokare",
+    "span_m": 0.5509999999999999,
+    "height_m": 0.27,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented",
+        "whole_on_break": true
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_kettle/home_kettle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.371617,
+      0.2
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.160617,
+        -0.1,
+        0.005
+      ],
+      [
+        0.211,
+        0.1,
+        0.275
+      ]
+    ]
+  },
+  "home_coffee_maker": {
+    "label": "Kaffebryggare",
+    "span_m": 0.741,
+    "height_m": 0.375,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "jug": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_coffee_maker/home_coffee_maker.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.291,
+      0.245
+    ],
+    "bounds_m": [
+      [
+        -0.166,
+        -0.11,
+        0.01
+      ],
+      [
+        0.125,
+        0.135,
+        0.385
+      ]
+    ]
+  },
+  "home_blender": {
+    "label": "K\u00f6ksmixer",
+    "span_m": 0.817,
+    "height_m": 0.415,
+    "fps": 10,
+    "parts": {
+      "base": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "jug": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "lid"
+        ],
+        "effect": "glass_shatter"
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_blender/home_blender.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.19,
+      0.19
+    ],
+    "bounds_m": [
+      [
+        -0.095,
+        -0.095,
+        0.0
+      ],
+      [
+        0.095,
+        0.095,
+        0.415
+      ]
+    ]
+  },
+  "home_plate": {
+    "label": "Keramiktallrik",
+    "span_m": 0.5471999999999999,
+    "height_m": 0.05495,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_plate/home_plate.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.24,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.12,
+        0.00105
+      ],
+      [
+        0.12,
+        0.12,
+        0.056
+      ]
+    ]
+  },
+  "home_drinking_glass": {
+    "label": "Dricksglas",
+    "span_m": 0.34199999999999997,
+    "height_m": 0.177,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_drinking_glass/home_drinking_glass.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.09,
+      0.09
+    ],
+    "bounds_m": [
+      [
+        -0.045,
+        -0.045,
+        0.003
+      ],
+      [
+        0.045,
+        0.045,
+        0.18
+      ]
+    ]
+  },
+  "home_wine_bottle": {
+    "label": "Vinflaska",
+    "span_m": 0.646,
+    "height_m": 0.337,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_wine_bottle/home_wine_bottle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.09,
+      0.09
+    ],
+    "bounds_m": [
+      [
+        -0.045,
+        -0.045,
+        0.003
+      ],
+      [
+        0.045,
+        0.045,
+        0.34
+      ]
+    ]
+  },
+  "home_fruit_bowl": {
+    "label": "Fruktsk\u00e5l",
+    "span_m": 0.5471999999999999,
+    "height_m": 0.187,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_fruit_bowl/home_fruit_bowl.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.24,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.12,
+        0.003
+      ],
+      [
+        0.12,
+        0.12,
+        0.19
+      ]
+    ]
+  },
+  "home_mirror": {
+    "label": "Badrumsspegel",
+    "span_m": 1.2349999999999999,
+    "height_m": 0.65,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 3,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "mirror": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_mirror/home_mirror.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.48,
+      0.169
+    ],
+    "bounds_m": [
+      [
+        -0.24,
+        -0.069,
+        0.0
+      ],
+      [
+        0.24,
+        0.1,
+        0.65
+      ]
+    ]
+  },
+  "home_medicine_cabinet": {
+    "label": "Badrumssk\u00e5p",
+    "span_m": 1.064,
+    "height_m": 0.56,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 3,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "mirror": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_medicine_cabinet/home_medicine_cabinet.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.46,
+      0.169
+    ],
+    "bounds_m": [
+      [
+        -0.23,
+        -0.069,
+        0.0
+      ],
+      [
+        0.23,
+        0.1,
+        0.56
+      ]
+    ]
+  },
+  "home_soap_dispenser": {
+    "label": "Tv\u00e5lpump",
+    "span_m": 0.437,
+    "height_m": 0.2155,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [
+          "pump"
+        ],
+        "effect": "ceramic_shatter"
+      },
+      "pump": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_soap_dispenser/home_soap_dispenser.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.105,
+      0.09
+    ],
+    "bounds_m": [
+      [
+        -0.045,
+        -0.045,
+        0.005
+      ],
+      [
+        0.06,
+        0.045,
+        0.2205
+      ]
+    ]
+  },
+  "home_toothbrush_cup": {
+    "label": "Tandborstmugg",
+    "span_m": 0.22799999999999998,
+    "height_m": 0.217,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_toothbrush_cup/home_toothbrush_cup.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.09,
+      0.09
+    ],
+    "bounds_m": [
+      [
+        -0.045,
+        -0.045,
+        0.003
+      ],
+      [
+        0.045,
+        0.045,
+        0.22
+      ]
+    ]
+  },
+  "home_perfume_bottle": {
+    "label": "Parfymflaska",
+    "span_m": 0.266,
+    "height_m": 0.13,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "cap"
+        ],
+        "effect": "glass_shatter"
+      },
+      "cap": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_perfume_bottle/home_perfume_bottle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.07,
+      0.045
+    ],
+    "bounds_m": [
+      [
+        -0.035,
+        -0.0225,
+        0.005
+      ],
+      [
+        0.035,
+        0.0225,
+        0.135
+      ]
+    ]
+  },
+  "home_bathroom_scale": {
+    "label": "Badrumsv\u00e5g",
+    "span_m": 0.57,
+    "height_m": 0.037,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_bathroom_scale/home_bathroom_scale.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.3,
+      0.3
+    ],
+    "bounds_m": [
+      [
+        -0.15,
+        -0.15,
+        0.003
+      ],
+      [
+        0.15,
+        0.15,
+        0.04
+      ]
+    ]
+  },
+  "home_hair_dryer": {
+    "label": "H\u00e5rf\u00f6n",
+    "span_m": 0.513,
+    "height_m": 0.237,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_hair_dryer/home_hair_dryer.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.22,
+      0.104
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.052,
+        0.015
+      ],
+      [
+        0.1,
+        0.052,
+        0.252
+      ]
+    ]
+  },
+  "home_tissue_box": {
+    "label": "N\u00e4sduksask",
+    "span_m": 0.437,
+    "height_m": 0.1705,
+    "fps": 10,
+    "parts": {
+      "box": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [
+          "tissue"
+        ],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "tissue": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_tissue_box/home_tissue_box.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.23,
+      0.13
+    ],
+    "bounds_m": [
+      [
+        -0.115,
+        -0.065,
+        0.0
+      ],
+      [
+        0.115,
+        0.065,
+        0.1705
+      ]
+    ]
+  },
+  "home_bedside_lamp": {
+    "label": "S\u00e4nglampa",
+    "span_m": 0.76,
+    "height_m": 0.365,
+    "fps": 10,
+    "parts": {
+      "base": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented",
+        "layer": 1
+      },
+      "shade": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn",
+        "layer": 2
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "layer": 0
+      }
+    },
+    "model_3d": "home_bedside_lamp/home_bedside_lamp.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.26,
+      0.26
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "base",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.29500000000000004,
+        0
+      ],
+      "color": [
+        1.0,
+        0.7,
+        0.3
+      ],
+      "power": 12.0,
+      "radius_m": 2.0
+    },
+    "bounds_m": [
+      [
+        -0.13,
+        -0.13,
+        0.005
+      ],
+      [
+        0.13,
+        0.13,
+        0.37
+      ]
+    ]
+  },
+  "home_alarm_clock": {
+    "label": "V\u00e4ckarklocka",
+    "span_m": 0.38,
+    "height_m": 0.13,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "screen": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_alarm_clock/home_alarm_clock.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.2,
+      0.076
+    ],
+    "light": {
+      "part": "screen",
+      "requires": [
+        "body",
+        "screen"
+      ],
+      "offset_m": [
+        0,
+        0.07,
+        0.05
+      ],
+      "color": [
+        0.3,
+        0.8,
+        0.7
+      ],
+      "power": 2.0,
+      "radius_m": 0.5
+    },
+    "bounds_m": [
+      [
+        -0.1,
+        -0.041,
+        0.0
+      ],
+      [
+        0.1,
+        0.035,
+        0.13
+      ]
+    ]
+  },
+  "home_wardrobe": {
+    "label": "Garderob",
+    "span_m": 3.515,
+    "height_m": 1.85,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "wood",
+        "integrity": 4,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "door_left": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      },
+      "door_right": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      }
+    },
+    "model_3d": "home_wardrobe/home_wardrobe.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.97,
+      0.605
+    ],
+    "bounds_m": [
+      [
+        -0.485,
+        -0.32,
+        0.0
+      ],
+      [
+        0.485,
+        0.285,
+        1.85
+      ]
+    ]
+  },
+  "home_bedside_drawer": {
+    "label": "Nattduksbord",
+    "span_m": 0.988,
+    "height_m": 0.52,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "wood",
+        "integrity": 4,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "door_left": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      },
+      "door_right": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      }
+    },
+    "model_3d": "home_bedside_drawer/home_bedside_drawer.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.45,
+      0.435
+    ],
+    "bounds_m": [
+      [
+        -0.225,
+        -0.235,
+        0.0
+      ],
+      [
+        0.225,
+        0.2,
+        0.52
+      ]
+    ]
+  },
+  "home_shoe_rack": {
+    "label": "Skosk\u00e5p",
+    "span_m": 1.4249999999999998,
+    "height_m": 0.65,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "wood",
+        "integrity": 4,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "door_left": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      },
+      "door_right": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      }
+    },
+    "model_3d": "home_shoe_rack/home_shoe_rack.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "hall",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.77,
+      0.355
+    ],
+    "bounds_m": [
+      [
+        -0.385,
+        -0.195,
+        0.0
+      ],
+      [
+        0.385,
+        0.16,
+        0.65
+      ]
+    ]
+  },
+  "home_jewelry_box": {
+    "label": "Smyckeskrin",
+    "span_m": 0.475,
+    "height_m": 0.139,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "lid": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split"
+      }
+    },
+    "model_3d": "home_jewelry_box/home_jewelry_box.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.26,
+      0.18
+    ],
+    "bounds_m": [
+      [
+        -0.13,
+        -0.09,
+        0.0
+      ],
+      [
+        0.13,
+        0.09,
+        0.139
+      ]
+    ]
+  },
+  "home_clothes_basket": {
+    "label": "Kl\u00e4dkorg",
+    "span_m": 0.8929999999999999,
+    "height_m": 0.455,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_clothes_basket/home_clothes_basket.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.363455,
+      0.363455
+    ],
+    "bounds_m": [
+      [
+        -0.181727,
+        -0.181727,
+        0.005
+      ],
+      [
+        0.181727,
+        0.181727,
+        0.46
+      ]
+    ]
+  },
+  "home_laundry_basket": {
+    "label": "Tv\u00e4ttkorg",
+    "span_m": 0.8929999999999999,
+    "height_m": 0.455,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_laundry_basket/home_laundry_basket.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.363455,
+      0.363455
+    ],
+    "bounds_m": [
+      [
+        -0.181727,
+        -0.181727,
+        0.005
+      ],
+      [
+        0.181727,
+        0.181727,
+        0.46
+      ]
+    ]
+  },
+  "home_candle": {
+    "label": "Ljush\u00e5llare",
+    "span_m": 0.266,
+    "height_m": 0.137,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_candle/home_candle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.09,
+      0.09
+    ],
+    "bounds_m": [
+      [
+        -0.045,
+        -0.045,
+        0.003
+      ],
+      [
+        0.045,
+        0.045,
+        0.14
+      ]
+    ]
+  },
+  "home_monitor": {
+    "label": "Datorsk\u00e4rm",
+    "span_m": 1.026,
+    "height_m": 0.4695,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [
+          "screen",
+          "stand"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "screen": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "stand": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_monitor/home_monitor.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "bench"
+    ],
+    "footprint_m": [
+      0.54,
+      0.19
+    ],
+    "light": {
+      "part": "screen",
+      "requires": [
+        "case",
+        "screen"
+      ],
+      "offset_m": [
+        0,
+        0.31,
+        0.04
+      ],
+      "color": [
+        0.25,
+        0.5,
+        1.0
+      ],
+      "power": 3.0,
+      "radius_m": 0.8
+    },
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.27,
+        -0.095,
+        0.0055
+      ],
+      [
+        0.27,
+        0.095,
+        0.475
+      ]
+    ]
+  },
+  "home_laptop": {
+    "label": "B\u00e4rbar dator",
+    "span_m": 0.6649999999999999,
+    "height_m": 0.2525,
+    "fps": 10,
+    "parts": {
+      "base": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "lid",
+          "screen"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "screen": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_laptop/home_laptop.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.35,
+      0.25
+    ],
+    "light": {
+      "part": "screen",
+      "requires": [
+        "base",
+        "screen"
+      ],
+      "offset_m": [
+        0,
+        0.14,
+        -0.1
+      ],
+      "color": [
+        0.3,
+        0.5,
+        0.8
+      ],
+      "power": 2.0,
+      "radius_m": 0.6
+    },
+    "bounds_m": [
+      [
+        -0.175,
+        -0.125,
+        0.0025
+      ],
+      [
+        0.175,
+        0.125,
+        0.255
+      ]
+    ]
+  },
+  "home_desk_speaker": {
+    "label": "Skrivbordsh\u00f6gtalare",
+    "span_m": 0.437,
+    "height_m": 0.23,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [
+          "cone"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "cone": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_desk_speaker/home_desk_speaker.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.12,
+      0.13
+    ],
+    "bounds_m": [
+      [
+        -0.06,
+        -0.07,
+        0.0
+      ],
+      [
+        0.06,
+        0.06,
+        0.23
+      ]
+    ]
+  },
+  "home_desk_lamp": {
+    "label": "Skrivbordslampa",
+    "span_m": 0.9119999999999999,
+    "height_m": 0.445,
+    "fps": 10,
+    "parts": {
+      "base": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "shade",
+          "bulb"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented",
+        "layer": 1
+      },
+      "shade": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn",
+        "layer": 2
+      },
+      "bulb": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "layer": 0
+      }
+    },
+    "model_3d": "home_desk_lamp/home_desk_lamp.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.26,
+      0.26
+    ],
+    "light": {
+      "part": "bulb",
+      "requires": [
+        "base",
+        "bulb"
+      ],
+      "offset_m": [
+        0,
+        0.375,
+        0
+      ],
+      "color": [
+        1.0,
+        0.7,
+        0.3
+      ],
+      "power": 12.0,
+      "radius_m": 2.0
+    },
+    "bounds_m": [
+      [
+        -0.13,
+        -0.13,
+        0.005
+      ],
+      [
+        0.13,
+        0.13,
+        0.45
+      ]
+    ]
+  },
+  "home_book_stack": {
+    "label": "Boktrave",
+    "span_m": 0.513,
+    "height_m": 0.183,
+    "fps": 10,
+    "parts": {
+      "bottom": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [
+          "middle",
+          "top"
+        ],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "middle": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [
+          "top"
+        ],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "top": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_book_stack/home_book_stack.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.27,
+      0.19
+    ],
+    "bounds_m": [
+      [
+        -0.135,
+        -0.095,
+        -0.001
+      ],
+      [
+        0.135,
+        0.095,
+        0.182
+      ]
+    ]
+  },
+  "home_desk_organizer": {
+    "label": "Pennst\u00e4ll",
+    "span_m": 0.361,
+    "height_m": 0.180285,
+    "fps": 10,
+    "parts": {
+      "cup": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [
+          "pencils"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "pencils": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split"
+      }
+    },
+    "model_3d": "home_desk_organizer/home_desk_organizer.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.19,
+      0.12
+    ],
+    "bounds_m": [
+      [
+        -0.095,
+        -0.06,
+        0.0
+      ],
+      [
+        0.095,
+        0.06,
+        0.180285
+      ]
+    ]
+  },
+  "home_globe": {
+    "label": "Jordglob",
+    "span_m": 0.703,
+    "height_m": 0.36,
+    "fps": 10,
+    "parts": {
+      "stand": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "globe": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_globe/home_globe.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.275689,
+      0.26
+    ],
+    "bounds_m": [
+      [
+        -0.130689,
+        -0.13,
+        0.005
+      ],
+      [
+        0.145,
+        0.13,
+        0.365
+      ]
+    ]
+  },
+  "home_window": {
+    "label": "F\u00f6nster",
+    "span_m": 1.805,
+    "height_m": 0.935,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 3,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "latch": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_01": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_02": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_03": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_04": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_05": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_06": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_07": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_08": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_09": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_10": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      },
+      "glass_region_11": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter",
+        "mass_kg": 0.018
+      }
+    },
+    "model_3d": "home_window/home_window.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "hall",
+    "supports": [
+      "window"
+    ],
+    "footprint_m": [
+      0.755,
+      0.1105
+    ],
+    "bounds_m": [
+      [
+        -0.3775,
+        -0.0755,
+        0.0075
+      ],
+      [
+        0.3775,
+        0.035,
+        0.9425
+      ]
+    ]
+  },
+  "home_radiator": {
+    "label": "Element",
+    "span_m": 1.4249999999999998,
+    "height_m": 0.58,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 4,
+        "detach": [],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "valve": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_radiator/home_radiator.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "hall",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "footprint_m": [
+      0.8025,
+      0.12
+    ],
+    "bounds_m": [
+      [
+        -0.3725,
+        -0.06,
+        0.02
+      ],
+      [
+        0.43,
+        0.06,
+        0.6
+      ]
+    ]
+  },
+  "home_vacuum": {
+    "label": "Dammsugare",
+    "span_m": 1.045,
+    "height_m": 0.479208,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "nozzle": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_vacuum/home_vacuum.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.518,
+      0.31
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.208,
+        -0.17,
+        0.0075
+      ],
+      [
+        0.31,
+        0.14,
+        0.486708
+      ]
+    ]
+  },
+  "home_umbrella_stand": {
+    "label": "Paraplyst\u00e4ll",
+    "span_m": 1.3299999999999998,
+    "height_m": 0.683,
+    "fps": 10,
+    "parts": {
+      "pot": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [
+          "umbrellas"
+        ],
+        "effect": "ceramic_shatter"
+      },
+      "umbrellas": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_umbrella_stand/home_umbrella_stand.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "hall",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.24,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.12,
+        0.005
+      ],
+      [
+        0.12,
+        0.12,
+        0.688
+      ]
+    ]
+  },
+  "home_storage_tote": {
+    "label": "F\u00f6rvaringsl\u00e5da",
+    "span_m": 0.969,
+    "height_m": 0.3375,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_storage_tote/home_storage_tote.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "shelf"
+    ],
+    "footprint_m": [
+      0.52,
+      0.36
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.26,
+        -0.18,
+        0.005
+      ],
+      [
+        0.26,
+        0.18,
+        0.3425
+      ]
+    ]
+  },
+  "home_vintage_radio": {
+    "label": "Bordsradio",
+    "span_m": 0.703,
+    "height_m": 0.24,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "grille": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn"
+      },
+      "tuner": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_vintage_radio/home_vintage_radio.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.37,
+      0.19
+    ],
+    "light": {
+      "part": "tuner",
+      "requires": [
+        "body",
+        "tuner"
+      ],
+      "offset_m": [
+        0.13,
+        0.16,
+        0.1
+      ],
+      "color": [
+        1.0,
+        0.7,
+        0.3
+      ],
+      "power": 2.0,
+      "radius_m": 0.5
+    },
+    "bounds_m": [
+      [
+        -0.185,
+        -0.11,
+        0.0
+      ],
+      [
+        0.185,
+        0.08,
+        0.24
+      ]
+    ]
+  },
+  "home_game_console": {
+    "label": "Spelkonsol",
+    "span_m": 0.589,
+    "height_m": 0.0735,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_game_console/home_game_console.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "tv_bench",
+      "shelf",
+      "bench",
+      "table"
+    ],
+    "footprint_m": [
+      0.31,
+      0.247
+    ],
+    "bounds_m": [
+      [
+        -0.155,
+        -0.127,
+        0.0
+      ],
+      [
+        0.155,
+        0.12,
+        0.0735
+      ]
+    ]
+  },
+  "home_remote": {
+    "label": "Fj\u00e4rrkontroll",
+    "span_m": 0.361,
+    "height_m": 0.029,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_remote/home_remote.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.055,
+      0.19
+    ],
+    "bounds_m": [
+      [
+        -0.0275,
+        -0.095,
+        0.0
+      ],
+      [
+        0.0275,
+        0.095,
+        0.029
+      ]
+    ]
+  },
+  "home_small_bookshelf": {
+    "label": "Liten bokhylla",
+    "span_m": 2.09,
+    "height_m": 1.1,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 3,
+        "detach": [
+          "book0",
+          "book1",
+          "book2"
+        ],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "book0": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "book1": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "book2": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_small_bookshelf/home_small_bookshelf.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.785,
+      0.27
+    ],
+    "bounds_m": [
+      [
+        -0.3925,
+        -0.135,
+        0.0
+      ],
+      [
+        0.3925,
+        0.135,
+        1.1
+      ]
+    ]
+  },
+  "home_glass_carafe": {
+    "label": "Glaskaraff",
+    "span_m": 0.57,
+    "height_m": 0.295,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_glass_carafe/home_glass_carafe.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.15,
+      0.15
+    ],
+    "bounds_m": [
+      [
+        -0.075,
+        -0.075,
+        0.005
+      ],
+      [
+        0.075,
+        0.075,
+        0.3
+      ]
+    ]
+  },
+  "home_ceramic_pitcher": {
+    "label": "Keramikkanna",
+    "span_m": 0.532,
+    "height_m": 0.276,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_ceramic_pitcher/home_ceramic_pitcher.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.276,
+      0.17
+    ],
+    "bounds_m": [
+      [
+        -0.085,
+        -0.085,
+        0.004
+      ],
+      [
+        0.191,
+        0.085,
+        0.28
+      ]
+    ]
+  },
+  "home_decor_lantern": {
+    "label": "Dekorationslykta",
+    "span_m": 0.646,
+    "height_m": 0.3335,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "glass",
+          "candle"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "candle": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_decor_lantern/home_decor_lantern.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.2,
+      0.19
+    ],
+    "light": {
+      "part": "candle",
+      "requires": [
+        "frame",
+        "candle"
+      ],
+      "offset_m": [
+        0,
+        0.15,
+        0
+      ],
+      "color": [
+        1.0,
+        0.7,
+        0.3
+      ],
+      "power": 6.0,
+      "radius_m": 1.0
+    },
+    "bounds_m": [
+      [
+        -0.1,
+        -0.095,
+        0.0075
+      ],
+      [
+        0.1,
+        0.095,
+        0.341
+      ]
+    ]
+  },
+  "home_record_player": {
+    "label": "Skivspelare",
+    "span_m": 0.76,
+    "height_m": 0.376621,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "lid": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "record": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      },
+      "arm": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_record_player/home_record_player.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "bench",
+      "tv_bench"
+    ],
+    "footprint_m": [
+      0.4,
+      0.32
+    ],
+    "bounds_m": [
+      [
+        -0.2,
+        -0.16,
+        0.0
+      ],
+      [
+        0.2,
+        0.16,
+        0.376621
+      ]
+    ]
+  },
+  "home_cd_rack": {
+    "label": "CD-st\u00e4ll",
+    "span_m": 0.6839999999999999,
+    "height_m": 0.36,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "disc0",
+          "disc1",
+          "disc2",
+          "disc3",
+          "disc4"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "disc0": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "disc1": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "disc2": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "disc3": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "disc4": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_cd_rack/home_cd_rack.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.182,
+      0.135
+    ],
+    "bounds_m": [
+      [
+        -0.091,
+        -0.07,
+        0.0
+      ],
+      [
+        0.091,
+        0.065,
+        0.36
+      ]
+    ]
+  },
+  "home_ceramic_figurine": {
+    "label": "Porslinsfigur \u2014 katt",
+    "span_m": 0.437,
+    "height_m": 0.241,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_ceramic_figurine/home_ceramic_figurine.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "living",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.147,
+      0.09
+    ],
+    "bounds_m": [
+      [
+        -0.055,
+        -0.045,
+        0.003
+      ],
+      [
+        0.092,
+        0.045,
+        0.244
+      ]
+    ]
+  },
+  "home_stand_mixer": {
+    "label": "K\u00f6ksassistent",
+    "span_m": 0.703,
+    "height_m": 0.37,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 3,
+        "detach": [
+          "bowl",
+          "beater"
+        ],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "bowl": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      },
+      "beater": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_stand_mixer/home_stand_mixer.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.35,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.175,
+        -0.12,
+        0.0
+      ],
+      [
+        0.175,
+        0.12,
+        0.37
+      ]
+    ]
+  },
+  "home_rice_cooker": {
+    "label": "Riskokare",
+    "span_m": 0.57,
+    "height_m": 0.311,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented",
+        "whole_on_break": true
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_rice_cooker/home_rice_cooker.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.28,
+      0.28
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.14,
+        -0.14,
+        0.005
+      ],
+      [
+        0.14,
+        0.14,
+        0.316
+      ]
+    ]
+  },
+  "home_kitchen_scale": {
+    "label": "K\u00f6ksv\u00e5g",
+    "span_m": 0.418,
+    "height_m": 0.05,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "plate": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_kitchen_scale/home_kitchen_scale.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.22,
+      0.2
+    ],
+    "bounds_m": [
+      [
+        -0.11,
+        -0.1,
+        0.0
+      ],
+      [
+        0.11,
+        0.1,
+        0.05
+      ]
+    ]
+  },
+  "home_chopping_board": {
+    "label": "Sk\u00e4rbr\u00e4da",
+    "span_m": 0.722,
+    "height_m": 0.028,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "terminal_state": "split"
+      }
+    },
+    "model_3d": "home_chopping_board/home_chopping_board.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.38,
+      0.24
+    ],
+    "bounds_m": [
+      [
+        -0.19,
+        -0.12,
+        0.0
+      ],
+      [
+        0.19,
+        0.12,
+        0.028
+      ]
+    ]
+  },
+  "home_knife_block": {
+    "label": "Knivblock",
+    "span_m": 0.646,
+    "height_m": 0.3325,
+    "fps": 10,
+    "parts": {
+      "block": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [
+          "knife0",
+          "knife1",
+          "knife2"
+        ],
+        "effect": "wood_split",
+        "terminal_state": "split"
+      },
+      "knife0": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      },
+      "knife1": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      },
+      "knife2": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_knife_block/home_knife_block.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.16,
+      0.12
+    ],
+    "bounds_m": [
+      [
+        -0.08,
+        -0.06,
+        0.0
+      ],
+      [
+        0.08,
+        0.06,
+        0.3325
+      ]
+    ]
+  },
+  "home_frying_pan": {
+    "label": "Stekpanna",
+    "span_m": 1.178,
+    "height_m": 0.047,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      }
+    },
+    "model_3d": "home_frying_pan/home_frying_pan.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.57,
+      0.28
+    ],
+    "bounds_m": [
+      [
+        -0.14,
+        -0.14,
+        0.003
+      ],
+      [
+        0.43,
+        0.14,
+        0.05
+      ]
+    ]
+  },
+  "home_saucepan": {
+    "label": "Kastrull",
+    "span_m": 0.722,
+    "height_m": 0.195,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented",
+        "whole_on_break": true
+      },
+      "lid": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_saucepan/home_saucepan.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.408,
+      0.216
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.108,
+        -0.108,
+        0.005
+      ],
+      [
+        0.3,
+        0.108,
+        0.2
+      ]
+    ]
+  },
+  "home_pasta_jar": {
+    "label": "Pastaburk",
+    "span_m": 0.532,
+    "height_m": 0.276,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "lid"
+        ],
+        "effect": "glass_shatter"
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_pasta_jar/home_pasta_jar.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.154,
+      0.1552
+    ],
+    "bounds_m": [
+      [
+        -0.077,
+        -0.0782,
+        0.004
+      ],
+      [
+        0.077,
+        0.077,
+        0.28
+      ]
+    ]
+  },
+  "home_spice_rack": {
+    "label": "Kryddst\u00e4ll",
+    "span_m": 0.646,
+    "height_m": 0.24,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [
+          "jar0",
+          "jar1",
+          "jar2"
+        ],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "jar0": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "jar1": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "jar2": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_spice_rack/home_spice_rack.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.35,
+      0.12
+    ],
+    "bounds_m": [
+      [
+        -0.175,
+        -0.06,
+        0.0
+      ],
+      [
+        0.175,
+        0.06,
+        0.24
+      ]
+    ]
+  },
+  "home_egg_carton": {
+    "label": "\u00c4ggkartong",
+    "span_m": 0.5509999999999999,
+    "height_m": 0.0855,
+    "fps": 10,
+    "parts": {
+      "carton": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [
+          "egg0",
+          "egg1",
+          "egg2",
+          "egg3",
+          "egg4",
+          "egg5"
+        ],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      },
+      "egg0": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      },
+      "egg1": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      },
+      "egg2": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      },
+      "egg3": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      },
+      "egg4": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      },
+      "egg5": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "ceramic_shatter"
+      }
+    },
+    "model_3d": "home_egg_carton/home_egg_carton.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "kitchen",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.29,
+      0.12
+    ],
+    "bounds_m": [
+      [
+        -0.145,
+        -0.06,
+        0.0005
+      ],
+      [
+        0.145,
+        0.06,
+        0.086
+      ]
+    ]
+  },
+  "home_electric_toothbrush": {
+    "label": "Eltandborste",
+    "span_m": 0.437,
+    "height_m": 0.227,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_electric_toothbrush/home_electric_toothbrush.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.032,
+      0.032
+    ],
+    "bounds_m": [
+      [
+        -0.016,
+        -0.016,
+        0.005
+      ],
+      [
+        0.016,
+        0.016,
+        0.232
+      ]
+    ]
+  },
+  "home_electric_razor": {
+    "label": "Rakapparat",
+    "span_m": 0.323,
+    "height_m": 0.177,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "head": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_electric_razor/home_electric_razor.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.076,
+      0.035
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.038,
+        -0.0175,
+        0.0
+      ],
+      [
+        0.038,
+        0.0175,
+        0.177
+      ]
+    ]
+  },
+  "home_shampoo_bottle": {
+    "label": "Schampoflaska",
+    "span_m": 0.45599999999999996,
+    "height_m": 0.2425,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "punctured",
+        "whole_on_break": true
+      },
+      "cap": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_shampoo_bottle/home_shampoo_bottle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.075,
+      0.0467
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.0375,
+        -0.0242,
+        0.0
+      ],
+      [
+        0.0375,
+        0.0225,
+        0.2425
+      ]
+    ]
+  },
+  "home_bathroom_bin": {
+    "label": "Pedalhink",
+    "span_m": 0.627,
+    "height_m": 0.315,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "lid": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_bathroom_bin/home_bathroom_bin.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.25,
+      0.28
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.125,
+        -0.155,
+        0.005
+      ],
+      [
+        0.125,
+        0.125,
+        0.32
+      ]
+    ]
+  },
+  "home_toilet_brush": {
+    "label": "Toalettborste med h\u00e5llare",
+    "span_m": 0.7979999999999999,
+    "height_m": 0.42,
+    "fps": 10,
+    "parts": {
+      "holder": {
+        "material": "ceramic",
+        "integrity": 1,
+        "detach": [
+          "brush"
+        ],
+        "effect": "ceramic_shatter"
+      },
+      "brush": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_toilet_brush/home_toilet_brush.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.14,
+      0.14
+    ],
+    "bounds_m": [
+      [
+        -0.07,
+        -0.07,
+        0.005
+      ],
+      [
+        0.07,
+        0.07,
+        0.425
+      ]
+    ]
+  },
+  "home_toilet_roll_holder": {
+    "label": "Toalettpappersh\u00e5llare",
+    "span_m": 0.361,
+    "height_m": 0.142,
+    "fps": 10,
+    "parts": {
+      "bracket": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "roll"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "roll": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_toilet_roll_holder/home_toilet_roll_holder.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.18,
+      0.1395
+    ],
+    "bounds_m": [
+      [
+        -0.09,
+        -0.082,
+        0.02
+      ],
+      [
+        0.09,
+        0.0575,
+        0.162
+      ]
+    ]
+  },
+  "home_towel_rack": {
+    "label": "Handduksh\u00e4ngare",
+    "span_m": 0.7979999999999999,
+    "height_m": 0.288073,
+    "fps": 10,
+    "parts": {
+      "rail": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [
+          "towel_left",
+          "towel_right"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "towel_left": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn"
+      },
+      "towel_right": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_towel_rack/home_towel_rack.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.36,
+      0.018
+    ],
+    "bounds_m": [
+      [
+        -0.18,
+        -0.01,
+        0.099927
+      ],
+      [
+        0.18,
+        0.008,
+        0.388
+      ]
+    ]
+  },
+  "home_glass_storage_jar": {
+    "label": "Glasburk med lock",
+    "span_m": 0.323,
+    "height_m": 0.165,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "lid"
+        ],
+        "effect": "glass_shatter"
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_glass_storage_jar/home_glass_storage_jar.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bathroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.156,
+      0.156
+    ],
+    "bounds_m": [
+      [
+        -0.078,
+        -0.078,
+        0.005
+      ],
+      [
+        0.078,
+        0.078,
+        0.17
+      ]
+    ]
+  },
+  "home_bedside_tray": {
+    "label": "S\u00e4ngbricka",
+    "span_m": 0.646,
+    "height_m": 0.042,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "terminal_state": "split"
+      }
+    },
+    "model_3d": "home_bedside_tray/home_bedside_tray.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.342,
+      0.232
+    ],
+    "bounds_m": [
+      [
+        -0.171,
+        -0.116,
+        0.0005
+      ],
+      [
+        0.171,
+        0.116,
+        0.0425
+      ]
+    ]
+  },
+  "home_dresser": {
+    "label": "Byr\u00e5",
+    "span_m": 1.9,
+    "height_m": 0.82,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "wood",
+        "integrity": 4,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "drawer0": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      },
+      "drawer1": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      },
+      "drawer2": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split"
+      }
+    },
+    "model_3d": "home_dresser/home_dresser.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      1.005,
+      0.48
+    ],
+    "bounds_m": [
+      [
+        -0.5025,
+        -0.26,
+        0.0
+      ],
+      [
+        0.5025,
+        0.22,
+        0.82
+      ]
+    ]
+  },
+  "home_analog_clock": {
+    "label": "Analog v\u00e4ckarklocka",
+    "span_m": 0.39899999999999997,
+    "height_m": 0.201969,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented",
+        "whole_on_break": true
+      },
+      "glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_analog_clock/home_analog_clock.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.184,
+      0.068
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.092,
+        -0.038,
+        0.001031
+      ],
+      [
+        0.092,
+        0.03,
+        0.203
+      ]
+    ]
+  },
+  "home_bedside_carafe": {
+    "label": "Nattkaraff med glas",
+    "span_m": 0.475,
+    "height_m": 0.246,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [
+          "cup"
+        ],
+        "effect": "glass_shatter"
+      },
+      "cup": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_bedside_carafe/home_bedside_carafe.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.12,
+      0.12
+    ],
+    "bounds_m": [
+      [
+        -0.06,
+        -0.06,
+        0.004
+      ],
+      [
+        0.06,
+        0.06,
+        0.25
+      ]
+    ]
+  },
+  "home_standing_mirror": {
+    "label": "St\u00e5ende spegel",
+    "span_m": 3.04,
+    "height_m": 1.571566,
+    "fps": 10,
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 3,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "mirror": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_standing_mirror/home_standing_mirror.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.51,
+      0.25995
+    ],
+    "bounds_m": [
+      [
+        -0.255,
+        -0.028,
+        0.000934
+      ],
+      [
+        0.255,
+        0.23195,
+        1.5725
+      ]
+    ]
+  },
+  "home_coat_stand": {
+    "label": "Kl\u00e4dst\u00e4ll",
+    "span_m": 3.04,
+    "height_m": 1.554938,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented",
+        "whole_on_break": true
+      },
+      "coat": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_coat_stand/home_coat_stand.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.344348,
+      0.396051
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.12299,
+        -0.198026,
+        -0.004938
+      ],
+      [
+        0.221358,
+        0.198026,
+        1.55
+      ]
+    ]
+  },
+  "home_suitcase": {
+    "label": "Resv\u00e4ska",
+    "span_m": 1.3299999999999998,
+    "height_m": 0.6895,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "lid": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_suitcase/home_suitcase.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "bedroom",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.38,
+      0.2475
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.19,
+        -0.1425,
+        0.003
+      ],
+      [
+        0.19,
+        0.105,
+        0.6925
+      ]
+    ]
+  },
+  "home_keyboard": {
+    "label": "Tangentbord",
+    "span_m": 0.817,
+    "height_m": 0.0355,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_keyboard/home_keyboard.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.43,
+      0.15
+    ],
+    "bounds_m": [
+      [
+        -0.215,
+        -0.075,
+        -0.0005
+      ],
+      [
+        0.215,
+        0.075,
+        0.035
+      ]
+    ]
+  },
+  "home_computer_mouse": {
+    "label": "Datormus",
+    "span_m": 0.209,
+    "height_m": 0.0465,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_computer_mouse/home_computer_mouse.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.064,
+      0.11
+    ],
+    "bounds_m": [
+      [
+        -0.032,
+        -0.055,
+        0.0
+      ],
+      [
+        0.032,
+        0.055,
+        0.0465
+      ]
+    ]
+  },
+  "home_desktop_pc": {
+    "label": "Station\u00e4r dator",
+    "span_m": 0.855,
+    "height_m": 0.45,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "metal",
+        "integrity": 3,
+        "detach": [
+          "side_glass",
+          "fans"
+        ],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "side_glass": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "fans": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_desktop_pc/home_desktop_pc.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "floor",
+      "table"
+    ],
+    "footprint_m": [
+      0.222,
+      0.432
+    ],
+    "bounds_m": [
+      [
+        -0.111,
+        -0.222,
+        0.0
+      ],
+      [
+        0.111,
+        0.21,
+        0.45
+      ]
+    ]
+  },
+  "home_router": {
+    "label": "Wifi-router",
+    "span_m": 0.475,
+    "height_m": 0.25,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked",
+        "whole_on_break": true
+      },
+      "antennas": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_router/home_router.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.24,
+      0.16
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.12,
+        -0.08,
+        0.0
+      ],
+      [
+        0.12,
+        0.08,
+        0.25
+      ]
+    ]
+  },
+  "home_headphones": {
+    "label": "H\u00f6rlurar",
+    "span_m": 0.418,
+    "height_m": 0.209,
+    "fps": 10,
+    "parts": {
+      "band": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [
+          "cups"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "cups": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_headphones/home_headphones.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.22,
+      0.08
+    ],
+    "bounds_m": [
+      [
+        -0.11,
+        -0.04,
+        0.01
+      ],
+      [
+        0.11,
+        0.04,
+        0.219
+      ]
+    ]
+  },
+  "home_microphone": {
+    "label": "Bordsmikrofon",
+    "span_m": 0.589,
+    "height_m": 0.305,
+    "fps": 10,
+    "parts": {
+      "stand": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "mic": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      }
+    },
+    "model_3d": "home_microphone/home_microphone.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.15,
+      0.15
+    ],
+    "bounds_m": [
+      [
+        -0.075,
+        -0.075,
+        0.005
+      ],
+      [
+        0.075,
+        0.075,
+        0.31
+      ]
+    ]
+  },
+  "home_tablet": {
+    "label": "Surfplatta",
+    "span_m": 0.494,
+    "height_m": 0.0205,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "screen": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      }
+    },
+    "model_3d": "home_tablet/home_tablet.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.26,
+      0.18
+    ],
+    "light": {
+      "part": "screen",
+      "requires": [
+        "case",
+        "screen"
+      ],
+      "offset_m": [
+        0,
+        0.02,
+        0
+      ],
+      "color": [
+        0.3,
+        0.55,
+        1.0
+      ],
+      "power": 2.0,
+      "radius_m": 0.5
+    },
+    "bounds_m": [
+      [
+        -0.13,
+        -0.09,
+        0.0
+      ],
+      [
+        0.13,
+        0.09,
+        0.0205
+      ]
+    ]
+  },
+  "home_desk_fan": {
+    "label": "Bordsfl\u00e4kt",
+    "span_m": 0.741,
+    "height_m": 0.384,
+    "fps": 10,
+    "parts": {
+      "stand": {
+        "material": "plastic",
+        "integrity": 2,
+        "detach": [
+          "guard",
+          "blades"
+        ],
+        "effect": "plastic_crack",
+        "fixed": true,
+        "terminal_state": "cracked"
+      },
+      "guard": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      },
+      "blades": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_desk_fan/home_desk_fan.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "study",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.27,
+      0.18
+    ],
+    "bounds_m": [
+      [
+        -0.135,
+        -0.09,
+        0.001
+      ],
+      [
+        0.135,
+        0.09,
+        0.385
+      ]
+    ]
+  },
+  "home_key_cabinet": {
+    "label": "Nyckelsk\u00e5p",
+    "span_m": 0.57,
+    "height_m": 0.3,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "wood",
+        "integrity": 3,
+        "detach": [],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "door": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [
+          "keys"
+        ],
+        "effect": "wood_split"
+      },
+      "keys": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent"
+      }
+    },
+    "model_3d": "home_key_cabinet/home_key_cabinet.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "hall",
+    "supports": [
+      "wall"
+    ],
+    "footprint_m": [
+      0.24,
+      0.0895
+    ],
+    "bounds_m": [
+      [
+        -0.12,
+        -0.047,
+        0.0
+      ],
+      [
+        0.12,
+        0.0425,
+        0.3
+      ]
+    ]
+  },
+  "home_mail_holder": {
+    "label": "Brevst\u00e4ll",
+    "span_m": 0.513,
+    "height_m": 0.25,
+    "fps": 10,
+    "parts": {
+      "rack": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [
+          "letters"
+        ],
+        "effect": "wood_split",
+        "fixed": true,
+        "terminal_state": "split"
+      },
+      "letters": {
+        "material": "paper",
+        "integrity": 1,
+        "detach": [],
+        "effect": "paper_tear",
+        "terminal_state": "torn"
+      }
+    },
+    "model_3d": "home_mail_holder/home_mail_holder.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "hall",
+    "supports": [
+      "wall",
+      "shelf",
+      "table"
+    ],
+    "footprint_m": [
+      0.27,
+      0.0925
+    ],
+    "bounds_m": [
+      [
+        -0.135,
+        -0.055,
+        0.0
+      ],
+      [
+        0.135,
+        0.0375,
+        0.25
+      ]
+    ]
+  },
+  "home_watering_can": {
+    "label": "Vattenkanna",
+    "span_m": 0.874,
+    "height_m": 0.276,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_dent",
+        "terminal_state": "dented"
+      }
+    },
+    "model_3d": "home_watering_can/home_watering_can.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "bench"
+    ],
+    "footprint_m": [
+      0.528864,
+      0.21
+    ],
+    "bounds_m": [
+      [
+        -0.307864,
+        -0.105,
+        0.005
+      ],
+      [
+        0.221,
+        0.105,
+        0.281
+      ]
+    ]
+  },
+  "home_washing_machine": {
+    "label": "Tv\u00e4ttmaskin",
+    "span_m": 1.634,
+    "height_m": 0.845,
+    "fps": 10,
+    "parts": {
+      "case": {
+        "material": "metal",
+        "integrity": 5,
+        "detach": [],
+        "effect": "metal_dent",
+        "fixed": true,
+        "terminal_state": "dented"
+      },
+      "door": {
+        "material": "glass",
+        "integrity": 1,
+        "detach": [],
+        "effect": "glass_shatter"
+      },
+      "drawer": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_washing_machine/home_washing_machine.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "floor"
+    ],
+    "footprint_m": [
+      0.605,
+      0.641
+    ],
+    "bounds_m": [
+      [
+        -0.3025,
+        -0.341,
+        0.005
+      ],
+      [
+        0.3025,
+        0.3,
+        0.85
+      ]
+    ]
+  },
+  "home_detergent_bottle": {
+    "label": "Tv\u00e4ttmedelsflaska",
+    "span_m": 0.5509999999999999,
+    "height_m": 0.285,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "punctured",
+        "whole_on_break": true
+      },
+      "cap": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_detergent_bottle/home_detergent_bottle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "bench",
+      "shelf",
+      "floor"
+    ],
+    "footprint_m": [
+      0.14,
+      0.0877
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.07,
+        -0.0452,
+        0.005
+      ],
+      [
+        0.07,
+        0.0425,
+        0.29
+      ]
+    ]
+  },
+  "home_spray_bottle": {
+    "label": "Sprayflaska",
+    "span_m": 0.513,
+    "height_m": 0.2425,
+    "fps": 10,
+    "parts": {
+      "body": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "punctured",
+        "whole_on_break": true
+      },
+      "trigger": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack"
+      }
+    },
+    "model_3d": "home_spray_bottle/home_spray_bottle.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "table",
+      "shelf",
+      "bench",
+      "sill"
+    ],
+    "footprint_m": [
+      0.1075,
+      0.0675
+    ],
+    "fall_together": true,
+    "bounds_m": [
+      [
+        -0.045,
+        -0.0375,
+        0.005
+      ],
+      [
+        0.0625,
+        0.03,
+        0.2475
+      ]
+    ]
+  },
+  "home_tool_caddy": {
+    "label": "St\u00e4dkorg",
+    "span_m": 0.608,
+    "height_m": 0.24,
+    "fps": 10,
+    "parts": {
+      "basket": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [
+          "bottles"
+        ],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      },
+      "bottles": {
+        "material": "plastic",
+        "integrity": 1,
+        "detach": [],
+        "effect": "plastic_crack",
+        "terminal_state": "cracked"
+      }
+    },
+    "model_3d": "home_tool_caddy/home_tool_caddy.glb",
+    "animation_3d": "break",
+    "authoring": "home_props.blend",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "bench"
+    ],
+    "footprint_m": [
+      0.32,
+      0.21
+    ],
+    "bounds_m": [
+      [
+        -0.16,
+        -0.105,
+        0.0
+      ],
+      [
+        0.16,
+        0.105,
+        0.24
+      ]
+    ]
+  }
+}

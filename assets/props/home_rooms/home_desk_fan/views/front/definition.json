@@ -1,0 +1,76 @@
+{
+  "label": "Bordsfl\u00e4kt",
+  "span_m": 0.741,
+  "height_m": 0.384,
+  "fps": 10,
+  "parts": {
+    "stand": {
+      "material": "plastic",
+      "integrity": 2,
+      "detach": [
+        "guard",
+        "blades"
+      ],
+      "effect": "plastic_crack",
+      "fixed": true,
+      "terminal_state": "cracked"
+    },
+    "guard": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    },
+    "blades": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_desk_fan/home_desk_fan.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.27,
+    0.18
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1771,
+      0
+    ],
+    "span_m": 0.741
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.135,
+      -0.09,
+      0.001
+    ],
+    [
+      0.135,
+      0.09,
+      0.385
+    ]
+  ]
+}

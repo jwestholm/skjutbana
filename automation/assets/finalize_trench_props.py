@@ -28,10 +28,14 @@ def polygons(mask):
         if len(outer)>=3:result.append(outer)
     return result
 
-def build():
+def build(root=None,kinds=None):
+    ROOT=Path(root) if root is not None else globals()['ROOT']
     catalog={'schema':'shared-props-1','units':'metres, Y up','props':{}}
-    for path in sorted(ROOT.glob('*/definition.json')):
-        kind=path.parent.name;spec=json.loads(path.read_text());raw={};union=None
+    views={}
+    for path in sorted([*ROOT.glob('*/definition.json'),*ROOT.glob('*/views/*/definition.json')]):
+        if kinds is not None and path.relative_to(ROOT).parts[0] not in kinds:continue
+        kind=path.relative_to(ROOT).parts[0];prefix=path.parent.relative_to(ROOT).as_posix()
+        spec=json.loads(path.read_text());raw={};union=None
         blob=(ROOT/spec['model_3d']).read_bytes();length=struct.unpack_from('<I',blob,12)[0]
         gl=json.loads(blob[20:20+length])
         spec['preview_clips_3d']=[a.get('name','') for a in gl.get('animations',[])]
@@ -39,22 +43,22 @@ def build():
         for part in spec['parts']:
             image=cv2.imread(str(path.parent/(part+'_01.png')),cv2.IMREAD_UNCHANGED)
             if image is None or image.shape[2]!=4:raise ValueError('missing RGBA '+kind+'/'+part)
-            raw[part]=image;mask=(image[:,:,3]>=128).astype('uint8')
+            raw[part]=image;mask=(image[:,:,3]>=(8 if spec['parts'][part].get('selectable') is False or spec['parts'][part]['material']=='glass' else 128)).astype('uint8')
             union=mask if union is None else union|mask
         yy,xx=np.where(union);h,w=union.shape
         x0=max(0,int(xx.min())-2);y0=max(0,int(yy.min())-2);x1=min(w,int(xx.max())+3);y1=min(h,int(yy.max())+3)
         spec['crop']=[x0,y0,x1-x0,y1-y0];spec['render_size']=[w,h]
         for layer,(part,p) in enumerate(spec['parts'].items()):
-            image=raw[part];cut=image[y0:y1,x0:x1];mask=(cut[:,:,3]>=128).astype('uint8')
+            image=raw[part];cut=image[y0:y1,x0:x1];mask=(cut[:,:,3]>=(8 if p.get('selectable') is False or p['material']=='glass' else 128)).astype('uint8')
             shapes=polygons(mask)
             if not 1<=len(shapes)<=8:raise ValueError(f'{kind}/{part}: {len(shapes)} collision components')
             p['polygons']=[[[float(x/cut.shape[1]),float(y/cut.shape[0])] for x,y in poly] for poly in shapes]
-            p['sprite']=f'{kind}/{part}.png';p['layer']=p.get('layer',layer)
+            p['sprite']=f'{prefix}/{part}.png';p['layer']=p.get('layer',layer)
             cv2.imwrite(str(ROOT/p['sprite']),cut)
             damage=path.parent/(part+'_damaged_01.png')
             if damage.is_file():
                 damaged=cv2.imread(str(damage),cv2.IMREAD_UNCHANGED)
-                p['damaged_sprite']=f'{kind}/{part}_damaged.png'
+                p['damaged_sprite']=f'{prefix}/{part}_damaged.png'
                 cv2.imwrite(str(ROOT/p['damaged_sprite']),damaged[y0:y1,x0:x1])
                 spec['damaged_model_3d']=f'{kind}/{kind}_damaged.glb'
             fragment_file=path.parent/(part+('_damaged' if damage.is_file() else '')+'_fragments.json')
@@ -74,11 +78,17 @@ def build():
                 block=source[by0:by1,bx0:bx1].copy();block[:,:,3]=alpha[by0:by1,bx0:bx1]
                 sprite[by0-cy+radius:by1-cy+radius,bx0-cx+radius:bx1-cx+radius]=block
                 suffix='_damaged' if damage.is_file() else ''
-                f['sprite']=f'{kind}/{part}{suffix}_piece_{index:03d}.png';cv2.imwrite(str(ROOT/f['sprite']),sprite)
+                f['sprite']=f'{prefix}/{part}{suffix}_piece_{index:03d}.png';cv2.imwrite(str(ROOT/f['sprite']),sprite)
                 p['fragments'].append(f)
             if not p['fragments'] and not p.get('fixed'):raise ValueError('no visible pieces '+kind+'/'+part)
-        catalog['props'][kind]=spec
+        if path.parent.parent.name=='views':views.setdefault(kind,{})[path.parent.name]=spec
+        else:catalog['props'][kind]=spec
+    for kind,variants in views.items():
+        spec=json.loads(json.dumps(variants.get('iso_left',next(iter(variants.values())))))
+        spec['views']=variants;catalog['props'][kind]=spec
     (ROOT/'catalog.json').write_text(json.dumps(catalog,separators=(',',':'),ensure_ascii=False))
     print('Shared catalog:',[(k,len(v['parts'])) for k,v in catalog['props'].items()])
 
-if __name__=='__main__':build()
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser();parser.add_argument('--root');args=parser.parse_args();build(args.root)

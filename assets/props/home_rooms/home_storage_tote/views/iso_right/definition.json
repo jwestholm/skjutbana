@@ -1,0 +1,66 @@
+{
+  "label": "F\u00f6rvaringsl\u00e5da",
+  "span_m": 0.969,
+  "height_m": 0.3375,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked",
+      "whole_on_break": true
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_storage_tote/home_storage_tote.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "utility",
+  "supports": [
+    "floor",
+    "shelf"
+  ],
+  "footprint_m": [
+    0.52,
+    0.36
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.161,
+      0
+    ],
+    "span_m": 0.969
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.26,
+      -0.18,
+      0.005
+    ],
+    [
+      0.26,
+      0.18,
+      0.3425
+    ]
+  ]
+}

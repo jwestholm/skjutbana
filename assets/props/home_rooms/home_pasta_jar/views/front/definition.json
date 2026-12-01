@@ -1,0 +1,67 @@
+{
+  "label": "Pastaburk",
+  "span_m": 0.532,
+  "height_m": 0.276,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [
+        "lid"
+      ],
+      "effect": "glass_shatter"
+    },
+    "lid": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_pasta_jar/home_pasta_jar.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.154,
+    0.1552
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.12880000000000003,
+      0
+    ],
+    "span_m": 0.532
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.077,
+      -0.0782,
+      0.004
+    ],
+    [
+      0.077,
+      0.077,
+      0.28
+    ]
+  ]
+}

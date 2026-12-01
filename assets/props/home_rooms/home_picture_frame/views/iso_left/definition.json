@@ -1,0 +1,76 @@
+{
+  "label": "Fotografiram",
+  "span_m": 0.5509999999999999,
+  "height_m": 0.285,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [
+        "art",
+        "glass"
+      ],
+      "effect": "wood_split",
+      "fixed": false,
+      "terminal_state": "split"
+    },
+    "art": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    },
+    "glass": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_picture_frame/home_picture_frame.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "shelf",
+    "table",
+    "bench"
+  ],
+  "footprint_m": [
+    0.265,
+    0.046
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1334,
+      0
+    ],
+    "span_m": 0.5509999999999999
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.1325,
+      -0.026,
+      0.0025
+    ],
+    [
+      0.1325,
+      0.02,
+      0.2875
+    ]
+  ]
+}

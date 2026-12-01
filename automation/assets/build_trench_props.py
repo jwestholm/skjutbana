@@ -101,12 +101,13 @@ def ring(kind,part,pos,major,minor,material,rotation=(0,0,0)):
     for p in o.data.polygons:p.use_smooth=True
     return add(o,kind,part,material)
 
-def patch(kind,part,points,material):
+def patch(kind,part,points,material,thickness=.002):
     center=sum((Vector(p) for p in points),Vector())/len(points)
     me=bpy.data.meshes.new('Fracture shard');me.from_pydata([Vector(p)-center for p in points],[],[tuple(range(len(points)))]);me.update()
     o=bpy.data.objects.new('Shard',me);scene.collection.objects.link(o);o.location=center
-    so=o.modifiers.new('Real shard thickness','SOLIDIFY');so.thickness=.002
-    bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.modifier_apply(modifier=so.name);o.select_set(False)
+    if thickness:
+        so=o.modifiers.new('Real shard thickness','SOLIDIFY');so.thickness=thickness
+        bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.modifier_apply(modifier=so.name);o.select_set(False)
     return add(o,kind,part,material)
 
 prop('field_lantern','Fältlykta',{

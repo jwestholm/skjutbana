@@ -1,0 +1,65 @@
+{
+  "label": "Element",
+  "span_m": 1.4249999999999998,
+  "height_m": 0.58,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 4,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "valve": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_radiator/home_radiator.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "hall",
+  "supports": [
+    "floor",
+    "wall"
+  ],
+  "footprint_m": [
+    0.8025,
+    0.12
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.2852,
+      0
+    ],
+    "span_m": 1.4249999999999998
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.3725,
+      -0.06,
+      0.02
+    ],
+    [
+      0.43,
+      0.06,
+      0.6
+    ]
+  ]
+}

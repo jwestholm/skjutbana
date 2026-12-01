@@ -1,0 +1,78 @@
+{
+  "label": "Skivspelare",
+  "span_m": 0.76,
+  "height_m": 0.376621,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "lid": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "record": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    },
+    "arm": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "home_record_player/home_record_player.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "bench",
+    "tv_bench"
+  ],
+  "footprint_m": [
+    0.4,
+    0.32
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.17360768000000001,
+      0
+    ],
+    "span_m": 0.76
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.2,
+      -0.16,
+      0.0
+    ],
+    [
+      0.2,
+      0.16,
+      0.376621
+    ]
+  ]
+}

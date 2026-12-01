@@ -1,0 +1,70 @@
+{
+  "label": "Tv\u00e4ttmaskin",
+  "span_m": 1.634,
+  "height_m": 0.845,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "metal",
+      "integrity": 5,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "door": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "drawer": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_washing_machine/home_washing_machine.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "utility",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.605,
+    0.641
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.391,
+      0
+    ],
+    "span_m": 1.634
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.3025,
+      -0.341,
+      0.005
+    ],
+    [
+      0.3025,
+      0.3,
+      0.85
+    ]
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "label": "S\u00e4nglampa",
+  "span_m": 0.76,
+  "height_m": 0.365,
+  "fps": 10,
+  "parts": {
+    "base": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "shade",
+        "bulb"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented",
+      "layer": 1
+    },
+    "shade": {
+      "material": "fabric",
+      "integrity": 1,
+      "detach": [],
+      "effect": "fabric_detach",
+      "terminal_state": "torn",
+      "layer": 2
+    },
+    "bulb": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter",
+      "layer": 0
+    }
+  },
+  "model_3d": "home_bedside_lamp/home_bedside_lamp.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bedroom",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.26,
+    0.26
+  ],
+  "light": {
+    "part": "bulb",
+    "requires": [
+      "base",
+      "bulb"
+    ],
+    "offset_m": [
+      0,
+      0.29500000000000004,
+      0
+    ],
+    "color": [
+      1.0,
+      0.7,
+      0.3
+    ],
+    "power": 12.0,
+    "radius_m": 2.0
+  },
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.18400000000000002,
+      0
+    ],
+    "span_m": 0.76
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.13,
+      -0.13,
+      0.005
+    ],
+    [
+      0.13,
+      0.13,
+      0.37
+    ]
+  ]
+}

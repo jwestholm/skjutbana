@@ -1,0 +1,83 @@
+{
+  "label": "Kryddst\u00e4ll",
+  "span_m": 0.646,
+  "height_m": 0.24,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "wood",
+      "integrity": 2,
+      "detach": [
+        "jar0",
+        "jar1",
+        "jar2"
+      ],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "jar0": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "jar1": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "jar2": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_spice_rack/home_spice_rack.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.35,
+    0.12
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1104,
+      0
+    ],
+    "span_m": 0.646
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.175,
+      -0.06,
+      0.0
+    ],
+    [
+      0.175,
+      0.06,
+      0.24
+    ]
+  ]
+}

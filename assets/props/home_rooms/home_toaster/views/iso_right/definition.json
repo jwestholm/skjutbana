@@ -1,0 +1,69 @@
+{
+  "label": "Br\u00f6drost",
+  "span_m": 0.532,
+  "height_m": 0.24,
+  "fps": 10,
+  "parts": {
+    "body": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented",
+      "whole_on_break": true
+    },
+    "toast": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_toaster/home_toaster.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.28,
+    0.17
+  ],
+  "fall_together": true,
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1058,
+      0
+    ],
+    "span_m": 0.532
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.14,
+      -0.085,
+      0.0
+    ],
+    [
+      0.14,
+      0.085,
+      0.24
+    ]
+  ]
+}

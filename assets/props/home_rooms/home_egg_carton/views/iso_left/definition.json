@@ -1,0 +1,103 @@
+{
+  "label": "\u00c4ggkartong",
+  "span_m": 0.5509999999999999,
+  "height_m": 0.0855,
+  "fps": 10,
+  "parts": {
+    "carton": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [
+        "egg0",
+        "egg1",
+        "egg2",
+        "egg3",
+        "egg4",
+        "egg5"
+      ],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    },
+    "egg0": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    },
+    "egg1": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    },
+    "egg2": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    },
+    "egg3": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    },
+    "egg4": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    },
+    "egg5": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "ceramic_shatter"
+    }
+  },
+  "model_3d": "home_egg_carton/home_egg_carton.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "kitchen",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.29,
+    0.12
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      -3.763477707252605e-08,
+      -0.5449883937835693
+    ],
+    "up": [
+      -0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.03956,
+      0
+    ],
+    "span_m": 0.5509999999999999
+  },
+  "view_id": "iso_left",
+  "bounds_m": [
+    [
+      -0.145,
+      -0.06,
+      0.0005
+    ],
+    [
+      0.145,
+      0.06,
+      0.086
+    ]
+  ]
+}

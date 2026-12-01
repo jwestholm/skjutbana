@@ -1,0 +1,95 @@
+{
+  "label": "Dekorationslykta",
+  "span_m": 0.646,
+  "height_m": 0.3335,
+  "fps": 10,
+  "parts": {
+    "frame": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "glass",
+        "candle"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "glass": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    },
+    "candle": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_decor_lantern/home_decor_lantern.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "living",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.2,
+    0.19
+  ],
+  "light": {
+    "part": "candle",
+    "requires": [
+      "frame",
+      "candle"
+    ],
+    "offset_m": [
+      0,
+      0.15,
+      0
+    ],
+    "color": [
+      1.0,
+      0.7,
+      0.3
+    ],
+    "power": 6.0,
+    "radius_m": 1.0
+  },
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.15686000000000003,
+      0
+    ],
+    "span_m": 0.646
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.1,
+      -0.095,
+      0.0075
+    ],
+    [
+      0.1,
+      0.095,
+      0.341
+    ]
+  ]
+}

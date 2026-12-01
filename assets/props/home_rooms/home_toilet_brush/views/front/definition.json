@@ -1,0 +1,64 @@
+{
+  "label": "Toalettborste med h\u00e5llare",
+  "span_m": 0.7979999999999999,
+  "height_m": 0.42,
+  "fps": 10,
+  "parts": {
+    "holder": {
+      "material": "ceramic",
+      "integrity": 1,
+      "detach": [
+        "brush"
+      ],
+      "effect": "ceramic_shatter"
+    },
+    "brush": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_toilet_brush/home_toilet_brush.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "floor"
+  ],
+  "footprint_m": [
+    0.14,
+    0.14
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.1955,
+      0
+    ],
+    "span_m": 0.7979999999999999
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.07,
+      -0.07,
+      0.005
+    ],
+    [
+      0.07,
+      0.07,
+      0.425
+    ]
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "label": "Nyckelsk\u00e5p",
+  "span_m": 0.57,
+  "height_m": 0.3,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "wood",
+      "integrity": 3,
+      "detach": [],
+      "effect": "wood_split",
+      "fixed": true,
+      "terminal_state": "split"
+    },
+    "door": {
+      "material": "wood",
+      "integrity": 1,
+      "detach": [
+        "keys"
+      ],
+      "effect": "wood_split"
+    },
+    "keys": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent"
+    }
+  },
+  "model_3d": "home_key_cabinet/home_key_cabinet.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "hall",
+  "supports": [
+    "wall"
+  ],
+  "footprint_m": [
+    0.24,
+    0.0895
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.138,
+      0
+    ],
+    "span_m": 0.57
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.12,
+      -0.047,
+      0.0
+    ],
+    [
+      0.12,
+      0.0425,
+      0.3
+    ]
+  ]
+}

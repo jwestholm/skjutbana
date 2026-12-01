@@ -1,0 +1,68 @@
+{
+  "label": "H\u00f6rlurar",
+  "span_m": 0.418,
+  "height_m": 0.209,
+  "fps": 10,
+  "parts": {
+    "band": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [
+        "cups"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "cups": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack"
+    }
+  },
+  "model_3d": "home_headphones/home_headphones.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.22,
+    0.08
+  ],
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.10074000000000001,
+      0
+    ],
+    "span_m": 0.418
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.11,
+      -0.04,
+      0.01
+    ],
+    [
+      0.11,
+      0.04,
+      0.219
+    ]
+  ]
+}

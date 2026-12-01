@@ -34,7 +34,7 @@ uniform vec3 emission;
 uniform vec3 eye;uniform float fog_strength;
 uniform int lamp_count;uniform vec3 lamp_positions[8];
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
-void main(){vec4 c=texture(albedo,texcoord)*color;if(c.a<.2)discard;
+void main(){vec4 c=texture(albedo,texcoord)*color;if(c.a<.005)discard;
 float sky=.35+.25*max(wn.y,0.);float sun=max(dot(normalize(wn),normalize(vec3(.35,.25,.93))),0.);
 vec3 light=vec3(sky+.33*sun);
 for(int i=0;i<lamp_count;i++){vec3 d=lamp_positions[i]-wp;float r=length(d);
@@ -229,7 +229,7 @@ class FieldProps:
             obj=self.manager.get(key[0]);tri=np.concatenate(groups);vertices=np.zeros((tri.size//3,9),'f4')
             vertices[:,:3]=tri.reshape(-1,3)
             material=self.specs[obj.metadata['prop_kind']]['parts'][obj.part_id]['material']
-            vertices[:,8]={'metal':10,'wood':18,'fabric':19,'glass':10,'plastic':10,'paper':18}[material]
+            vertices[:,8]={'metal':10,'wood':18,'fabric':19,'glass':10,'plastic':10,'paper':18,'ceramic':10}[material]
             self.frozen_cache[key]=FrozenPropPart(obj.object_id,obj.object_snapshot_metadata(),WorldShotMesh(vertices))
         result=[]
         for identity,(_,_,_,_,parts) in self.instances.items():
@@ -292,15 +292,30 @@ class FieldProps:
                 if start<=float(l['instance_id'].rsplit(':',1)[-1])<end]
 
     def draw(self,vp,eye,fog,lights,start,end):
+        import moderngl
         self.program['vp'].write(np.asarray(vp,dtype='f4').T.tobytes())
         self.program['eye'].value=tuple(eye);self.program['fog_strength'].value=fog
         self.program['lamp_count'].value=min(8,len(lights))
         if lights:self.program['lamp_positions'].write(np.asarray(list(lights[:8])+[(0,0,0)]*(8-min(8,len(lights))),dtype='f4').tobytes())
+        opaque=[];transparent=[]
         for model,name,matrix,obj in self._placements(start,end):
-            self.program['model'].write(matrix.astype('f4').T.tobytes())
             for node,part,vao,tex,color,emission in model.draws:
                 if node==name:
-                    self.program['color'].value=color;self.program['emission'].value=emission;tex.use(0);vao.render()
+                    record=(matrix,vao,tex,color,emission)
+                    (transparent if color[3]<.999 else opaque).append(record)
+        def render(record):
+            matrix,vao,tex,color,emission=record
+            self.program['model'].write(matrix.astype('f4').T.tobytes())
+            self.program['color'].value=color;self.program['emission'].value=emission;tex.use(0);vao.render()
+        for record in opaque:render(record)
+        if transparent:
+            self.ctx.enable(moderngl.BLEND)
+            self.ctx.blend_func=(moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA)
+            depth_mask=self.ctx.fbo.depth_mask;self.ctx.fbo.depth_mask=False
+            try:
+                transparent.sort(key=lambda r:float(np.sum((r[0][:3,3]-eye)**2)),reverse=True)
+                for record in transparent:render(record)
+            finally:self.ctx.fbo.depth_mask=depth_mask
 
     def release(self):
         self.effects.close()

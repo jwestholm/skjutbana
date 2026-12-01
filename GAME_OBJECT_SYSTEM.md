@@ -184,6 +184,30 @@ A future sound/particle/animation system should subscribe to the manager's event
 bus or consume `manager.effect_requests`. Do not put mixer, file-loading,
 particle or rigid-body code into `GameObject`.
 
+Shared props use `game_objects.props.PropEffects` on this same event bus.
+`shot.hit` queues per-instance surface scars at the supplied game XY;
+`object.broken` queues a bounded one-time release of authored fragment nodes.
+`flush()` is an explicit post-query boundary. Drawing a frozen scene does not
+advance physics or repeat the release. Structural sibling failure is still a
+reaction scoped to owner/entity; it never creates another physical hit.
+
+Prop packs live under `assets/props/*/catalog.json`. Each kind may supply several
+authored views of the same metre-scale GLB. The optional 2D view-depth maps come
+from those GLB triangles: visible selectable shapes and transparent composition
+use the same local presentation depth. An occluded intact part remains active,
+so removal of a foreground pane can reveal it. This is fictional rendering
+occlusion, never a camera-coordinate prior or a replacement for measured XY.
+Flat HitShape unions now allow at most 64 disconnected components, retaining
+holes/gaps around occluding meshes such as a fan guard. Nested unions remain
+unsupported; old shapes with eight or fewer parts keep their semantics.
+
+`DebrisPhysics` can use bounded actual mesh support vertices rather than empty
+box corners. The inertia approximation remains a box; collisions remain ground
+only. Planar 2D fragments follow their mesh-plane rotation and foreshortening;
+`fragment_transforms()` exposes the same body pose to a 3D renderer. Optional
+fish-flop and flattening-drop reactions have finite lifetimes/contact rules.
+They do not register moving debris as damage targets.
+
 ## Compatibility
 
 Existing games do not need to migrate immediately. A game that does not use

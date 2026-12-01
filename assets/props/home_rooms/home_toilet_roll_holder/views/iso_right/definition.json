@@ -1,0 +1,67 @@
+{
+  "label": "Toalettpappersh\u00e5llare",
+  "span_m": 0.361,
+  "height_m": 0.142,
+  "fps": 10,
+  "parts": {
+    "bracket": {
+      "material": "metal",
+      "integrity": 2,
+      "detach": [
+        "roll"
+      ],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "roll": {
+      "material": "paper",
+      "integrity": 1,
+      "detach": [],
+      "effect": "paper_tear",
+      "terminal_state": "torn"
+    }
+  },
+  "model_3d": "home_toilet_roll_holder/home_toilet_roll_holder.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "bathroom",
+  "supports": [
+    "wall"
+  ],
+  "footprint_m": [
+    0.18,
+    0.1395
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.07452,
+      0
+    ],
+    "span_m": 0.361
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.09,
+      -0.082,
+      0.02
+    ],
+    [
+      0.09,
+      0.0575,
+      0.162
+    ]
+  ]
+}

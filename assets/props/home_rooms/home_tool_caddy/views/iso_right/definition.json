@@ -1,0 +1,67 @@
+{
+  "label": "St\u00e4dkorg",
+  "span_m": 0.608,
+  "height_m": 0.24,
+  "fps": 10,
+  "parts": {
+    "basket": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [
+        "bottles"
+      ],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    },
+    "bottles": {
+      "material": "plastic",
+      "integrity": 1,
+      "detach": [],
+      "effect": "plastic_crack",
+      "terminal_state": "cracked"
+    }
+  },
+  "model_3d": "home_tool_caddy/home_tool_caddy.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "utility",
+  "supports": [
+    "floor",
+    "bench"
+  ],
+  "footprint_m": [
+    0.32,
+    0.21
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      3.763477707252605e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667287826538086,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1104,
+      0
+    ],
+    "span_m": 0.608
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.16,
+      -0.105,
+      0.0
+    ],
+    [
+      0.16,
+      0.105,
+      0.24
+    ]
+  ]
+}

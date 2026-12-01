@@ -1,0 +1,86 @@
+{
+  "label": "Surfplatta",
+  "span_m": 0.494,
+  "height_m": 0.0205,
+  "fps": 10,
+  "parts": {
+    "case": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "screen": {
+      "material": "glass",
+      "integrity": 1,
+      "detach": [],
+      "effect": "glass_shatter"
+    }
+  },
+  "model_3d": "home_tablet/home_tablet.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.26,
+    0.18
+  ],
+  "light": {
+    "part": "screen",
+    "requires": [
+      "case",
+      "screen"
+    ],
+    "offset_m": [
+      0,
+      0.02,
+      0
+    ],
+    "color": [
+      0.3,
+      0.55,
+      1.0
+    ],
+    "power": 2.0,
+    "radius_m": 0.5
+  },
+  "projection": {
+    "right": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      4.371138828673793e-08
+    ],
+    "center": [
+      0,
+      0.009430000000000001,
+      0
+    ],
+    "span_m": 0.494
+  },
+  "view_id": "front",
+  "bounds_m": [
+    [
+      -0.13,
+      -0.09,
+      0.0
+    ],
+    [
+      0.13,
+      0.09,
+      0.0205
+    ]
+  ]
+}

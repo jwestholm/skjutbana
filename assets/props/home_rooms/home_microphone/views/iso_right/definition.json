@@ -1,0 +1,68 @@
+{
+  "label": "Bordsmikrofon",
+  "span_m": 0.589,
+  "height_m": 0.305,
+  "fps": 10,
+  "parts": {
+    "stand": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "fixed": true,
+      "terminal_state": "dented"
+    },
+    "mic": {
+      "material": "metal",
+      "integrity": 1,
+      "detach": [],
+      "effect": "metal_dent",
+      "terminal_state": "dented"
+    }
+  },
+  "model_3d": "home_microphone/home_microphone.glb",
+  "animation_3d": "break",
+  "authoring": "home_props.blend",
+  "room": "study",
+  "supports": [
+    "table",
+    "shelf",
+    "bench",
+    "sill"
+  ],
+  "footprint_m": [
+    0.15,
+    0.15
+  ],
+  "projection": {
+    "right": [
+      0.8384435772895813,
+      1.3437809087690766e-08,
+      0.5449883937835693
+    ],
+    "up": [
+      0.23667289316654205,
+      0.90078204870224,
+      -0.36411210894584656
+    ],
+    "center": [
+      0,
+      0.1426,
+      0
+    ],
+    "span_m": 0.589
+  },
+  "view_id": "iso_right",
+  "bounds_m": [
+    [
+      -0.075,
+      -0.075,
+      0.005
+    ],
+    [
+      0.075,
+      0.075,
+      0.31
+    ]
+  ]
+}
