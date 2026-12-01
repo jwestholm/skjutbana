@@ -18,6 +18,7 @@ desktop_preview: bool | None = None  # Set by App, not by offline policy fixture
 
 def projector_display_index(count: int | None = None) -> int | None:
     """Use the calibrated SDL display slot only while that topology exists."""
+    if os.environ.get('SKJUTBANA_DESKTOP_PREVIEW')=='1':return None
     import pygame
     from src.engine.settings import load_camera_calibration
     sizes=pygame.display.get_desktop_sizes()
@@ -39,6 +40,17 @@ def center_on_primary() -> None:
     from pygame._sdl2 import WINDOWPOS_CENTERED
     from src.engine.display_window import display_window
     display_window().position=WINDOWPOS_CENTERED  # SDL display zero, including nonzero desktop origins.
+
+
+def enter_desktop_preview(app, reason: str) -> None:
+    """Recover a visible window when HDMI exists but projection cannot be verified."""
+    global desktop_preview
+    import pygame
+    desktop_preview=True
+    center_on_primary()
+    pygame.mouse.set_visible(True)
+    app._sync_runtime_services(force=True)
+    print(f'[DISPLAY] Desktop preview on first screen: {reason}',flush=True)
 
 
 class DisplayGuard:

@@ -1,3 +1,29 @@
+## 2026-12-01 — Recover from a retained but invisible HDMI projector
+
+- The actual NVIDIA/XRandR desktop still reported HDMI-0 at 1024x768+1920+0
+  alongside the primary DP monitor even though startup calibration found no
+  projected markers. Display-count availability alone therefore selected an
+  invisible window at the saved projector position (2135,95).
+- A failed startup projector calibration now enters desktop preview, centres
+  the existing SDL window on display zero, shows the pointer and disables
+  physical scanning/reference waits. Later automatic window-move calibration
+  requests stay skipped in preview, so recovery does not repeat marker screens
+  or swallow keyboard/mouse events. The saved calibration is retained. A
+  successful projector startup remains on the projector. Explicit
+  `SKJUTBANA_DESKTOP_PREVIEW=1` bypasses the projector attempt entirely.
+- Validation: 11 desktop regressions plus 127 existing precision/calibration,
+  object-readiness and trench tests passed, as did the display-guard assertion
+  selftest. The new cases cover retained HDMI + failed calibration, stable
+  desktop recovery, successful physical startup and explicit preview override.
+  Logs: `/tmp/retained_hdmi_tests_20261201_hox3y55y/`.
+- Also exercised normal `python3 main.py` against the real retained two-display
+  topology: seven camera frames yielded no marker fit, then desktop fallback
+  occurred. XWinInfo confirmed the mapped 800x600 game window at (560,240),
+  fully inside the primary 1920x1080 monitor. Runtime PANG logs subsequently
+  showed mouse-simulated gameplay. This verifies window/input recovery, not
+  physical hit-detection accuracy. The app was left open for the user.
+  Runtime log: `/tmp/skjutbana_hdmi_recovery_20261201.log`.
+
 ## 2026-12-01 — Manual startup without a projector
 
 - App startup uses the calibrated SDL display slot only when its saved display

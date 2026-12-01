@@ -35,6 +35,30 @@ class Tests(unittest.TestCase):
             from src.engine.startup_calibration import AutoCalibration
             self.assertEqual(AutoCalibration().run(S(),'startup')['skipped'],'no_projector_display')
 
+    def test_retained_hdmi_falls_back_after_failed_startup_and_stays_visible(self):
+        from unittest.mock import Mock
+        from src.engine.startup_calibration import AutoCalibration
+        app=S(_sync_runtime_services=Mock());cal=AutoCalibration()
+        cal.pending_reason='startup'
+        with patch.object(displays,'desktop_preview',False),patch.object(displays,'center_on_primary') as center, \
+             patch('pygame.mouse.set_visible'),patch.object(cal,'run',return_value=dict(saved=False,error='no marker fit')):
+            result=cal.step(app)
+            self.assertTrue(result['desktop_fallback']);self.assertTrue(displays.desktop_preview)
+            center.assert_called_once();app._sync_runtime_services.assert_called_once_with(force=True)
+            with patch('pygame.display.get_desktop_sizes',return_value=[(1920,1080),(1024,768)]),patch('src.engine.settings.load_camera_calibration',return_value=CAL):
+                self.assertEqual(AutoCalibration().run(app,'window_moved')['skipped'],'desktop_preview')
+
+    def test_successful_projector_start_does_not_fall_back(self):
+        from unittest.mock import Mock
+        from src.engine.startup_calibration import AutoCalibration
+        cal=AutoCalibration();cal.pending_reason='startup'
+        with patch.object(cal,'run',return_value=dict(saved=True)),patch.object(displays,'enter_desktop_preview') as fallback:
+            self.assertTrue(cal.step(S())['saved']);fallback.assert_not_called()
+
+    def test_forced_desktop_overrides_retained_hdmi(self):
+        with patch.dict(os.environ,{'SKJUTBANA_DESKTOP_PREVIEW':'1'}):
+            self.assertIsNone(displays.projector_display_index())
+
     def test_projector_slot_and_uncalibrated_first_screen(self):
         with patch('pygame.display.get_desktop_sizes',return_value=[(1920,1080),(1024,768)]),patch('src.engine.settings.load_camera_calibration',return_value=CAL):
             self.assertEqual(displays.projector_display_index(),1)

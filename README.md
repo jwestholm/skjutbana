@@ -28,6 +28,9 @@ Vid vanlig start väljs den kalibrerade projektorskärmen om den finns i den
 anslutna skärmuppsättningen. Annars öppnas ett fönster på första skärmen för
 tangentbord och mus, utan automatisk kamerakalibrering eller ljusreferenser.
 Projektorns sparade kalibrering ändras inte av skrivbordsläget.
+Om grafikkortet behåller en osynlig HDMI-skärm flyttas spelet också tillbaka
+till första skärmen när projektorns startkalibrering misslyckas. Du kan även
+tvinga skrivbordsläge direkt med `SKJUTBANA_DESKTOP_PREVIEW=1 python3 main.py`.
 
 ## Kalibrering (första gången)
 

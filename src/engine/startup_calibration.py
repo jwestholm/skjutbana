@@ -94,6 +94,10 @@ class AutoCalibration:
             self.last_result = self.run(app, reason)
         except Exception as exc:   # never take the game down because of calibration
             self.last_result = dict(reason=reason, saved=False, error=f"{type(exc).__name__}: {exc}")
+        if reason=='startup' and not self.last_result.get('saved') and not self.last_result.get('skipped'):
+            from src.engine.display_guard import enter_desktop_preview
+            enter_desktop_preview(app,'projector startup calibration failed; saved calibration kept')
+            self.last_result['desktop_fallback']=True
         print(f"[AUTO-CALIBRATION] {self.last_result}", flush=True)
         return self.last_result
 
@@ -102,6 +106,9 @@ class AutoCalibration:
         from src.engine.display_guard import projector_display_index
         if projector_display_index() is None:
             return dict(reason=reason,saved=False,skipped='no_projector_display')
+        from src.engine.display_guard import desktop_preview
+        if desktop_preview is True:
+            return dict(reason=reason,saved=False,skipped='desktop_preview')
         _RUN_T0[0] = time.time()
         from src.engine.camera.aruco_calibrator import ArucoCalibrator
         from src.engine.camera.camera_manager import camera_manager
