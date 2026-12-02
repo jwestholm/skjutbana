@@ -100,6 +100,7 @@ CONSEQUENCES = {('aquarium', 'glass'): ('Vattenskada golv', 6500), ('washing_mac
                 ('basin_tap', 'tap'): ('Vattenskada badrum', 4500), ('toilet', 'cistern'): ('Vattenskada badrum', 4500),
                 ('fridge', 'case'): ('Förstörd mat', 800)}
 REPAIR_SHARE = .15
+FALL_SHARE = .35       # something that falls to the floor is damaged, not necessarily destroyed
 # Room surfaces ("ALLT ska gå att skjuta sönder"): (label, SEK per bullet hole) per room template.
 _WALL = {'living': ('Tapet', 150), 'bedroom': ('Tapet', 150), 'hall': ('Tapet', 150), 'study': ('Panelvägg', 250),
          'kitchen': ('Målad vägg', 150), 'bathroom': ('Kakelvägg', 350), 'utility': ('Målad vägg', 150)}
@@ -250,6 +251,26 @@ class DamageLedger:
         line = self._add(label + ' – hål', 'Reparation', sek, shot)
         if line:
             line.xy = xy
+        return [line] if line else []
+
+    def charge_fall(self, objects, spec, shot):
+        """A thing that fell (its support broke) is damaged: FALL_SHARE of its unbroken parts, one line.
+        If it later breaks on landing, the replacement only charges the rest (charged per object)."""
+        if not objects:
+            return []
+        kind = objects[0].metadata.get('prop_kind') or objects[0].metadata.get('sprite_kind')
+        values = part_values(kind, list(spec['parts']))
+        total = 0.
+        for obj in objects:
+            if obj.object_id in self.replaced or obj.part_id not in values:
+                continue
+            share = min(values[obj.part_id] * FALL_SHARE, values[obj.part_id] - self.charged.get(obj.object_id, 0))
+            if share > 0:
+                self.charged[obj.object_id] = self.charged.get(obj.object_id, 0) + share
+                total += share
+        line = self._add(item_price_and_name(kind)[1] + ' – nedfallen', 'Kedjereaktion', total, shot)
+        if line:
+            line.xy = getattr(getattr(objects[0], 'geometry', None), 'center', None); line.object_id = objects[0].object_id
         return [line] if line else []
 
     def sync(self, objects, specs, shot, action):

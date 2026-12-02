@@ -150,10 +150,14 @@ class PropEffects:
     def _fall_entity(self, objects):
         sample=objects[0];key=(sample.owner,sample.entity_id)
         active=[o for o in objects if o.active and not o.damage_model.depleted and not o.metadata.get('prop_released')]
+        # Already-broken pieces still drawn in place (e.g. a shot router body) must not hang in the air.
+        broken=[o for o in objects if o.damage_model.depleted and o.visible and not o.metadata.get('prop_released')]
         self._fallen.add(key)
-        if not active:return False
+        spec=_object_definition(sample)
+        for o in broken:self._release(o,spec)
         self.support_links.pop(sample.entity_id,None)
-        self._compound(active,_object_definition(sample),restorable=True)
+        if not active:return bool(broken)
+        self._compound(active,spec,restorable=True)
         self.manager._emit(sample,'prop.support_lost',payload=dict(cause='support',entity_id=sample.entity_id))
         return True
 

@@ -59,6 +59,16 @@ class LightTargetsGame:
     owns_hit_presentation = True
     illum_settle_s = 1.3   # engine scan starts after the object decision window
 
+    def illum_wants_measure(self,peak_ts):
+        """Engine hook: scan only when it decides something. A shot the object path already awarded needs
+        no pass; undecided -> wait (None); everything else (a pending wall/miss decision, or a peak this game
+        ignored, whose stray hole the reference must absorb) -> scan."""
+        if self._scan_wait is not None and abs(self._scan_wait['peak']-peak_ts)<.5:return True
+        if self.phase=='waiting' and self.active_peak is not None and abs(self.active_peak-peak_ts)<.5:return None
+        decided=self._object_decided
+        if decided is not None and abs(decided-peak_ts)<.5:return False
+        return True
+
     @property
     def illum_assist(self):
         """Engine scan after every shot (soft grey band, top -> bottom): finds holes in walls/floor/ceiling too."""
@@ -105,7 +115,7 @@ class LightTargetsGame:
         self.art = None
         self.items = []
         self._challenge=None
-        self._variety_entities=set();self._live_mono=None;self._scan_wait=None;self._scan_seq=0;self._known_holes=[]
+        self._variety_entities=set();self._live_mono=None;self._scan_wait=None;self._object_decided=None;self._scan_seq=0;self._known_holes=[]
         # Score = what the damage costs, in kronor (game rule, see pang_damage.py).
         self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[]
         self.broken_ids = set()
@@ -359,6 +369,8 @@ class LightTargetsGame:
             self._challenge=deepcopy((self.art.room_spec,self.items))
         self._variety_entities=set()
         self.layout_id+=1;self.manager=ObjectManager();self.broken_ids=set();self.effect_sides={}
+        self._fallen_pending=[];self._fall_charged=set()
+        self.manager.events.subscribe(lambda e:self._fallen_pending.append(e.payload.get('entity_id')) if e.event_type=='prop.support_lost' else None)
         w=self.viewport.w
         width_cm=max(1,float(load_range_projection_settings().get('viewport_physical_width_cm',90)))
         touch=2.25*w/(width_cm*10)
@@ -460,6 +472,7 @@ class LightTargetsGame:
             self._scan_wait=dict(sid=sid,peak=float(result.get('peak_ts') or self.active_peak or 0.),result=result,
                                  hypothesis=hypothesis,outcome=outcome,deadline=time.monotonic()+5.5)
             return
+        self._object_decided=float(result.get('peak_ts') or self.active_peak or 0.)  # awarded without a scan
         self._finish(outcome, sid, result, hypothesis)
 
     def _poll_scan(self):
@@ -631,6 +644,12 @@ class LightTargetsGame:
         if not getattr(self.art,'shared_props',False):return
         ledger=self.ledgers[self.player]
         new=ledger.sync(self.manager.objects,self.art.objects,self.used[self.player],'Kedjereaktion')
+        fallen,self._fallen_pending=list(getattr(self,'_fallen_pending',[])),[]
+        for entity in fallen:
+            if entity is None or entity in self._fall_charged:continue
+            self._fall_charged.add(entity)
+            objs=[o for o in self.manager.objects if o.entity_id==entity and o.metadata.get('sprite_kind') in self.art.objects]
+            if objs:new+=ledger.charge_fall(objs,self.art.objects[objs[0].metadata['sprite_kind']],self.used[self.player])
         if not new:return
         points=sum(line.sek for line in new);self.scores[self.player]=ledger.total
         self._add_popups(new,None)

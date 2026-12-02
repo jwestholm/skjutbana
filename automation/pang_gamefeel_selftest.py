@@ -117,6 +117,27 @@ class Tests(unittest.TestCase):
         with patch('content.games.light_targets_game.audio_peak_detector.play_feedback',return_value={'status':'DISPATCHED'}) as play:
             g.on_frame_presented(time.time())
         self.assertEqual(play.call_args.kwargs['cue'],'glass');self.assertGreater(play.call_args.kwargs['holdoff_s'],0)
+    def test_shelf_collapse_charges_fallen_things_and_drops_broken_ones(self):
+        g=self.game;self.room('study');links=g.art.effects.support_links
+        shelf=next((src for ent,srcs in links.items() for src in srcs if 'bookcase' in src),None)
+        if shelf is None:self.skipTest('nothing on the bookcase in this layout')
+        riders=[ent for ent,srcs in links.items() if shelf in srcs]
+        broken=next(o for o in g.manager.objects if o.entity_id==riders[0])
+        g.manager.apply_environment_damage(broken.object_id,1000.,cause='test');g.art.effects.flush()
+        self.assertTrue(broken.damage_model.depleted)
+        g.manager.apply_environment_damage(shelf,1000.,cause='test');g.art.effects.flush()
+        # The already-broken piece falls with the others instead of hanging in the air.
+        self.assertTrue(broken.metadata.get('prop_released'))
+        g.phase='result';g._sync_destruction_goal()
+        fallen=[l for l in g.ledgers[0].lines if l.item.endswith('nedfallen')]
+        self.assertTrue(fallen);self.assertTrue(all(l.action=='Kedjereaktion' and l.sek>0 for l in fallen))
+        before=g.ledgers[0].total;g._sync_destruction_goal();self.assertEqual(g.ledgers[0].total,before)
+    def test_scan_runs_only_when_it_decides_something(self):
+        g=self.game;self.room('kitchen')
+        g._scan_wait=dict(peak=100.);self.assertIs(g.illum_wants_measure(100.2),True);g._scan_wait=None
+        g.phase='waiting';g.active_peak=200.;self.assertIsNone(g.illum_wants_measure(200.1))
+        g.phase='result';g._object_decided=300.;self.assertIs(g.illum_wants_measure(300.1),False)
+        self.assertIs(g.illum_wants_measure(400.),True)   # a peak the game ignored: let the reference absorb it
     def test_every_shot_is_played(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen')
         g.used[0]=2;g.phase='result';g.last_outcome='HIT'

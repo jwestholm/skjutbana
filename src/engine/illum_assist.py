@@ -38,6 +38,7 @@ LATENCY_S = 0.14          # a drawn change appears in frames received ~140 ms la
 SETTLE_AFTER_PEAK_S = 0.8
 QUIET_FOR_REFERENCE_S = 2.0
 RECOVERY_S = 0.4
+DECISION_WAIT_S = 4.0     # max wait for a game's illum_wants_measure decision
 TOP_K = 3
 # Minimum blob mass (sum of relative darkening).  2026-11-26 live run scan2: projected test holes 3.7-9.7 (p10-p90),
 # residue at earlier holes after a reference update <= 0.7 (area 2-6 px) -> 15/20 audio-only controls "found" a hole
@@ -219,6 +220,25 @@ class IllumAssist:
         settle = getattr(_game(self._scene), "illum_settle_s", None) or (OBJECT_SETTLE_S if m == "objects" else SETTLE_AFTER_PEAK_S)
         if not self.pending or now - self.pending[0]["peak_ts"] < settle:
             return
+        # Optional game hook: a shot the game already decided needs no pass (the band only shows when it
+        # decides something). None = not decided yet: wait, bounded. The opaque band makes the lit
+        # composite independent of game content, so a skipped pass leaves the reference valid; the hole
+        # reappears as "new" in the next pass and the game drops it as already decided.
+        wants = getattr(_game(self._scene), "illum_wants_measure", None)
+        if callable(wants):
+            try:
+                want = wants(self.pending[0]["peak_ts"])
+            except Exception:
+                want = True
+            if want is None and now - self.pending[0]["peak_ts"] < DECISION_WAIT_S:
+                return
+            if want is False:
+                with self._lock:
+                    self.results.append(dict(kind="skipped", mode=m, peak_ts=self.pending[0]["peak_ts"], ts=now))
+                    del self.results[:-500]
+                    self.seq += 1
+                self.pending.clear()
+                return
         shot = self.pending.pop(0)
         self.pending.clear()                                       # one measurement per burst
         info = dict(kind="measure", mode=m, vp=vp, peak_ts=shot["peak_ts"])
