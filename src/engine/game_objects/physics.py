@@ -94,7 +94,7 @@ class DebrisBody:
 
 class DebrisPhysics:
     """Bounded fixed-step ground/contact simulation; one world per game scene."""
-    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.,surface_height=None,surface_heights=None):
+    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.,surface_height=None,surface_heights=None,settle_after_s=3.,force_sleep_after_s=5.):
         if not math.isfinite(step) or step<=0:raise ValueError('positive step required')
         if not math.isfinite(gravity) or gravity<0 or not math.isfinite(time_scale) or time_scale<=0:raise ValueError('finite gravity and positive time scale required')
         self.ground_height=ground_height or (lambda x,z:0.)
@@ -102,6 +102,10 @@ class DebrisPhysics:
         # Optional batch form of surface_height(x,z,ceiling) -> heights for arrays;
         # it must return exactly the same values, it only removes per-point overhead.
         self.surface_heights=surface_heights if surface_height else None
+        # Thin shards can chatter forever on a narrow support edge (window sill). After
+        # settle_after_s of simulated time a body is damped hard, after force_sleep_after_s it
+        # sleeps, so a reaction always completes (decorative motions get their own duration).
+        self.settle_after_s=float(settle_after_s);self.force_sleep_after_s=float(force_sleep_after_s)
         self.gravity=float(gravity);self.time_scale=float(time_scale)
         self.step=float(step);self.max_bodies=int(max_bodies);self.bodies={}
         self._accumulator=0.;self.elapsed=0.;self.dropped_time=0.
@@ -109,7 +113,7 @@ class DebrisPhysics:
     def add(self,body:DebrisBody):
         if body.body_id in self.bodies:raise ValueError('duplicate debris id: '+body.body_id)
         if len(self.bodies)>=self.max_bodies:raise OverflowError('debris budget exhausted')
-        body._support_ceiling=float(body.corners()[:,1].min())+.02
+        body._support_ceiling=float(body.corners()[:,1].min())+.02;body._born=self.elapsed
         self.bodies[body.body_id]=body;return body
 
     def remove_instance(self,instance_id):
@@ -124,7 +128,7 @@ class DebrisPhysics:
             if self.surface_heights:self._step_batched(self.step)
             else:
                 for b in tuple(self.bodies.values()):
-                    self._motion(b)
+                    self._motion(b);self._settle(b,self.step)
                     if not b.sleeping:self._advance(b,self.step)
             self._accumulator-=self.step;self.elapsed+=self.step
 
@@ -158,6 +162,18 @@ class DebrisPhysics:
             b.set_contact_points(b._local_corners*stretch)
             b.velocity*=.25;b.angular_velocity[:]=0.;b.restitution=0.
 
+    def _settle(self,b,dt):
+        if b.sleeping:return
+        age=self.elapsed-getattr(b,'_born',self.elapsed)
+        if b.metadata.get('motion')=='fish_flop':age-=8.5  # flops are a timed decoration
+        if age<self.settle_after_s:return
+        if age>=self.force_sleep_after_s:
+            # Put it down on what is below it rather than freezing it in mid-bounce.
+            points=b.corners();gap=float((points[:,1]-self.heights(b,points,float(points[:,1].max())+.004)).min())
+            if gap>0:b.position[1]-=gap
+            b.sleeping=True;b.velocity[:]=0.;b.angular_velocity[:]=0.;return
+        b.velocity*=math.exp(-6.*dt);b.angular_velocity*=math.exp(-10.*dt)
+
     def _step_batched(self,dt):
         """Same step as motion+advance per body, with ONE support query.
 
@@ -167,7 +183,7 @@ class DebrisPhysics:
         """
         awake=[]
         for b in tuple(self.bodies.values()):
-            self._motion(b)
+            self._motion(b);self._settle(b,dt)
             if not b.sleeping:awake.append(b)
         if not awake:return
         states=[self._integrate(b,dt) for b in awake]

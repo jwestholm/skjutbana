@@ -48,6 +48,16 @@ class PhysicsTests(unittest.TestCase):
             results.append(b.matrix())
         for r in results[1:]:np.testing.assert_allclose(r,results[0],atol=1e-9)
 
+    def test_chattering_shard_is_put_down_and_slept(self):
+        # Regression 2026-12-02: window shards bounced forever on a narrow sill and blocked the next shot.
+        edge=lambda x,z,ceiling=float('inf'):.7 if x<0 and .7<=ceiling else 0.
+        w=DebrisPhysics(surface_height=edge);b=w.add(DebrisBody('shard',[0.,1.2,0.],[.04,.002,.03],velocity=[0.,0.,0.],angular_velocity=[30.,5.,20.]))
+        b.restitution=.95
+        for _ in range(60*7):w.update(1/60)
+        self.assertTrue(b.sleeping)
+        points=b.corners();gap=float((points[:,1]-w.heights(b,points,float(points[:,1].max())+.004)).min())
+        self.assertLess(abs(gap),.003)
+
     def test_budget_identity_and_large_dt_are_explicit(self):
         w=DebrisPhysics(max_bodies=1);w.add(DebrisBody('one',[0,1,0],[.1,.1,.1]))
         with self.assertRaises(ValueError):w.add(DebrisBody('one',[0,1,0],[.1,.1,.1]))
