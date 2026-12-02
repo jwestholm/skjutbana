@@ -342,10 +342,21 @@ class IllumAssist:
             top, left = oy + ry, int(round(ox + rx))
             surf = info.get("surface")
             band = info.get("band", SCAN_BAND) * rh
-            centre = top - band / 2 + (rh + band) * min(1.0, t / info.get("scan_s", SCAN_S))
+            u = min(1.0, t / info.get("scan_s", SCAN_S))
+            # The band actually drawn, per frame: the lit composite uses these, not the schedule, so a stalled
+            # main loop (live 2026-12-02: up to 1.4 s under memory pressure) cannot fake holes at the band edge.
+            info.setdefault("_draws", []).append((now, u))
+            centre = top - band / 2 + (rh + band) * u
             soft = SCAN_SOFT * band
             y0, y1 = int(max(top, centre - band / 2)), int(min(top + rh, centre + band / 2))
+            if surf is None:
+                # flat part in one fill; only the soft edges row by row
+                fy0, fy1 = int(max(y0, np.ceil(centre - band / 2 + soft))), int(min(y1, np.floor(centre + band / 2 - soft)))
+                if fy1 > fy0:
+                    pygame.draw.rect(screen, (LEVEL, LEVEL, LEVEL), (left, fy0, int(rw), fy1 - fy0))
             for y in range(y0, y1):
+                if surf is None and fy0 <= y < fy1:
+                    continue
                 d = band / 2 - abs(y + 0.5 - centre)           # distance inside the band edge
                 a = 1.0 if d >= soft else max(0.0, d / soft)
                 a = a * a * (3 - 2 * a)                          # smoothstep
@@ -442,6 +453,9 @@ class IllumAssist:
         out.pop("_dist", None)
         out.pop("_alpha", None)
         out.pop("_shape_surf", None)
+        draws = out.pop("_draws", None)
+        if draws and len(draws) > 1:
+            out["max_draw_gap_ms"] = round(1000 * max(b[0] - a[0] for a, b in zip(draws, draws[1:])), 1)
         try:
             crop = self.ref_crop or _viewport_crop(info["vp"], frames[0].frame_bgr.shape if frames else None)
             if crop is None or len(frames) < 3:
@@ -626,6 +640,12 @@ def _composite(info, frames, crop):
         flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rh
         scan_s = info.get("scan_s", SCAN_S)
         centre = ry - band / 2 + (rh + band) * np.clip(rt / scan_s, 0, 1)   # game y of the band centre
+        draws = info.get("_draws")
+        if draws and info.get("focus") is None:
+            # where the band really was when each frame was rendered (last draw before it), not the schedule
+            dts = np.array([d[0] for d in draws]);us = np.array([d[1] for d in draws])
+            idx = np.searchsorted(dts, rt + t0, side="right") - 1
+            centre = np.where(idx >= 0, ry - band / 2 + (rh + band) * us[np.clip(idx, 0, None)], -1e9)
         gy = _game_y_map(crop)
         region = None
         if info.get("rect") is not None:

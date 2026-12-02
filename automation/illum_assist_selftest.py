@@ -279,6 +279,44 @@ def main():
         a.ref = bad.astype(np.float32)                    # as an older build accepted it (frames dropped at start)
         checks = [run(a, "reference_check", 520.0 + 10 * k) for k in range(3)]
         assert a.ref_checked and checks[-1]["valid"] and checks[-1]["n_holes"] == 0, checks     # repaired, ready
+        # A stalled main loop: the band stays drawn where it was for 0.5 s while the schedule moves on (live
+        # 2026-12-02, memory pressure, main_ack up to 1.4 s -> a row of false holes). The draw log keeps it right.
+        content = np.full((H, W), 200.0, np.float32)
+        for cy in range(15, H, 30):
+            for cx in range(15, W, 30):
+                cv2.circle(content, (cx, cy), 2, 20.0, -1)
+        def stalled_frames(rng, t0, fps=25, stall=(0.4, 0.9)):
+            out, draws = [], []
+            band = ia.SCAN_BAND * H
+            for k in range(int((ia.SCAN_S + 0.1) * fps)):
+                rt = k / fps
+                drawn = stall[0] if stall[0] <= rt < stall[1] else rt
+                u = min(1.0, drawn / ia.SCAN_S)
+                draws.append((t0 + rt, u))
+                c = -band / 2 + (H + band) * u
+                g = content.copy()                              # bright game content with text-like dark marks
+                yy = np.arange(H)[:, None]
+                g = np.where(np.abs(yy - c) <= band / 2, 150.0, g)
+                g = (g + rng.normal(0, 2, g.shape)).clip(0, 255).astype(np.uint8)
+                cv2.circle(g, (100, 100), 2, 10, -1)
+                out.append(S(frame_bgr=np.dstack([g, g, g]), timestamp=t0 + rt + ia.LATENCY_S))
+            return out, draws
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        run(a, "reference", 600.0)
+        run(a, "reference_check", 610.0)
+        fr, draws = stalled_frames(np.random.default_rng(620), 620.0)
+        a._process(dict(kind="measure", mode="scan", vp=VP, t0=620.0, peak_ts=620.0, _draws=draws), fr)
+        r = a.results[-1]
+        assert r["n_holes"] == 0 and r["max_draw_gap_ms"] < 100, r     # no false holes (rows the band skipped
+        #                                                                after the stall make it invalid -> UNKNOWN)
+        b = ia.IllumAssist()
+        b.ref_crop = (0, 0, W, H)
+        run(b, "reference", 600.0)
+        run(b, "reference_check", 610.0)
+        fr, _ = stalled_frames(np.random.default_rng(620), 620.0)
+        b._process(dict(kind="measure", mode="scan", vp=VP, t0=620.0, peak_ts=620.0), fr)
+        assert b.results[-1]["n_holes"] > 0, b.results[-1]               # the schedule alone: false holes
         # too few frames -> error, never a hole
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)
