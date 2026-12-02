@@ -112,6 +112,14 @@ class Tests(unittest.TestCase):
         with patch.object(illum_assist,'results_since',return_value=(5,[])),patch.object(illum_assist,'working_on',return_value=True):
             g._poll_scan()
         self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'UNKNOWN')
+    def test_no_skjut_while_own_sound_blocks_shot_input(self):
+        from content.games.light_targets_game import audio_peak_detector,PRE_SETTLE_S
+        g=self.game;self.room('kitchen');g._arm_shot()
+        g.phase='settling';g.presented_ts=time.time();g.presented_mono=time.monotonic()-PRE_SETTLE_S-.1
+        with patch.object(audio_peak_detector,'_input_holdoff_until',time.time()+5.):
+            g.update(0);self.assertEqual(g.phase,'settling')
+        with patch.object(audio_peak_detector,'_input_holdoff_until',time.time()-1.):
+            g.update(0);self.assertEqual(g.phase,'live')
     def test_invalid_scan_is_not_a_miss(self):
         # Live 2026-12-02: a pass with 2 lit frames (invalid) but the right hole -> the rug hit was called MISS.
         from unittest.mock import patch

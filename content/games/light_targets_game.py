@@ -627,7 +627,7 @@ class LightTargetsGame:
         if self.phase=='ambient' and now-self.phase_at>=1.2 and getattr(self.art,'reaction_complete',lambda:True)():
             self.phase='settling';self.phase_at=now;self.presented_ts=None;self.presented_mono=None
             self._render_key=None
-        if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready):
+        if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active():
             self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
         elif self.phase == 'waiting' and self._scan_wait is not None:
             self._poll_scan()
@@ -643,6 +643,11 @@ class LightTargetsGame:
             elif not any(o.active for o in self.manager.objects):self._next_target()
             else:self._arm_shot()
         return None
+
+    def _sound_holdoff_active(self):
+        """Never show SKJUT! while our own crash sound still blocks shot input (a real shot would be dropped)."""
+        try:return time.time()<float(getattr(audio_peak_detector,'_input_holdoff_until',0.) or 0.)
+        except Exception:return False
 
     def _result_dwell(self):
         if self.last_outcome=='MISS':return .65
