@@ -151,6 +151,16 @@ class Tests(unittest.TestCase):
         with patch.object(illum_assist,'ref',None):
             g.update(0);self.assertEqual(g.phase,'settling')                 # still taking its reference
             g.phase_at-=g.SCAN_READY_MAX_S;g.update(0);self.assertEqual(g.phase,'live')   # but never forever
+    def test_arrow_keys_browse_rooms(self):
+        g=self.game;key=lambda k:g.handle_event(pygame.event.Event(pygame.KEYDOWN,key=k))
+        ids=[r['id'] for r in g.art.rooms];g.phase='intro'
+        key(pygame.K_RIGHT);first=g._forced_room['id'];key(pygame.K_RIGHT);second=g._forced_room['id']
+        self.assertEqual(ids.index(second),(ids.index(first)+1)%len(ids));self.assertIn('Rum:',g.feedback)
+        g.start();self.assertEqual(g.art.room_id,second);self.assertIsNone(g._forced_room)
+        g.phase='live';g.active_shot=None;key(pygame.K_LEFT)                  # before the first shot: switch now
+        self.assertEqual(g.art.room_id,first);self.assertTrue(g.items)
+        g.used[0]=1;g.phase='live';key(pygame.K_RIGHT)                        # after a shot: stays
+        self.assertEqual(g.art.room_id,first);self.assertIn('före första skottet',g.feedback)
     def test_invalid_scan_is_not_a_miss(self):
         # Live 2026-12-02: a pass with 2 lit frames (invalid) but the right hole -> the rug hit was called MISS.
         from unittest.mock import patch

@@ -158,6 +158,7 @@ class LightTargetsGame:
         self.sound_enabled = True
         try:self._light=int(os.environ.get('SKJUTBANA_PANG_LIGHT','0'))
         except ValueError:self._light=0
+        self._forced_room=None
         try:self._color=int(os.environ.get('SKJUTBANA_PANG_COLOR','0'))
         except ValueError:self._color=0
         self._sounds = {};self._crash=None;self._crash_key=None
@@ -259,6 +260,10 @@ class LightTargetsGame:
 
     def _choose_room_layout(self):
         if not self.art.rooms:return self._choose_layout()
+        forced,self._forced_room=self._forced_room,None
+        if forced is not None:
+            self.art.select_room(forced);items=self._choose_layout()
+            if items:return items
         recent=self._recent_rooms
         # Prefer another template, then an unused furnishing, then oldest use.
         candidates=sorted(self.art.rooms,key=lambda r:(
@@ -385,7 +390,7 @@ class LightTargetsGame:
     def _next_target(self):
         # A fresh room is created at a new player/cleared room, not on every shot.
         object_hit_registry_v2223.cancel_object_queries(self.owner,'light_targets_new_room')
-        if self.players==2 and self.player==1 and self._challenge is not None:
+        if self.players==2 and self.player==1 and self._challenge is not None and self._forced_room is None:
             room,self.items=deepcopy(self._challenge)
             self.art.select_room(room)
         else:self.items=self._choose_room_layout()
@@ -760,6 +765,8 @@ class LightTargetsGame:
                     for variants in self._crash.sounds.values():
                         for sound in variants:sound.stop()
             return None
+        if event.key in (pygame.K_LEFT,pygame.K_RIGHT):
+            self._browse_room(1 if event.key==pygame.K_RIGHT else -1);return None
         if self.phase in ('intro', 'finished', 'unsupported'):
             if getattr(self.art,'shared_props',False) and event.key in (pygame.K_PLUS,pygame.K_EQUALS,pygame.K_KP_PLUS,pygame.K_MINUS,pygame.K_KP_MINUS):
                 delta=-5. if event.key in (pygame.K_MINUS,pygame.K_KP_MINUS) else 5.
@@ -771,6 +778,25 @@ class LightTargetsGame:
         return None
 
     POPUP_S=1.4
+    ROOM_SV={'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}
+
+    def _browse_room(self,step):
+        """← / → (Jimmy 2026-12-02): pick the room. Before a round it is used when the round starts; in play it
+        switches at once while the current player has not fired in this room yet."""
+        rooms=list(getattr(self.art,'rooms',None) or [])
+        if not rooms:return
+        ids=[r['id'] for r in rooms];cur=(self._forced_room or {}).get('id') or getattr(self.art,'room_id',None)
+        room=rooms[((ids.index(cur) if cur in ids else -1)+step)%len(rooms)]
+        name=self.ROOM_SV.get(room.get('template'),room.get('template'))
+        if self.phase in ('intro','finished','unsupported'):
+            self._forced_room=room;self.art.select_room(room);self._intro_preview=self.art.background
+            self.phase='intro' if self.phase=='unsupported' else self.phase
+            self.feedback=f'Rum: {name}';self._render_key=None;return
+        if self.phase in ('ambient','settling','live') and self.active_shot is None and self.used[self.player]==0:
+            self._forced_room=room
+            if self.player==0:self._challenge=None             # player 2 gets the room player 1 chose
+            self._next_target();self._render_key=None;self.feedback=f'Rum: {name}';return
+        self.feedback='Byt rum med pilarna före första skottet';self._render_key=None
     SOUND_HOLDOFF_S=.35
 
     def _play_chain_sounds(self,lines):
@@ -860,7 +886,7 @@ class LightTargetsGame:
         if self.phase in ('intro', 'finished', 'unsupported'):
             title = 'PANG! • HA SÖNDER RUMMET' if self.phase == 'intro' else ('KLART! ' + ' / '.join(f'Spelare {i+1}: {self.scores[i]}' for i in range(self.players)))
             if self.phase == 'unsupported': title = self.feedback
-            if self.phase=='finished' and self.items:
+            if self.phase=='finished' and self.items and self._forced_room is None:
                 self.art.render(surf,self.items,self.broken_ids,effect_sides=self.effect_sides)
             else:
                 preview=getattr(self,'_intro_preview',None)
@@ -877,10 +903,12 @@ class LightTargetsGame:
             lines=[('PANG!' if self.phase=='intro' else title,self.big,(245,245,245)),
                    (f'{self.shots_per_player} skott – gör så dyr skada som möjligt',self.font,(245,245,245)),
                    (f'{self.players} spelare · ENTER eller klick för att starta',self.font,(80,205,225))]
+            if self._forced_room is not None:
+                lines.append((f'Rum: {self.ROOM_SV.get(self._forced_room.get("template"),"?")}   (pilarna byter)',self.font,(245,225,120)))
             cy=self.viewport.h//2-65
             for i,(text,font,color) in enumerate(lines):
                 rendered=font.render(text,True,color);surf.blit(rendered,rendered.get_rect(center=(self.viewport.w//2,cy+i*44)))
-            hint=self.font.render('1 / 2 spelare   ·   − / + avstånd   ·   M ljud   ·   ESC tillbaka',True,(210,215,215))
+            hint=self.font.render('1 / 2 spelare   ·   pilar: rum   ·   − / + avstånd   ·   M ljud   ·   ESC tillbaka',True,(210,215,215))
             surf.blit(hint,hint.get_rect(center=(self.viewport.w//2,self.viewport.h-38)))
         else:
             self.art.render(surf,self.items,self.broken_ids,self._effect_ids if self.phase=='result' else (),effect_frame,self.effect_sides)
@@ -908,7 +936,7 @@ class LightTargetsGame:
                 big=self._popup_fonts[1];label=big.render('SKJUT!',True,(255,255,255));label.set_alpha(round(255*min(1.,k*1.6)))
                 surf.blit(label,label.get_rect(center=(self.viewport.w//2,32)))
             if self._uses_glow() and self.phase=='settling':status='VISA MÅLEN – '+{'show_targets':'titta på målen','ready':'referens klar','measuring':'mäter','no_frames':'kamerabilder saknas'}.get(self._glow_state,'väntar på stabil mätbild')
-            if self.art.rooms and self.phase!='result':status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}.get(self.art.room_template,self.art.room_template)
+            if self.art.rooms and self.phase!='result':status+=' • '+self.ROOM_SV.get(self.art.room_template,self.art.room_template)
             if getattr(self.art,'shared_props',False) and self.phase!='result':status+=f' • {"skala " if self.art.room_spec.get("camera") else ""}{self.art.distance_m:g} m'
             if self.phase=='live' and self.last_outcome:status+=' • senast '+{'HIT':'TRÄFF','MISS':'MISS','UNKNOWN':'OSÄKERT'}[self.last_outcome]
             surf.blit(self.font.render(header,True,text),(18,4))
