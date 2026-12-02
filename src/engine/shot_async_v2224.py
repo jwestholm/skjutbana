@@ -1141,9 +1141,13 @@ def install_v2224_runtime(AppClass: Any) -> None:
                     if event.type == getattr(pygame, 'WINDOWMOVED', -1):
                         from src.engine.startup_calibration import auto_calibration, MOVE_DEBOUNCE_S
                         auto_calibration.request('window_moved', delay_s=MOVE_DEBOUNCE_S)
+                    from src.engine.screensaver import screensaver
                     if event.type == AUTOMATION_EVENT:
+                        screensaver.poke()
                         self._handle_automation_event(event)
                         continue
+                    if screensaver.consume(event):
+                        continue        # this input only woke the menu from the screensaver
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_F9:
                         # Board audit (measurement only): white board photo -> new holes vs engine decisions.
                         from src.engine.board_audit import board_audit
@@ -1173,6 +1177,8 @@ def install_v2224_runtime(AppClass: Any) -> None:
                 from src.engine import display_floor
                 display_floor.apply(self.screen, self.scene)
                 precision_flash.render_hook(self.screen,self.scene)
+                from src.engine.screensaver import screensaver
+                screensaver.render(self.screen, self.scene)        # menus only, after the brightness step
                 if render_history is not None or render_mask is not None:
                     render_flip_start=time.monotonic()
                 _stall.mark('overlays')

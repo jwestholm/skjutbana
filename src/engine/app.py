@@ -185,9 +185,13 @@ class App:
                     self.quit()
                     break
 
+                from src.engine.screensaver import screensaver
                 if event.type == AUTOMATION_EVENT:
+                    screensaver.poke()
                     self._handle_automation_event(event)
                     continue
+                if screensaver.consume(event):
+                    continue        # this input only woke the menu from the screensaver
 
                 switch = self.scene.handle_event(event)
                 if switch:
@@ -206,6 +210,8 @@ class App:
             self.scene.render(self.screen)
             from src.engine import display_floor
             display_floor.apply(self.screen, self.scene)
+            from src.engine.screensaver import screensaver
+            screensaver.render(self.screen, self.scene)
             pygame.display.flip()
 
         if self._exit_guard is not None:

@@ -716,6 +716,21 @@
           },
           {
             "kind": "item",
+            "id": "screensaver_settings",
+            "type": "screensaver_settings",
+            "title": "Skärmsläckare",
+            "description": "Bilder i menyerna när ingen gör något (t.ex. Karolinermålarens tavlor).\nPå/av, väntetid och visningstid; bilderna listas i en lokal json-fil.",
+            "path": "",
+            "preview": "assets/settings.png",
+            "fit": "contain",
+            "bg_color": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "item",
             "id": "visual_hits_settings",
             "type": "visual_hits_settings",
             "title": "Visuella träffar",

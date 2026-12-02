@@ -70,6 +70,10 @@ def build_scene_from_item(item: MenuItem, return_menu_state: dict | None = None)
         from src.engine.scenes.display_settings import DisplaySettingsScene
         return _wrap(DisplaySettingsScene(bg_color=item.bg_color), item, return_menu_state)
 
+    if item.type == "screensaver_settings":
+        from src.engine.scenes.screensaver_settings import ScreensaverSettingsScene
+        return _wrap(ScreensaverSettingsScene(bg_color=item.bg_color), item, return_menu_state)
+
     if item.type == "visual_hits_settings":
         from src.engine.scenes.visual_hits_settings import VisualHitsSettingsScene
         return _wrap(VisualHitsSettingsScene(bg_color=item.bg_color), item, return_menu_state)

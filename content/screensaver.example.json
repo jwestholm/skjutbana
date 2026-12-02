@@ -1,0 +1,15 @@
+{
+  "_help": "Skärmsläckare i menyerna. Kopiera till /data/skjutbana/screensaver/screensaver.json (eller sätt SKJUTBANA_SCREENSAVER_CONFIG) och lägg till egna bilder. file: absolut sökväg eller relativ till json-filen. frame: gold, wood, black, white, silver, none eller [r, g, b]. Filen läses om automatiskt när den ändras. Inställningar > Skärmsläckare ändrar enabled/idle_s/show_s.",
+  "enabled": true,
+  "idle_s": 60,
+  "show_s": 20,
+  "fade_s": 5,
+  "background": [0, 0, 0],
+  "margin": 0.05,
+  "frame_width": 0.075,
+  "show_titles": false,
+  "images": [
+    {"file": "min_tavla.jpg", "frame": "gold", "title": "Min tavla"},
+    {"file": "/hem/till/annan_bild.png", "frame": [60, 40, 30], "frame_width": 0.05}
+  ]
+}
