@@ -266,6 +266,14 @@ class HomeRoomArt:
             self._refresh_meshes()
         else:refresh_prop_visible_shapes(manager.objects)
 
+    def visible_object_at(self,x,y):
+        """object_id whose rendered surface owns this exact pixel (camera rooms), else None."""
+        m=self._meshes
+        if m is None or getattr(m,'id_buffer',None) is None:return None
+        xi,yi=int(x),int(y);h,w=m.id_buffer.shape
+        if not(0<=xi<w and 0<=yi<h):return None
+        code=int(m.id_buffer[yi,xi]);return next((oid for oid,c in m.object_codes.items() if c==code),None) if code else None
+
     def surface_at(self,x,y):
         """'wall' | 'floor' | 'ceiling' for an uncovered room-plate pixel, else None (game rule input)."""
         if not self.room_spec.get('camera') or self._meshes is None or getattr(self._meshes,'id_buffer',None) is None:return None

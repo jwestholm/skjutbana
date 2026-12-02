@@ -23,6 +23,7 @@ from content.games.light_room_art import LightRoomArt
 from content.games.home_room_art import room_art
 from content.games.light_room_audio import build_sounds
 from content.games.pang_damage import DamageLedger, fmt_sek, invoice_rows
+from content.games.pang_sounds import PangSounds, material_key
 
 BACKGROUND = (255, 255, 192)
 PALETTE = ((160, 240, 205), (150, 240, 245), (220, 245, 150))
@@ -123,7 +124,7 @@ class LightTargetsGame:
         self._history_loaded=False
         self.ready_wall_ts = None
         self.sound_enabled = True
-        self._sounds = {}
+        self._sounds = {};self._crash=None;self._crash_key=None
         self._cue = None
         self._sfx = None
         self._clear_bonus = 0
@@ -137,6 +138,8 @@ class LightTargetsGame:
         self.art = room_art(self.viewport.size,natural=self._uses_glow())
         self._load_room_history()
         self._sounds = build_sounds()
+        try:self._crash=PangSounds()
+        except Exception:self._crash=None
         event_bus.subscribe(self._on_object_event)
         hit_input.subscribe(self._on_hit)
         self._subscribed = True
@@ -146,6 +149,9 @@ class LightTargetsGame:
         for sound in self._sounds.values():
             sound.stop()
         self._sounds.clear()
+        if getattr(self,'_crash',None) is not None:
+            for variants in self._crash.sounds.values():
+                for sound in variants:sound.stop()
         object_hit_registry_v2223.cancel_object_queries(self.owner, 'light_targets_exit')
         if self._subscribed:
             event_bus.unsubscribe(self._on_object_event)
@@ -412,9 +418,12 @@ class LightTargetsGame:
         if self.phase=='result' and self._reaction_visible and not self._reaction_presented:
             self._reaction_presented=True  # simulated preview has no scanner snapshot
         if self.phase=='result' and self._reaction_visible and self._sfx is None:
-            sound=self._sounds.get(self._cue) if self.sound_enabled else None
+            crash=self._crash.get(self._crash_key) if self.sound_enabled and self._crash is not None and getattr(self,'_crash_key',None) else None
+            sound=crash or (self._sounds.get(self._cue) if self.sound_enabled else None)
             if sound is not None:
-                self._sfx=audio_peak_detector.play_feedback(sound,owner=self.owner,shot_id=int(self.active_shot or 0),cue=self._cue)
+                # holdoff: the speaker's crash must never be queued as the next shot.
+                self._sfx=audio_peak_detector.play_feedback(sound,owner=self.owner,shot_id=int(self.active_shot or 0),
+                    cue=self._crash_key if crash else self._cue,holdoff_s=self.SOUND_HOLDOFF_S)
             else:self._sfx={'status':'MUTED_OR_UNAVAILABLE'}
             _log_event('REACTION',dict(owner=self.owner,shot_id=self.active_shot,
                 presented_ts=float(timestamp),effects=sorted(self._effect_ids),sound=self._sfx))
@@ -474,9 +483,12 @@ class LightTargetsGame:
 
     def _resolve_point(self,x,y,sid,result,simulated):
         """One exact game point -> a single prop part, a room surface, or a miss."""
-        hits=self.manager._current_hits(x,y)
+        hits=self.manager._current_hits(x,y);only=None
+        if len(hits)>1:
+            owner=getattr(self.art,'visible_object_at',lambda *_:None)(x,y)
+            if owner in {h.get('object_id') for h in hits}:hits=[h for h in hits if h.get('object_id')==owner];only=[owner]
         if len(hits)==1:
-            resolution=self.manager.resolve_hit(S_hit(game_x=x,game_y=y,is_simulated=True,shot_id=sid),active_only=True)
+            resolution=self.manager.resolve_hit(S_hit(game_x=x,game_y=y,is_simulated=True,shot_id=sid),active_only=True,only_object_ids=only)
             oid=resolution.interactions[0].object_id if resolution.interactions else None
             self._finish('HIT' if oid else 'MISS',sid,dict(result or {},object_decision=dict(object_id=oid),evidence_method=(result or {}).get('evidence_method') or 'illum_scan'),
                          dict(game_xy=[x,y]),simulated=simulated);return
@@ -523,6 +535,13 @@ class LightTargetsGame:
         if outcome=='HIT' and obj is not None and getattr(self.art,'shared_props',False):
             self._cue='shatter' if self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]['material'] in ('glass','ceramic') else 'topple'
         if outcome in ('MISS','UNKNOWN'):self._cue='miss' if outcome=='MISS' else 'unknown'
+        self._crash_key=None
+        if outcome=='HIT' and getattr(self.art,'shared_props',False):
+            surface=(result or {}).get('surface')
+            if surface:self._crash_key=material_key(None,None,None,True,surface=surface['kind'],template=self.art.room_template)
+            elif obj is not None:
+                part=self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]
+                self._crash_key=material_key(obj.metadata.get('prop_kind'),obj.part_id,part.get('material'),obj.damage_model.depleted)
         new_item=bool(outcome=='HIT' and obj is not None and obj.damage_model.depleted and obj.entity_id not in self._variety_entities)
         if new_item:self._variety_entities.add(obj.entity_id)
         if self._frozen is None and self._last_frame is not None:
@@ -615,6 +634,7 @@ class LightTargetsGame:
         if not new:return
         points=sum(line.sek for line in new);self.scores[self.player]=ledger.total
         self._add_popups(new,None)
+        self._play_chain_sounds(new)
         top=max(new,key=lambda line:line.sek);self._last_damage=top
         self.feedback=f'KEDJEREAKTION! {top.item} +{fmt_sek(points)}'
         _log_event('CHAIN',dict(owner=self.owner,token=self.token,source='GAME_RULE',damage=[dict(item=l.item,action=l.action,sek=l.sek) for l in new],damage_sek=points,total_sek=ledger.total),summary=self.feedback)
@@ -649,6 +669,9 @@ class LightTargetsGame:
             self.sound_enabled=not self.sound_enabled
             if not self.sound_enabled:
                 for sound in self._sounds.values():sound.stop()
+                if self._crash is not None:
+                    for variants in self._crash.sounds.values():
+                        for sound in variants:sound.stop()
             return None
         if self.phase in ('intro', 'finished', 'unsupported'):
             if getattr(self.art,'shared_props',False) and event.key in (pygame.K_PLUS,pygame.K_EQUALS,pygame.K_KP_PLUS,pygame.K_MINUS,pygame.K_KP_MINUS):
@@ -661,6 +684,21 @@ class LightTargetsGame:
         return None
 
     POPUP_S=1.4
+    SOUND_HOLDOFF_S=.35
+
+    def _play_chain_sounds(self,lines):
+        """Things breaking in a chain reaction make their own crash (max two at once)."""
+        if not self.sound_enabled or self._crash is None or self.phase!='result':return
+        keys=[]
+        for line in sorted(lines,key=lambda l:-l.sek):
+            obj=self.manager.get(line.object_id) if line.object_id else None
+            if obj is None or obj.metadata.get('sprite_kind') not in self.art.objects:continue
+            part=self.art.objects[obj.metadata['sprite_kind']]['parts'].get(obj.part_id,{})
+            key=material_key(obj.metadata.get('prop_kind'),obj.part_id,part.get('material'),True)
+            if key not in keys:keys.append(key)
+        for key in keys[:2]:
+            sound=self._crash.get(key)
+            if sound is not None:audio_peak_detector.play_feedback(sound,owner=self.owner,shot_id=int(self.active_shot or 0),cue='chain_'+key,holdoff_s=self.SOUND_HOLDOFF_S)
     READY_FLASH_S=1.5
 
     def _add_popups(self,lines,impact_xy):

@@ -246,7 +246,7 @@ class ObjectManager:
                 return resolution, hypothesis
         return None, None
 
-    def resolve_hit(self, hit: Any, projectile: ProjectileProfile | None = None, *, active_only=False) -> ShotResolution:
+    def resolve_hit(self, hit: Any, projectile: ProjectileProfile | None = None, *, active_only=False, only_object_ids=None) -> ShotResolution:
         projectile = projectile or DEFAULT_PROJECTILE
         state = projectile.start()
         x = float(getattr(hit, "game_x"))
@@ -260,6 +260,10 @@ class ObjectManager:
             snapshot, frozen = self._frozen_hits(shot_id, x, y)
         used_frozen = snapshot is not None
         candidates = frozen if used_frozen else self._current_hits(x, y)
+        if only_object_ids is not None:
+            # A game that knows the exact visible owner of this pixel (its ID render) resolves a part seam.
+            keep = {str(v) for v in only_object_ids}
+            candidates = [c for c in candidates if str(c.get("object_id", "")) in keep]
         candidates.sort(
             key=lambda s: (float(s.get("hit_depth", s.get("z_index", 0.0))), str(s.get("object_id", ""))),
             reverse=True,

@@ -92,6 +92,31 @@ class Tests(unittest.TestCase):
         g._scan_wait=dict(sid=8,peak=200.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
         with patch.object(illum_assist,'results_since',return_value=(2,[dict(kind='measure',peak_ts=200.,valid=True,holes=[])])):g._poll_scan()
         self.assertEqual(g.last_outcome,'MISS')
+    def test_scan_point_on_a_part_seam_goes_to_the_visible_part(self):
+        g=self.game;self.room('bathroom');ids=g.art._meshes.id_buffer;h,w=ids.shape;found=None
+        import numpy as np
+        edges=np.argwhere((ids[1:-1,1:-1]>0)&((ids[1:-1,2:]!=ids[1:-1,1:-1])|(ids[2:,1:-1]!=ids[1:-1,1:-1])))+1  # part borders only
+        for y,x in edges[::7]:
+            if y<80:continue
+            if True:
+                hits=g.manager._current_hits(x+.5,y+.5)
+                if len(hits)>1 and g.art.visible_object_at(x+.5,y+.5) in {v['object_id'] for v in hits}:found=(x+.5,y+.5);break
+            if found:break
+        if found is None:self.skipTest('no overlapping part shapes in this layout')
+        owner=g.art.visible_object_at(*found);g.phase='waiting';g.active_shot=None
+        g._resolve_point(found[0],found[1],None,None,simulated=True)
+        self.assertEqual(g.last_outcome,'HIT');self.assertTrue(g.manager.get(owner).damage_model.layers[0].current<g.manager.get(owner).damage_model.layers[0].maximum)
+    def test_hit_plays_material_crash_with_input_holdoff(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace as N
+        g=self.game;self.room('kitchen');g.sound_enabled=True
+        g._crash=N(get=lambda key:N(get_length=lambda:.4),sounds={})
+        obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_window' and o.part_id.startswith('glass') and self.point(o))
+        self.shoot(obj);self.assertEqual(g._crash_key,'glass')
+        g._reaction_visible=True;g._reaction_presented=True;g._sfx=None
+        with patch('content.games.light_targets_game.audio_peak_detector.play_feedback',return_value={'status':'DISPATCHED'}) as play:
+            g.on_frame_presented(time.time())
+        self.assertEqual(play.call_args.kwargs['cue'],'glass');self.assertGreater(play.call_args.kwargs['holdoff_s'],0)
     def test_every_shot_is_played(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen')
         g.used[0]=2;g.phase='result';g.last_outcome='HIT'

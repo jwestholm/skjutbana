@@ -179,6 +179,7 @@ class Line:
     sek: int
     shot: int
     xy: tuple | None = None   # screen point for the price pop-up
+    object_id: str | None = None
 
 
 @dataclass
@@ -231,7 +232,7 @@ class DamageLedger:
         line = self._add(part_label(kind, obj.part_id), action, value - self.charged.get(obj.object_id, 0), shot)
         center = getattr(getattr(obj, 'geometry', None), 'center', None)
         if line:
-            line.xy = center
+            line.xy = center; line.object_id = obj.object_id
             self.charged[obj.object_id] = self.charged.get(obj.object_id, 0) + line.sek
             out.append(line)
         key = (_kind_key(kind), _part_root(obj.part_id))

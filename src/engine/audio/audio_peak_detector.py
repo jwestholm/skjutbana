@@ -63,6 +63,7 @@ class AudioPeakDetector:
         self.last_error = ""
 
         self.last_peak_ts = 0.0
+        self._input_holdoff_until = 0.0   # opt-in: a game's own crash sound must never become a shot
         self.last_rms = 0.0
         self.last_peak_value = 0.0
         self.noise_floor = 0.01
@@ -228,8 +229,9 @@ class AudioPeakDetector:
         with self._lock:
             return tuple(self._pending_dispatch)
 
-    def play_feedback(self, sound, *, owner: str, shot_id: int, cue: str) -> dict:
-        """Dispatch known output and record its clock; never gate microphone input.
+    def play_feedback(self, sound, *, owner: str, shot_id: int, cue: str, holdoff_s: float = 0.0) -> dict:
+        """Dispatch known output and record its clock. Microphone input is only gated when the game opts in
+        with holdoff_s > 0: peaks until the sound's nominal end + holdoff_s are not queued as shots.
 
         Start/end are API/nominal sample times, not measured acoustic times.
         No Sound/Channel reference is retained by the microphone owner.
@@ -245,6 +247,10 @@ class AudioPeakDetector:
             record['nominal_end_ts'] = started + duration
             channel = sound.play()
             record['status'] = 'DISPATCHED' if channel is not None else 'NO_CHANNEL'
+            if channel is not None and holdoff_s > 0:
+                with self._lock:
+                    self._input_holdoff_until = max(self._input_holdoff_until, started + duration + float(holdoff_s))
+                record['input_holdoff_until'] = self._input_holdoff_until
         except Exception as exc:
             record['error'] = type(exc).__name__
         record['dispatch_ms'] = (time.time()-started)*1000.
@@ -362,6 +368,21 @@ class AudioPeakDetector:
             pending_events = list(self._pending_dispatch)
             self._pending_dispatch.clear()
             subscribers = list(self._subscribers)
+            holdoff = self._input_holdoff_until
+        if holdoff > 0:
+            # Single choke point for every chunk path (base and installed overrides): a game's own
+            # feedback sound inside its opted-in holdoff is logged and never dispatched as a shot.
+            # Synthetic test-tool peaks are not microphone input and pass.
+            kept = []
+            for ev in pending_events:
+                synthetic = bool((getattr(ev, 'diagnostics', None) or {}).get('synthetic'))
+                if not synthetic and ev.timestamp <= holdoff:
+                    import json
+                    print('[AUDIO-HOLDOFF] ' + json.dumps(dict(timestamp=ev.timestamp, peak=round(float(ev.peak), 4),
+                          holdoff_until=holdoff)), flush=True)
+                    continue
+                kept.append(ev)
+            pending_events = kept
 
         batch_size = len(pending_events)
         for batch_index, ev in enumerate(pending_events):
