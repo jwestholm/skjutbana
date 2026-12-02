@@ -39,6 +39,8 @@ SETTLE_AFTER_PEAK_S = 0.8
 QUIET_FOR_REFERENCE_S = 2.0
 RECOVERY_S = 0.4
 DECISION_WAIT_S = 4.0     # max wait for a game's illum_wants_measure decision
+REF_RETRY_S = 1.0         # pause after a failed reference pass
+REF_RETRY_NO_FRAMES_S = 10.0
 DECIDED_R = 14.0          # camera px: a scan hole this close to a hole decided without a pass is that hole
 TOP_K = 3
 # Minimum blob mass (sum of relative darkening).  2026-11-26 live run scan2: projected test holes 3.7-9.7 (p10-p90),
@@ -225,6 +227,8 @@ class IllumAssist:
         if board_audit.state != "idle" or _unresolved_shot():
             return
         if self.ref is None or not self.ref_checked:
+            if now < getattr(self, "_ref_retry_at", 0.0):
+                return                                           # no back-to-back bands after a failed pass
             if now - self.last_peak >= QUIET_FOR_REFERENCE_S:
                 # reference, then a control scan with no shot (must find nothing; it becomes the reference)
                 kind = "reference" if self.ref is None else "reference_check"
@@ -251,10 +255,13 @@ class IllumAssist:
                     # Its hole is not in the reference: later passes must not report it as new (and, with
                     # several skipped shots, must not push the real new hole out of the capped list).
                     peak = self.pending[0]["peak_ts"]
-                    key = min(self.objects, key=lambda k: abs(k - peak), default=None)
-                    hole = (self.objects.get(key) or {}).get("hole") if key is not None and abs(key - peak) < 0.5 else None
-                    if hole:
-                        self.decided_holes.append((float(hole[0]), float(hole[1])))
+                    hole = None
+                    for p in self.pending:                       # every peak of the burst (echo peaks too)
+                        key = min(self.objects, key=lambda k: abs(k - p["peak_ts"]), default=None)
+                        h = (self.objects.get(key) or {}).get("hole") if key is not None and abs(key - p["peak_ts"]) < 0.5 else None
+                        if h and (float(h[0]), float(h[1])) not in self.decided_holes:
+                            self.decided_holes.append((float(h[0]), float(h[1])))
+                            hole = hole or h
                     self.results.append(dict(kind="skipped", mode=m, peak_ts=peak, ts=now, hole=hole))
                     del self.results[:-500]
                     self.seq += 1
@@ -444,6 +451,10 @@ class IllumAssist:
             out["frames"] = len(frames)
             out["min_lit_frames"] = n_used
             if info["kind"] == "reference":
+                if n_used < MIN_LIT_FRAMES:
+                    # Live 2026-12-02: a reference with 1 lit frame (frames dropped while the game loaded) made every
+                    # later check invalid (noise vs a bad reference) and the scan never became ready.
+                    raise RuntimeError(f"reference with only {n_used} lit frames")
                 self.ref, self.ref_crop = comp, crop
                 with self._lock:
                     self.decided_holes = []                      # a fresh reference contains every hole
@@ -518,7 +529,8 @@ class IllumAssist:
                     # the null control (no shot) must find nothing with enough light, otherwise check again
                     self.ref_checked = bool(out["valid"] and not out["n_holes"])
                 upd = lit if mask is None else (lit & mask)
-                if out["valid"]:
+                if out["valid"] or (info["kind"] == "reference_check" and n_used >= MIN_LIT_FRAMES):
+                    # a well-lit null control may replace a noisy reference (it is the reference's own repair);
                     # Live 2026-12-02: an invalid pass (2 lit frames under load) written into the reference made
                     # the next pass report 7 false holes and the game awarded the wrong one.
                     self.ref = np.where(upd > 0, comp, self.ref).astype(np.float32)
@@ -527,6 +539,9 @@ class IllumAssist:
                         self.decided_holes = [h for h in self.decided_holes if h not in decided]
         except Exception as exc:
             out["error"] = f"{type(exc).__name__}: {exc}"
+            if info["kind"] in ("reference", "reference_check"):
+                # no camera frames (e.g. a second app holds the camera) -> retry slowly, not a band every 2 s
+                self._ref_retry_at = time.time() + (REF_RETRY_NO_FRAMES_S if not frames else REF_RETRY_S)
         out["ms"] = round((time.perf_counter() - t) * 1000, 1)
         self._record(out)
         self.state = "idle"

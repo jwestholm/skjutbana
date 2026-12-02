@@ -114,12 +114,43 @@ class Tests(unittest.TestCase):
         self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'UNKNOWN')
     def test_no_skjut_while_own_sound_blocks_shot_input(self):
         from content.games.light_targets_game import audio_peak_detector,PRE_SETTLE_S
-        g=self.game;self.room('kitchen');g._arm_shot()
+        g=self.game;self.room('kitchen');g._arm_shot();g._scan_ready=lambda:True
         g.phase='settling';g.presented_ts=time.time();g.presented_mono=time.monotonic()-PRE_SETTLE_S-.1
         with patch.object(audio_peak_detector,'_input_holdoff_until',time.time()+5.):
             g.update(0);self.assertEqual(g.phase,'settling')
         with patch.object(audio_peak_detector,'_input_holdoff_until',time.time()-1.):
             g.update(0);self.assertEqual(g.phase,'live')
+    def test_echo_peak_object_hit_decides_the_shot(self):
+        # First real round 2026-12-02: the 2nd audio peak (0.28/0.40 s) truncated the 1st peak's query
+        # (0-1 POST frames, UNKNOWN) while its own query found the hole -> 5 s scan instead of ~1 s.
+        from types import SimpleNamespace as NS
+        g=self.game;self.room('kitchen');g.phase='live';g.ready_wall_ts=None
+        obj=next(o for o in g.manager.objects if o.hittable and self.point(o))
+        g.on_object_shot_frozen(NS(shot_id=21,peak_ts=1000.));self.assertEqual(g.phase,'waiting')
+        snap=lambda sid:NS(game_regions=tuple(g.get_hit_regions()),object_gameplay={})
+        unknown=dict(final=True,shot_id=21,peak_ts=1000.,object_decision=dict(state='UNKNOWN'),reason='insufficient_or_unresolved_change')
+        hit=lambda sid,peak:dict(final=True,shot_id=sid,peak_ts=peak,object_decision=dict(state='OBJECT_HIT',object_id=obj.object_id))
+        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',side_effect=snap):
+            g._on_object_event(dict(event='physical.object_result',data=unknown))
+            self.assertIsNotNone(g._scan_wait)                                  # would wait ~5 s for the scan
+            with patch.object(g.manager,'resolve_object_query',return_value=(None,None)):
+                g._on_object_event(dict(event='physical.object_result',data=dict(unknown,shot_id=22,peak_ts=1000.3)))
+            self.assertIsNotNone(g._scan_wait);self.assertEqual(g.used[0],0)  # an unsure echo changes nothing
+            with patch.object(g.manager,'resolve_object_query',return_value=(NS(interactions=[NS(object_id=obj.object_id)]),dict(game_xy=[1.,2.]))):
+                g._on_object_event(dict(event='physical.object_result',data=hit(23,1000.9)))   # outside FOLLOW_S
+                self.assertEqual(g.used[0],0)
+                g._on_object_event(dict(event='physical.object_result',data=hit(24,1000.28)))
+        self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'HIT');self.assertEqual(g.used[0],1)
+        self.assertIs(g.illum_wants_measure(1000.),False);self.assertIs(g.illum_wants_measure(1000.28),False)
+        self.assertLessEqual(g.REACTION_HOLD_S,.5)
+    def test_no_skjut_before_the_scan_is_ready_but_bounded(self):
+        from content.games.light_targets_game import PRE_SETTLE_S
+        from src.engine.illum_assist import illum_assist
+        g=self.game;self.room('kitchen');g._arm_shot();self.assertEqual(g.illum_assist,'scan')
+        g.phase='settling';g.phase_at=time.monotonic();g.presented_ts=time.time();g.presented_mono=time.monotonic()-PRE_SETTLE_S-.1
+        with patch.object(illum_assist,'ref',None):
+            g.update(0);self.assertEqual(g.phase,'settling')                 # still taking its reference
+            g.phase_at-=g.SCAN_READY_MAX_S;g.update(0);self.assertEqual(g.phase,'live')   # but never forever
     def test_invalid_scan_is_not_a_miss(self):
         # Live 2026-12-02: a pass with 2 lit frames (invalid) but the right hole -> the rug hit was called MISS.
         from unittest.mock import patch

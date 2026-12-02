@@ -59,6 +59,20 @@ class LightTargetsGame:
     owns_hit_presentation = True
     illum_settle_s = 1.3   # engine scan starts after the object decision window
     SCAN_EXTRA_S = 6.0     # extra wait while the engine scan still works on the shot (bounded)
+    # One physical shot gives 2-4 audio peaks (echo/second report, 0.06-0.4 s apart in the first real round
+    # 2026-12-02). A later peak truncates the first query (0-1 POST frames -> UNKNOWN) while its own query sees
+    # the hole: a sure object hit from a peak within FOLLOW_S of the active one decides this shot.
+    FOLLOW_S = .6
+    # The reaction may show once the object path has decided, but never before peak + REACTION_HOLD_S.
+    REACTION_HOLD_S = float(os.environ.get('SKJUTBANA_PANG_REACTION_HOLD_S', '.4'))
+    # Whole-frame brightness (engine display gamma). The engine default 0.5 lifts dark tones for every game, but
+    # PANG already floors its props to the camera-safe level in the shader, so 0.5 washed the rooms out (Jimmy,
+    # first real round 2026-12-02: "väldigt ljust ... syns knappt vad det är"). L cycles the level in play.
+    LIGHT_LEVELS = ((1.0, 'normal'), (.75, 'ljusare'), (.5, 'ljusast'))
+
+    @property
+    def display_gamma(self):
+        return self.LIGHT_LEVELS[self._light % len(self.LIGHT_LEVELS)][0]
 
     def illum_wants_measure(self,peak_ts):
         """Engine hook: scan only when it decides something. A shot the object path already awarded needs
@@ -135,6 +149,8 @@ class LightTargetsGame:
         self._history_loaded=False
         self.ready_wall_ts = None
         self.sound_enabled = True
+        try:self._light=int(os.environ.get('SKJUTBANA_PANG_LIGHT','0'))
+        except ValueError:self._light=0
         self._sounds = {};self._crash=None;self._crash_key=None
         self._cue = None
         self._sfx = None
@@ -455,16 +471,24 @@ class LightTargetsGame:
     def _on_object_event(self, message):
         if message.get('event') != 'physical.object_result': return
         result = message['data']; sid = int(result.get('shot_id', 0))
-        if not result.get('final', False) or sid != self.active_shot or self.phase != 'waiting' or sid in self._seen: return
+        if not result.get('final', False) or self.active_shot is None or self.phase != 'waiting' or sid in self._seen: return
         if result.get('gameplay_owner') is False or result.get('paired_follower_of'): return
+        follower = sid != self.active_shot
+        if follower:
+            peak=float(result.get('peak_ts') or 0.)
+            if self.active_peak is None or not (0. < peak-self.active_peak <= self.FOLLOW_S): return
         snap = hit_context_snapshot_for_shot(sid)
         if snap is None or not any(r.metadata.get('lamp_owner') == self.owner and
                                   r.metadata.get('lamp_token') == self.token for r in snap.game_regions): return
-        self._seen.add(sid)
         resolution, hypothesis = self.manager.resolve_object_query(result)
         if hypothesis is None and result.get('evidence_method')=='object_glow' and result.get('object_decision',{}).get('state')=='NO_OBJECT_HIT':
             hypothesis=result['object_decision'].get('hypothesis')
         hit = bool(resolution is not None and resolution.interactions)
+        if follower and not hit:return       # only a sure hit from a follower peak replaces the shot's decision
+        self._seen.add(sid)
+        if follower:
+            self._seen.add(self.active_shot);self._scan_wait=None
+            result=dict(result,via_follower_of=self.active_shot);sid=self.active_shot
         decision = result.get('object_decision', {}).get('state', 'UNKNOWN')
         outcome = 'HIT' if hit else ('MISS' if decision == 'NO_OBJECT_HIT' else 'UNKNOWN')
         snap.object_gameplay = dict(owner=self.owner, accepted=True, result=outcome, reaction_expected=True,
@@ -474,7 +498,7 @@ class LightTargetsGame:
             self._scan_wait=dict(sid=sid,peak=float(result.get('peak_ts') or self.active_peak or 0.),result=result,
                                  hypothesis=hypothesis,outcome=outcome,deadline=time.monotonic()+5.5)
             return
-        self._object_decided=float(result.get('peak_ts') or self.active_peak or 0.)  # awarded without a scan
+        self._object_decided=float(self.active_peak or result.get('peak_ts') or 0.)  # awarded without a scan
         self._finish(outcome, sid, result, hypothesis)
 
     def _poll_scan(self):
@@ -541,7 +565,7 @@ class LightTargetsGame:
     def _finish(self, outcome, sid, result, hypothesis, simulated=False):
         self.phase = 'result'; self.phase_at = time.monotonic();self.last_outcome=outcome
         # Even an early positive decision must not alter the protected POST projection.
-        hold = 0.0 if simulated or self.active_peak is None or (result or {}).get('evidence_method')=='object_glow' else max(0.0, self.active_peak + 1.2 - time.time())
+        hold = 0.0 if simulated or self.active_peak is None or (result or {}).get('evidence_method')=='object_glow' else max(0.0, self.active_peak + self.REACTION_HOLD_S - time.time())
         self.reaction_at = self.phase_at + hold
         self.reaction_wall_ts = time.time() + hold
         self._reaction_visible=False;self._reaction_presented=False;self._reaction_start_mono=None
@@ -627,7 +651,7 @@ class LightTargetsGame:
         if self.phase=='ambient' and now-self.phase_at>=1.2 and getattr(self.art,'reaction_complete',lambda:True)():
             self.phase='settling';self.phase_at=now;self.presented_ts=None;self.presented_mono=None
             self._render_key=None
-        if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active():
+        if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active() and (self._scan_ready() or now-self.phase_at>=self.SCAN_READY_MAX_S):
             self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
         elif self.phase == 'waiting' and self._scan_wait is not None:
             self._poll_scan()
@@ -643,6 +667,17 @@ class LightTargetsGame:
             elif not any(o.active for o in self.manager.objects):self._next_target()
             else:self._arm_shot()
         return None
+
+    SCAN_READY_MAX_S = 12.
+
+    def _scan_ready(self):
+        """No SKJUT! while the engine still takes its reference passes (a band sweeping during a shot spoils the
+        object path; live 2026-12-02 every shot then became UNKNOWN). Bounded by SCAN_READY_MAX_S."""
+        if self.illum_assist!='scan':return True
+        try:
+            from src.engine.illum_assist import illum_assist
+            return illum_assist.ref is not None and bool(illum_assist.ref_checked)
+        except Exception:return True
 
     def _sound_holdoff_active(self):
         """Never show SKJUT! while our own crash sound still blocks shot input (a real shot would be dropped)."""
@@ -701,6 +736,9 @@ class LightTargetsGame:
             if hasattr(self.art,'close'):self.art.close()
             self.art=room_art(self.viewport.size,natural=self._uses_glow())
             self._last_frame=None;self._render_key=None
+            return None
+        if event.key==pygame.K_l:
+            self._light=(self._light+1)%len(self.LIGHT_LEVELS);self._render_key=None
             return None
         if event.key==pygame.K_m:
             self.sound_enabled=not self.sound_enabled
@@ -864,6 +902,8 @@ class LightTargetsGame:
             sound_label='M: ljud på' if self.sound_enabled else 'M: tyst'
             if self._last_damage is not None:surf.blit(self.font.render(f'Senast: {self._last_damage.item} {fmt_sek(self._last_damage.sek)}',True,text),(18,44))
             surf.blit(self.font.render(sound_label,True,text),(self.viewport.w-116,4))
+            light_label='L: ljus '+self.LIGHT_LEVELS[self._light%len(self.LIGHT_LEVELS)][1]
+            surf.blit(self.font.render(light_label,True,text),(self.viewport.w-116-max(0,self.font.size(light_label)[0]-100),24))
         self._last_frame = surf
         self._render_key = key
         screen.blit(surf,self.viewport.topleft)

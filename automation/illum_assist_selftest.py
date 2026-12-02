@@ -268,6 +268,17 @@ def main():
         assert np.array_equal(a.ref, ref_before), "invalid pass changed the reference"
         r = run(a, "measure", 430.0, dots=[(250, 180)])
         assert r["valid"] and r["n_holes"] == 1 and abs(r["holes"][0]["x"] - 250) < 1, r   # still new, still found
+        # A reference with too few lit frames is not accepted (live 2026-12-02: 1 lit frame at game start made every
+        # later check invalid and the scan never got ready); a well-lit check repairs a noisy reference.
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        a._process(dict(kind="reference", mode="scan", vp=VP, t0=500.0), scan_frames(np.random.default_rng(500), 500.0)[::6])
+        assert a.ref is None and "error" in a.results[-1] and a._ref_retry_at > 0, a.results[-1]
+        bad, _ = ia._composite(dict(kind="reference", mode="scan", vp=VP, t0=510.0),
+                               scan_frames(np.random.default_rng(510), 510.0)[::6], (0, 0, W, H))
+        a.ref = bad.astype(np.float32)                    # as an older build accepted it (frames dropped at start)
+        checks = [run(a, "reference_check", 520.0 + 10 * k) for k in range(3)]
+        assert a.ref_checked and checks[-1]["valid"] and checks[-1]["n_holes"] == 0, checks     # repaired, ready
         # too few frames -> error, never a hole
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)
