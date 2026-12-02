@@ -1,6 +1,7 @@
 """PANG round fairness, presentation cadence and protected-shot regression checks."""
 import os
 os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 import time
 import unittest
 from unittest.mock import patch
@@ -92,6 +93,25 @@ class Tests(unittest.TestCase):
         g._scan_wait=dict(sid=8,peak=200.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
         with patch.object(illum_assist,'results_since',return_value=(2,[dict(kind='measure',peak_ts=200.,valid=True,holes=[])])):g._poll_scan()
         self.assertEqual(g.last_outcome,'MISS')
+    def test_slow_scan_still_decides_a_wall_hole(self):
+        # Live 2026-12-02: analysis under detector load landed 50 ms after the deadline -> UNKNOWN.
+        from unittest.mock import patch
+        from src.engine.illum_assist import illum_assist
+        g=self.game;self.room('living');x,y=self.free_surface_point('wall')
+        g.phase='waiting';g.active_shot=9;g.active_peak=300.
+        g._scan_wait=dict(sid=9,peak=300.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()-.05)
+        with patch.object(illum_assist,'results_since',return_value=(3,[])),patch.object(illum_assist,'working_on',return_value=True):
+            g._poll_scan()
+        self.assertIsNotNone(g._scan_wait);self.assertEqual(g.phase,'waiting')      # still waiting for the busy scan
+        measure=dict(kind='measure',peak_ts=300.,valid=True,holes=[dict(game_xy=[x,y],mass=9.)])
+        with patch.object(illum_assist,'results_since',return_value=(4,[measure])):g._poll_scan()
+        self.assertEqual(g.last_outcome,'HIT');self.assertEqual(g.scores[0],150)
+        # Bounded: an idle scan (or one past the extra time) still ends as the object path's outcome.
+        g.phase='waiting';g.active_shot=10
+        g._scan_wait=dict(sid=10,peak=400.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()-g.SCAN_EXTRA_S-.1)
+        with patch.object(illum_assist,'results_since',return_value=(5,[])),patch.object(illum_assist,'working_on',return_value=True):
+            g._poll_scan()
+        self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'UNKNOWN')
     def test_scan_point_on_a_part_seam_goes_to_the_visible_part(self):
         g=self.game;self.room('bathroom');ids=g.art._meshes.id_buffer;h,w=ids.shape;found=None
         import numpy as np
@@ -147,6 +167,31 @@ class Tests(unittest.TestCase):
         g.manager.apply_environment_damage(shelf,1000.,cause='test');g.art.effects.flush()
         for _ in range(int(8/(1/60))):g.art.effects.physics.update(1/60)
         self.assertLess(max(float(b.position[1]) for b in mine),rest-.2)
+    def test_pendant_lamp_falls_whole_and_breaks_what_it_lands_on(self):
+        g=self.game;found=None
+        for seed in (314,1,2):
+            g.rng.seed(seed);self.room('kitchen')
+            lamp=next(i for i in g.items if i['anchor']['support']=='ceiling' and 'mount' in i['parts'])
+            events=[];g.manager.events.subscribe(lambda e:events.append(e))
+            g.manager.apply_environment_damage(lamp['parts']['mount'],1000.,cause='test');g.art.effects.flush()
+            shade=g.manager.get(lamp['parts']['shade'])
+            # Falls whole: the shade is released as one falling body, not shattered in mid-air.
+            self.assertTrue(shade.metadata.get('prop_released'));self.assertFalse(shade.damage_model.depleted)
+            self.assertIn(lamp['entity_id'],[e.payload.get('entity_id') for e in events if e.event_type=='prop.support_lost'])
+            for _ in range(600):g.art.effects.update(1/60)
+            self.assertTrue(shade.damage_model.depleted)                     # broke where it landed
+            struck=[e for e in events if e.event_type=='prop.struck']
+            if struck:found=(struck,events);break
+        self.assertIsNotNone(found,'the kitchen pendant lamp lands on nothing in three layouts')
+        struck=found[0][0];hit=g.manager.get(struck.object_id)
+        self.assertEqual(struck.payload['by'],lamp['entity_id']);self.assertTrue(hit.damage_model.depleted)
+        g.phase='result';g._sync_destruction_goal()
+        # What it landed on is on the invoice as a chain reaction.
+        self.assertTrue(any(l.object_id==hit.object_id and l.action=='Kedjereaktion' for l in g.ledgers[0].lines))
+    def test_book_stack_top_is_named_as_a_book(self):
+        from content.games.pang_damage import part_label
+        self.assertEqual(part_label('home_book_stack','top'),'Böcker – översta')
+        self.assertEqual(part_label('furn_kitchen_table','top_0'),'Köksbord – skiva')
     def test_shot_part_knocks_down_the_rest_which_costs_as_fallen(self):
         from content.games.pang_damage import item_price_and_name
         g=self.game;self.room('kitchen')

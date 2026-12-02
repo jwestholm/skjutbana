@@ -1,6 +1,7 @@
 """Room variation, local display safety and persisted placement contracts; no hardware."""
 import os,contextlib,io,json,tempfile,hashlib,unittest
 os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 os.environ['SKJUTBANA_PHYSICAL_TRACE_DISABLE']='1';os.environ['SKJUTBANA_SOURCE_RECORD']='0'
 from pathlib import Path
 from types import SimpleNamespace as NS

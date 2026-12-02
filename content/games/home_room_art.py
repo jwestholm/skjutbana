@@ -339,6 +339,16 @@ class HomeRoomArt:
                     for oid in item['parts'].values():
                         child=self.manager.get(oid);child.world=__import__('dataclasses').replace(child.world,world_y_m=child.world.world_y_m-delta);child.geometry=item['geometry']
         self._bind_hanging(items)
+        # Chain reactions: falling whole things damage the household props they pass through
+        # (shelf -> TV, lamp -> aquarium), and a pendant lamp falls when its ceiling mount is shot through.
+        self.effects.enable_strikes([i['entity_id'] for i in items if not self.objects[i['kind']].get('furniture')])
+        for item in items:
+            parts=item['parts']
+            if item['anchor']['support']=='ceiling' and 'mount' in parts and len(parts)>1 and item['entity_id'] not in self.effects.support_links:
+                # It falls whole and breaks where it lands, instead of the parts shattering in mid-air.
+                mount=self.manager.get(parts['mount'])
+                mount.reactions[:]=[r for r in mount.reactions if not any(a.kind=='break_parts' for a in r.actions)]
+                self.effects.link_support(item['entity_id'],[parts['mount']])
 
     def _bind_hanging(self,items):
         """Fabric that does not reach the floor hangs from the prop just above it.

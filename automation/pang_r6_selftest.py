@@ -2,6 +2,7 @@
 import hashlib,json,unittest,os,contextlib,io
 from unittest.mock import patch
 os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 os.environ['SKJUTBANA_PHYSICAL_TRACE_DISABLE']='1'
 from pathlib import Path
 import cv2,numpy as np

@@ -5,6 +5,7 @@ Synthetic game/mesh checks only; these do not measure physical camera accuracy.
 import os
 os.environ.setdefault('SDL_VIDEODRIVER','dummy')
 os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 import json
 from pathlib import Path
 import unittest

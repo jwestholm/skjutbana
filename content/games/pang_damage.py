@@ -159,9 +159,15 @@ def part_values(kind, parts):
     return values
 
 
+PART_SV_BY_KIND = {('book_stack', 'top'): 'översta'}     # 'top' is a table top elsewhere
+
+
 def part_label(kind, part):
     _, name = item_price_and_name(kind)
-    sub = PART_SV.get(_part_root(part), _part_root(part).replace('_', ' '))
+    root = _part_root(part)
+    sub = next((v for (k, r), v in PART_SV_BY_KIND.items() if r == root and k in (kind or '')), None)
+    if sub is None:
+        sub = PART_SV.get(root, root.replace('_', ' '))
     return f'{name} – {sub}' if sub else name
 
 

@@ -1,6 +1,7 @@
 """Visible parts, persistent room damage and causal presentation; no physical accuracy claim."""
 import os
 os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 os.environ['SKJUTBANA_PHYSICAL_TRACE_DISABLE']='1'
 import hashlib,json,tempfile
 from pathlib import Path

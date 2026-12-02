@@ -58,6 +58,7 @@ def _log_event(tag,data,summary=None):
 class LightTargetsGame:
     owns_hit_presentation = True
     illum_settle_s = 1.3   # engine scan starts after the object decision window
+    SCAN_EXTRA_S = 6.0     # extra wait while the engine scan still works on the shot (bounded)
 
     def illum_wants_measure(self,peak_ts):
         """Engine hook: scan only when it decides something. A shot the object path already awarded needs
@@ -484,7 +485,14 @@ class LightTargetsGame:
             self._scan_seq,results=illum_assist.results_since(self._scan_seq)
         except Exception:results=[]
         found=next((r for r in results if r.get('kind')=='measure' and r.get('peak_ts') and abs(float(r['peak_ts'])-wait['peak'])<=.5),None)
-        if found is None and time.monotonic()<wait['deadline']:return
+        if found is None:
+            now=time.monotonic()
+            if now<wait['deadline']:return
+            # Live 2026-12-02: the analysis took 2.4 s under detector load and landed 50 ms after the
+            # deadline -> a wall hit became UNKNOWN. Keep waiting (bounded) while the scan still works on it.
+            try:busy=illum_assist.working_on(wait['peak'])
+            except Exception:busy=False
+            if busy and now<wait['deadline']+self.SCAN_EXTRA_S:return
         self._scan_wait=None
         holes=[h['game_xy'] for h in (found or {}).get('holes') or [] if h.get('game_xy')] if found and found.get('valid') and not found.get('error') else []
         holes=[h for h in holes if all((h[0]-k[0])**2+(h[1]-k[1])**2>36 for k in self._known_holes)]
@@ -656,7 +664,8 @@ class LightTargetsGame:
         self._add_popups(new,None)
         self._play_chain_sounds(new)
         top=max(new,key=lambda line:line.sek);self._last_damage=top
-        self.feedback=f'KEDJEREAKTION! {top.item} +{fmt_sek(points)}'
+        more=f' och {len(new)-1} till' if len(new)>1 else ''    # the sum is not the top item's price
+        self.feedback=f'KEDJEREAKTION! {top.item}{more} +{fmt_sek(points)}'
         _log_event('CHAIN',dict(owner=self.owner,token=self.token,source='GAME_RULE',damage=[dict(item=l.item,action=l.action,sek=l.sek) for l in new],damage_sek=points,total_sek=ledger.total),summary=self.feedback)
 
     @property

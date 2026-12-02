@@ -1,6 +1,7 @@
 """Display fallback and desktop input, without camera/audio/window hardware."""
 import os
 os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
+os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace as S

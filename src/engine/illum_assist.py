@@ -169,6 +169,14 @@ class IllumAssist:
             n, k = self.seq, min(max(0, self.seq - seq), len(self.results))
             return n, [dict(r) for r in self.results[len(self.results) - k:]]
 
+    def working_on(self, peak_ts: float, tol: float = 0.5) -> bool:
+        """True while a shot at peak_ts is still queued, being swept or being analysed (games keep waiting)."""
+        with self._lock:
+            if any(abs(p["peak_ts"] - peak_ts) <= tol for p in self.pending):
+                return True
+            info = getattr(self, "pass_info", None) or {}
+            return self.state != "idle" and info.get("peak_ts") is not None and abs(info["peak_ts"] - peak_ts) <= tol
+
     def reset(self, quick: bool = False) -> None:
         """Forget the reference (a game moved its board / started a new leg): next pass is a fresh reference."""
         # also while a pass is running: that pass belongs to the old board and is discarded (generation check)

@@ -18,6 +18,11 @@ from .events import EffectAction,ReactionRule
 from .physics import DebrisPhysics,DebrisBody,rotation_matrix,rotation_quaternion,quaternion_product
 
 ASSET_ROOT=Path(__file__).resolve().parents[3]/'assets/props/trench_field'
+# Falling whole props that pass through another prop damage it (opt-in, PropEffects.enable_strikes).
+STRIKE_MIN_SPEED=1.0      # m/s downward; slow tipping/settling never strikes
+STRIKE_SCALE=.5           # damage = mass_kg * speed * hardness * scale, in shot-damage units (a shot is 1)
+STRIKE_MAX=3.
+STRIKE_HARDNESS={'metal':1.2,'wood':1.,'ceramic':.8,'glass':.8,'plastic':.6,'paper':.3,'fabric':.1}
 
 @lru_cache(maxsize=1)
 def _catalog():
@@ -88,6 +93,8 @@ def active_prop_lights(objects):
         result.append(dict(light,instance_id=instance,position_m=position.tolist()))
     return tuple(result)
 
+def obj_material(obj):return getattr(getattr(obj,'ballistic_body',None),'material_id',None)
+
 def _origin(obj):
     w=obj.world
     return np.array((w.world_x_m or 0.,w.world_y_m or 0.,w.world_z_m or 0.)) if w else np.zeros(3)
@@ -102,7 +109,7 @@ class PropEffects:
     def __init__(self,manager,physics=None):
         self.manager=manager;self.physics=physics or DebrisPhysics();self.pending=[];self.pending_impacts=[]
         self.support_links={};self.intact_geometry={};self._fallen=set();self._collapsed=set()
-        self.supports_enabled=False
+        self.supports_enabled=False;self.strike_targets=set();self._struck=set();self._box_cache={}
         manager.events.subscribe(self._event)
 
     def close(self):self.manager.events.unsubscribe(self._event)
@@ -185,7 +192,55 @@ class PropEffects:
     def update(self,dt):
         """Advance opted-in reactions only after the game's protected window."""
         self.flush();self.physics.update(dt)
+        if self.strike_targets:self._strikes()
         if self.supports_enabled:self._restore_supported()
+
+    def enable_strikes(self,entity_ids):
+        """Opt-in mechanic: a falling whole prop (compound body) damages the first part of these entities it
+        passes through, once per body and entity, as environment damage (never a shot). Games price it."""
+        self.strike_targets=set(entity_ids)
+
+    def _part_box(self,obj):
+        """World AABB (m) of an intact part, from registered intact geometry and its current pose."""
+        spec=_object_definition(obj);frags=self.intact_geometry.get((spec.get('model_3d'),obj.part_id))
+        if not frags:return None
+        meta=obj.metadata;pose=meta.get('prop_transform')
+        cached=self._box_cache.get(obj.object_id)
+        if cached is not None and cached[0] is pose:return cached[1]     # pose lists are replaced, never mutated
+        if pose is not None:m=np.asarray(pose);rot=m[:3,:3];t=m[:3,3]
+        else:
+            a=meta.get('prop_heading',0.)*.5;rot=rotation_matrix((math.cos(a),0.,math.sin(a),0.))*meta['prop_scale'];t=_origin(obj)
+        signs=np.array([(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)],dtype=float)
+        pts=np.concatenate([np.asarray(f['position'])+signs*np.asarray(f['half_extents']) for f in frags])@rot.T+t
+        box=(pts.min(0),pts.max(0));self._box_cache[obj.object_id]=(pose,box);return box
+
+    def _strikes(self):
+        movers=[b for b in self.physics.bodies.values() if b.metadata.get('compound') and not b.sleeping
+                and -float(b.velocity[1])>=STRIKE_MIN_SPEED]
+        if not movers:return
+        targets=[]
+        for obj in self.manager.objects:
+            if obj.entity_id not in self.strike_targets or not obj.active or obj.damage_model is None:continue
+            if obj.damage_model.depleted or obj.metadata.get('prop_released'):continue
+            box=self._part_box(obj)
+            if box is not None:targets.append((obj,box))
+        struck=False
+        for b in movers:
+            pts=b.corners();lo,hi=pts.min(0),pts.max(0);source=b.metadata.get('instance_id');parts={}
+            for obj,box in targets:
+                if obj.entity_id==source or (b.body_id,obj.entity_id) in self._struck:continue
+                if (lo<box[1]-.005).all() and (hi>box[0]+.005).all():parts.setdefault(obj.entity_id,[]).append((box,obj))
+            for entity,hits in parts.items():
+                # The falling thing meets the highest part first (glass before the water it holds).
+                box,obj=max(hits,key=lambda h:(round(float(h[0][1][1]),2),obj_material(h[1])=='glass'))
+                self._struck.add((b.body_id,entity))
+                if obj.damage_model.depleted:continue          # already broken by another falling thing
+                speed=float(np.linalg.norm(b.velocity))
+                amount=min(STRIKE_MAX,b.metadata.get('strike_mass',1.)*speed*b.metadata.get('strike_hardness',.6)*STRIKE_SCALE)
+                self.manager.apply_environment_damage(obj.object_id,amount,cause='falling_object')
+                self.manager._emit(obj,'prop.struck',payload=dict(entity_id=entity,by=source,speed=speed,amount=amount))
+                struck=True
+        if struck:self.flush()
 
     def _restore_supported(self):
         for body in list(self.physics.bodies.values()):
@@ -301,6 +356,8 @@ class PropEffects:
             angular_velocity=np.array((-.65,.15,.8)) if restorable else np.array((-4.,.8,3.5)),
             mass=max(.2,sum(float(spec['parts'][o.part_id].get('mass_kg',1.)) for o in objects)) if restorable else .2,restitution=.02,
             metadata={**meta,'components':components,'compound':True,'restorable':restorable,
+                'strike_mass':sum(float(spec['parts'][o.part_id].get('mass_kg',1.)) for o in objects),
+                'strike_hardness':max(STRIKE_HARDNESS.get(spec['parts'][o.part_id].get('material'),.6) for o in objects),
                 'restore_ids':[o.object_id for o in objects] if restorable else [],'root_center':center.tolist(),
                 'impact_break':restorable and not spec.get('furniture') and any(spec['parts'][o.part_id]['material'] in ('glass','ceramic') for o in objects)})
         if all(f.get('support_points') for f in fragments):
