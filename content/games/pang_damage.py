@@ -34,6 +34,8 @@ PRICE_SEK = {
     'vintage_radio': 1995, 'wall_clock': 449, 'wardrobe': 4995, 'washing_machine': 6995, 'watering_can': 149,
     'window': 6500, 'wine_bottle': 189, 'basin_tap': 3995, 'ceiling_linear': 1495, 'ceiling_linen': 1995,
     'ceiling_metal': 1295, 'ceiling_opal': 899, 'extractor_hood': 4995, 'toilet': 4995,
+    # Originals by Karolinermålaren Malmgren, owned by Jimmy and Oscar (konst.se prices 2026-12-02).
+    'karoliner_bred_kavallerichock': 5500, 'karoliner_dricker_ol': 3000, 'karoliner_kronan': 5500, 'karoliner_ara': 3000,
 }
 NAME_SV = {
     'alarm_clock': 'Väckarklocka', 'analog_clock': 'Bordsklocka', 'aquarium': 'Akvarium', 'bathroom_bin': 'Papperskorg',
@@ -60,6 +62,8 @@ NAME_SV = {
     'wardrobe': 'Garderob', 'washing_machine': 'Tvättmaskin', 'watering_can': 'Vattenkanna', 'window': 'Fönster', 'wine_bottle': 'Vinflaska',
     'basin_tap': 'Handfat', 'ceiling_linear': 'Taklampa', 'ceiling_linen': 'Taklampa', 'ceiling_metal': 'Taklampa', 'ceiling_opal': 'Plafond',
     'extractor_hood': 'Köksfläkt', 'toilet': 'Toalett',
+    'karoliner_bred_kavallerichock': 'Bred kavallerichock (original)', 'karoliner_dricker_ol': 'Karoliner dricker öl (original)',
+    'karoliner_kronan': 'Kronan (original)', 'karoliner_ara': 'Ära (original)',
 }
 # Furniture pack kinds are matched by keyword (first match wins): (keyword, price, Swedish name).
 FURNITURE = (
@@ -77,7 +81,7 @@ PART_SV = {
     'stand': 'fot', 'body': '', 'lid': 'lock', 'door': 'dörr', 'top': 'skiva', 'leg': 'ben', 'shelf': 'hyllplan', 'seat': 'sits',
     'back': 'rygg', 'drawer': 'låda', 'fabric': '', 'cushion': '', 'mattress': 'madrass', 'fish': 'fiskar', 'water': 'vatten',
     'base': 'fot', 'panel': 'panel', 'mirror': 'spegelglas', 'face': 'urtavla', 'art': 'motiv', 'tap': 'kran', 'basin': 'tvättställ',
-    'pencils': 'pennor', 'peg': 'knopp', 'cup': 'kopp', 'jug': 'kanna', 'pump': 'pump', 'cap': 'kork', 'leaves': 'blad', 'tissue': 'papper',
+    'canvas': 'duk', 'pencils': 'pennor', 'peg': 'knopp', 'cup': 'kopp', 'jug': 'kanna', 'pump': 'pump', 'cap': 'kork', 'leaves': 'blad', 'tissue': 'papper',
     'box': '', 'carton': 'kartong', 'egg': 'ägg', 'disc': 'skiva', 'knife': 'kniv', 'block': 'block', 'jar': 'burk', 'book': 'bok',
     'bottom': 'nedersta', 'middle': 'mittersta', 'blades': 'blad', 'guard': 'galler', 'cone': 'element', 'cones': 'element',
     'fans': 'fläktar', 'side_glass': 'sidoglas', 'keys': 'nycklar', 'latch': 'spanjolett', 'globe': 'glob', 'mic': 'mikrofon',
@@ -124,6 +128,8 @@ def part_weight(part):
         return 3.
     if root in ('screen',):
         return 6.
+    if root in ('canvas',):
+        return 12.
     return 1.
 
 
