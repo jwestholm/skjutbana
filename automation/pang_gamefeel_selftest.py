@@ -53,6 +53,18 @@ class Tests(unittest.TestCase):
         self.assertEqual(signature(),first);self.assertFalse(ids&{o.object_id for o in g.manager.objects})
         self.assertTrue(all(not o.damage_model.depleted for o in g.manager.objects))
         self.assertEqual(g.used[1],0)
+    def test_karoliner_paintings_hang_and_canvas_costs_its_price(self):
+        from pathlib import Path
+        from content.games.pang_damage import part_values
+        pack=Path(__file__).resolve().parents[1]/'assets/props/karoliner_private/room_items.json'
+        if not pack.is_file():self.skipTest('private Karoliner pack not built on this machine')
+        g=self.game
+        for template,kind in (('living','home_karoliner_bred_kavallerichock'),('kitchen','home_karoliner_dricker_ol'),('hall','home_karoliner_kronan'),('bedroom','home_karoliner_ara')):
+            self.room(template)
+            canvas=next(o for o in g.manager.objects if o.metadata.get('prop_kind')==kind and o.part_id=='canvas')
+            before=g.scores[0];self.shoot(canvas)
+            expected=round(part_values(kind,list(g.art.objects[kind]['parts']))['canvas']/10)*10
+            self.assertEqual(g.scores[0]-before,expected,template);self.assertIn('original',g.feedback)
     def test_every_shot_is_played(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen')
         g.used[0]=2;g.phase='result';g.last_outcome='HIT'

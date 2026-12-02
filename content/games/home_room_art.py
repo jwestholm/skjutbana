@@ -30,7 +30,12 @@ class HomeRoomArt:
         raw=(ROOT/'catalog.json').read_bytes();room_bytes=(ROOT/'rooms.json').read_bytes()
         self.manifest_sha256=asset_digest(ROOT)
         catalog=json.loads(raw)['props'];self.rooms=json.loads(room_bytes)['rooms']
-        furniture={e['kind'] for r in self.rooms for e in r.get('furniture',[])}
+        # Optional private wall art (gitignored pack, e.g. Karolinermålaren originals): hung first so it is always placed.
+        private=ROOT.parent/'karoliner_private'/'room_items.json'
+        if private.is_file():
+            extra=json.loads(private.read_text())
+            for room in self.rooms:room['items']=list(extra.get(room['template'],[]))+list(room['items'])
+        furniture={e['kind'] for r in self.rooms for e in r.get('furniture',[])}|{e['kind'] for r in self.rooms for e in r['items']}
         self.objects={k:prop_definition(k) for k in set(catalog)|furniture}
         self.manifest=dict(schema='shared-home-rooms-1',asset_provider='shared_home',anchors=[])
         self.room_id=None;self.room_spec={};self._plates={};self.effects=None;self.manager=None

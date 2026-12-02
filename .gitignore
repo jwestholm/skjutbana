@@ -13,3 +13,6 @@ content/settings.json
 # Immutable local evaluation runs (source and tests remain tracked).
 evaluation_runs/
 content/ai/physical_traces/
+
+# Private artwork (Karolinermålaren, artist copyright): generated locally, never committed.
+assets/props/karoliner_private/

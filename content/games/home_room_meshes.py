@@ -50,7 +50,7 @@ uniform vec2 surface_material;
 uniform sampler2D pbr_normal,pbr_mr,pbr_ao,pbr_emissive;
 uniform vec4 pbr_flags;uniform float pbr_normal_scale,pbr_ao_strength;uniform int pbr_emissive_on;uniform float pbr_alpha_cutoff;uniform int pbr_alpha_mode;
 uniform sampler2DArray detail_diff,detail_nor,detail_rough;uniform int detail_layer;uniform vec4 detail;uniform float detail_mean;uniform mat4 model,model_inv;
-uniform int lamp_count;uniform vec3 lamp_positions[8];
+uniform int lamp_count;uniform vec3 lamp_positions[8];uniform int floor_mode,is_wood;
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
 '''+SHADOW_GLSL+'''
 vec3 mapped_normal(vec3 n){
@@ -90,10 +90,10 @@ if(detail_layer>=0){
  n=normalize(mat3(model)*on2);
  float r=texture(detail_rough,vec3(op.zy,L)).r*w.x+texture(detail_rough,vec3(op.xz,L)).r*w.y+texture(detail_rough,vec3(op.xy,L)).r*w.z;
  rough_mod=mix(1.,.5+r,detail.w);}
-// Lifted wood turns orange: real light oak/ash is less saturated.
-if(detail_layer==0)c.rgb=mix(vec3(dot(c.rgb,vec3(.299,.587,.114))),c.rgb,.7);
+// Lifted wood turns orange/pink: real light oak/ash is less saturated (with or without detail maps).
+if(is_wood==1)c.rgb=mix(vec3(dot(c.rgb,vec3(.299,.587,.114))),c.rgb,.7);
 const vec3 W=vec3(16.,115.,35.);
-if(object_id>.5&&camera_floor>0.){
+if(object_id>.5&&camera_floor>0.&&floor_mode==0){
  float need=(camera_floor-37.)/.62;float have=dot(c.rgb,W);
  if(have<need){float k=min(min(need/max(have,.001),1.4),.95/max(max(c.r,max(c.g,c.b)),.001));
   if(k>1.)c.rgb*=k;have=dot(c.rgb,W);
@@ -120,7 +120,9 @@ float level=dot(lin,vec3(16.,115.,35.))+37.;
 // Soft knee keeps shading: levels 37..knee map to floor..knee. Brighten keeping the hue
 // first (dark wood -> light oak), and only whiten what scaling cannot reach (black).
 const float knee=120.;
-if(object_id>.5&&camera_floor>0.&&level<knee){
+// Pictures (paper: paintings, books): lift linearly so black reaches the floor and the image keeps its contrast.
+if(object_id>.5&&camera_floor>0.&&floor_mode==1){float a=(camera_floor-37.)/166.;lin=a+(1.-a)*lin;level=camera_floor;}
+if(object_id>.5&&camera_floor>0.&&floor_mode==0&&level<knee){
  float target=camera_floor+(level-37.)*(knee-camera_floor)/(knee-37.);
  float k=min(min((target-37.)/max(level-37.,.001),4.),.95/max(max(lin.r,max(lin.g,lin.b)),.001));
  if(k>1.)lin*=k;float now=dot(lin,vec3(16.,115.,35.))+37.;
@@ -316,8 +318,11 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
             matrix,vao,tex,color,emission,identity,material,kind=record
             maps=self._pbr_maps.get(vao.glo,{})
             # UV-authored PBR replaces triplanar fallback, rather than double-texturing.
-            detail=DETAIL.get(kind) if self.detail_textures and not maps.get('albedo_srgb') else None
-            flags=tuple(float(maps.get(k) is not None) for k in ('normal','mr','ao'))+(float(maps.get('albedo_srgb',False)),)
+            # Only full PBR assets (normal/MR maps) are colour-managed and skip the triplanar detail; plain
+            # albedo-only props keep the established look (sRGB decode made lifted oak read pink).
+            pbr=maps.get('normal') is not None or maps.get('mr') is not None
+            detail=DETAIL.get(kind) if self.detail_textures and not pbr else None
+            flags=tuple(float(maps.get(k) is not None) for k in ('normal','mr','ao'))+(float(pbr and maps.get('albedo_srgb',False)),)
             self.program['pbr_flags'].value=flags
             self.program['pbr_normal_scale'].value=maps.get('normal_scale',1.)
             self.program['pbr_ao_strength'].value=maps.get('ao_strength',1.)
@@ -327,6 +332,8 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
             for unit,key in enumerate(('normal','mr','ao','emissive'),6):
                 (maps.get(key) or tex).use(unit)
             self.program['detail_layer'].value=detail[0] if detail else -1
+            self.program['floor_mode'].value=1 if kind=='paper' else 0
+            self.program['is_wood'].value=int(kind=='wood')
             if detail:
                 self.program['detail'].value=detail[1:];self.program['detail_mean'].value=self.detail_means[detail[0]]
                 self.program['model_inv'].write(np.linalg.inv(np.asarray(matrix,float)).astype('f4').T.tobytes())
