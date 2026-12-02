@@ -1,5 +1,17 @@
 # Architecture
 
+## PANG furnishing support migration — 2026-12-02
+
+Seven photographic plates now retain only architecture. Shared `home_furniture`
+GLBs provide the former fixed furniture, named damage parts and three 2D views.
+HomeRoomArt projects their actual visible ID surfaces and builds finite convex
+support planes from authored geometry. PropEffects accepts explicit support links,
+queues collapse until the protected shot window is closed, and restores surviving
+intact parts with a settled root transform. Environment impact damage emits no
+shot.hit or measured XY. Games decide chain scores and objectives. This extends
+the heightfield contact service; body/body and wall collision remain unsupported.
+
+
 ## Shared prop presentation and debris mechanics — 2026-11-30
 
 `game_objects.props` extends the existing GameObject composition model with a

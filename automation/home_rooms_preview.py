@@ -26,7 +26,7 @@ def main():
             game.used[game.player]=0;game.scores[game.player]=0
             game.rng.seed(700+index);game.art.select_room(room)
             game._choose_room_layout=lambda:game._choose_layout()
-            game._next_target();assert len(game.items)==10,room['id']
+            game._next_target();assert len(game.items)>=10+len(room.get('furniture',[])),room['id']
             game.phase='live';game.render(screen);pygame.image.save(screen,out/(room['template']+'.png'))
             def unique_point(obj):
                 if room.get('camera'):

@@ -394,6 +394,18 @@ class ObjectManager:
     # ------------------------------------------------------------------
     # Event/reaction engine
     # ------------------------------------------------------------------
+    def apply_environment_damage(self, object_id: str, amount: float, *, cause: str = 'impact'):
+        """Game-authorized environmental damage; never a measured shot/hit XY."""
+        obj=self.get(object_id)
+        if obj is None or obj.removed or obj.damage_model is None or obj.damage_model.depleted:return None
+        report=obj.damage_model.apply_damage(float(amount),'impact')
+        self._emit(obj,'damage.applied',payload=dict(requested=report.requested,applied=report.applied,
+            remaining=report.remaining,damage_type='impact',cause=cause))
+        for layer in report.layers:
+            if layer.depleted_now:self._emit(obj,'durability.depleted',payload=dict(layer=layer.layer,cause=cause))
+        if report.terminal_now and report.terminal_event:self._emit(obj,report.terminal_event,payload=dict(damage_type='impact',cause=cause))
+        return report
+
     def _emit(self, obj: GameObject, event_type: str, *, shot_id: int | None = None,
               payload: Mapping[str, Any] | None = None) -> GameObjectEvent:
         event = self.events.emit(GameObjectEvent(

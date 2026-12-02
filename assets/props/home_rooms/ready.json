@@ -1,7 +1,7 @@
 {
   "schema": "shared-home-rooms-1",
-  "props": 107,
+  "props": 158,
   "rooms": 7,
-  "manifest_sha256": "26aeb640f3fcdb88951a597b7919c001b2f701ac03147007ab73c429658539fc",
+  "manifest_sha256": "5a164903bafbca0fd443e9ee1b9de391451adbfa54ff8f28813bccc995ed7540",
   "validation": "software assets/gameplay/physics only; physical camera accuracy is not certified"
 }

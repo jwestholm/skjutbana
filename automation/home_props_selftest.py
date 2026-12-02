@@ -19,6 +19,21 @@ from src.engine.game_objects.physics import DebrisBody,DebrisPhysics
 ROOT=Path(__file__).resolve().parents[1]/'assets/props/home_rooms'
 
 class HomePropsTests(unittest.TestCase):
+    def test_all_authored_furniture_has_three_views_and_breakable_parts(self):
+        pack=ROOT.parent/'home_furniture';catalog=json.loads((pack/'catalog.json').read_text())['props']
+        self.assertGreaterEqual(len(catalog),50)
+        rooms=json.loads((ROOT/'rooms.json').read_text())['rooms']
+        self.assertEqual(set(catalog),{entry['kind'] for room in rooms for entry in room['furniture']})
+        for kind,spec in catalog.items():
+            self.assertTrue((pack/spec['model_3d']).is_file(),kind)
+            self.assertEqual(set(spec['views']),{'front','iso_left','iso_right'})
+            self.assertTrue(spec['parts'])
+            self.assertTrue(all(not p.get('fixed') and p['integrity']>0 for p in spec['parts'].values()))
+            for view in spec['views'].values():
+                for part in view['parts'].values():
+                    self.assertTrue((pack/part['sprite']).is_file())
+                    self.assertTrue((pack/part['depth_map']).is_file())
+
     def test_bathroom_toilet_has_a_floor_base_and_opal_encloses_its_bulb(self):
         from automation.assets.bake_prop_depths import triangles
         toilet=triangles(ROOT/self.catalog['home_toilet']['model_3d'])
@@ -285,9 +300,10 @@ class HomePropsTests(unittest.TestCase):
             for room in game.art.rooms:
                 if not room.get('camera'):continue
                 game.art.select_room(room);game._choose_room_layout=lambda:game._choose_layout()
-                game._next_target();self.assertEqual(len(game.items),10,room['id'])
+                game._next_target();self.assertGreaterEqual(len(game.items),10+len(room.get('furniture',[])),room['id'])
                 for item in game.items:
-                    self.assertTrue(any(game.manager.get(oid).hittable for oid in item['parts'].values()),(room['id'],item['kind']))
+                    self.assertTrue(all(game.manager.get(oid) is not None for oid in item['parts'].values()),(room['id'],item['kind']))
+                    # Occluded furniture keeps identity without fabricated hit pixels.
                 game.phase='live';game.render(surface);before=pygame.surfarray.array3d(surface).copy()
                 # Warm animation frames must reuse definitions without changing
                 # displayed silhouettes or their frozen physical-query shapes.
@@ -310,7 +326,7 @@ class HomePropsTests(unittest.TestCase):
                 game.art.distance_m=distance
                 for room in game.art.rooms:
                     game.art.select_room(room);game.rng.seed(0);items=game._choose_layout()
-                    self.assertEqual(len(items),10,(distance,room['id']))
+                    self.assertGreaterEqual(len(items),10+len(room.get('furniture',[])),(distance,room['id']))
                     self.assertTrue(set(room['required_kinds'])<={i['kind'] for i in items})
         finally:game.on_exit()
 

@@ -16,6 +16,8 @@ class Tests(unittest.TestCase):
         from content.games.light_targets_game import LightTargetsGame
         game=LightTargetsGame.__new__(LightTargetsGame)
         game.active_shot=None
+        from unittest.mock import Mock
+        game.start=Mock()
         scene=GameScene('unused','unused');scene.game=game
         overlay=OverlayScene(scene)
         click=pygame.event.Event(pygame.MOUSEBUTTONDOWN,button=1,pos=(100,120))

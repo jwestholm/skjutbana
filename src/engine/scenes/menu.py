@@ -39,7 +39,7 @@ class MenuScene(Scene):
     def on_enter(self) -> None:
         self.font = pygame.font.Font(None, 34)
         self.big = pygame.font.Font(None, 56)
-        self.small = pygame.font.Font(None, 26)
+        self.small = pygame.font.Font(None, 22)
 
         bg = pygame.image.load(str(LOADING_SCREEN_PATH)).convert()
         self.background = pygame.transform.smoothscale(bg, (SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -332,7 +332,7 @@ class MenuScene(Scene):
         prev_y = list_y
         screen.blit(prev, (prev_x, prev_y))
 
-        t = self.font.render(focus_title, True, (240, 240, 240))
+        t = self.small.render(focus_title, True, (240, 240, 240))
         screen.blit(t, (right_x, prev_y + prev.get_height() + 18))
 
         self._draw_wrapped_text(
@@ -341,13 +341,14 @@ class MenuScene(Scene):
             (right_x, prev_y + prev.get_height() + 55),
             max_width=SCREEN_WIDTH - right_x - pad,
             color=(200, 200, 200),
+            max_y=SCREEN_HEIGHT-85,
         )
 
         hint = "UP/DOWN: välj  PGUP/PGDN/LEFT/RIGHT: sida  ENTER: öppna  ESC: tillbaka"
         htxt = self.small.render(hint, True, (160, 160, 160))
         screen.blit(htxt, (pad, SCREEN_HEIGHT - 45))
 
-    def _draw_wrapped_text(self, screen, text, pos, max_width, color):
+    def _draw_wrapped_text(self, screen, text, pos, max_width, color, max_y=None):
         words = (text or "").split()
         if not words:
             return
@@ -360,9 +361,10 @@ class MenuScene(Scene):
             if surf.get_width() <= max_width:
                 line = test
             else:
+                if max_y is not None and y+self.small.get_height()>max_y:return
                 screen.blit(self.small.render(line, True, color), (x, y))
-                y += 26
+                y += self.small.get_height()+5
                 line = w
 
-        if line:
+        if line and (max_y is None or y+self.small.get_height()<=max_y):
             screen.blit(self.small.render(line, True, color), (x, y))

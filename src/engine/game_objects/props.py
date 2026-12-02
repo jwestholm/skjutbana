@@ -15,7 +15,7 @@ import numpy as np
 from .geometry import ObjectGeometry,HitShapeSpec,WorldPlacement,mask_polygons,MAX_UNION_PARTS
 from .presets import make_breakable_object
 from .events import EffectAction,ReactionRule
-from .physics import DebrisPhysics,DebrisBody,rotation_matrix
+from .physics import DebrisPhysics,DebrisBody,rotation_matrix,rotation_quaternion,quaternion_product
 
 ASSET_ROOT=Path(__file__).resolve().parents[3]/'assets/props/trench_field'
 
@@ -101,6 +101,8 @@ class PropEffects:
     """
     def __init__(self,manager,physics=None):
         self.manager=manager;self.physics=physics or DebrisPhysics();self.pending=[];self.pending_impacts=[]
+        self.support_links={};self.intact_geometry={};self._fallen=set();self._collapsed=set()
+        self.supports_enabled=False
         manager.events.subscribe(self._event)
 
     def close(self):self.manager.events.unsubscribe(self._event)
@@ -135,14 +137,82 @@ class PropEffects:
                 if intact:self._compound(intact,spec)
                 if obj.metadata.get('prop_released'):continue
             self._release(obj,spec)
+        if self.supports_enabled:self._update_supports()
+
+    def link_support(self, entity_id, supporting_object_ids):
+        """Explicit fictional support links supplied by a game, never shot XY."""
+        self.supports_enabled=True;self.support_links[str(entity_id)]=tuple(supporting_object_ids)
+
+    def register_intact_geometry(self, kind, parts):
+        spec=_definition(kind)
+        for part,fragments in parts.items():self.intact_geometry[(spec['model_3d'],part)]=fragments
+
+    def _fall_entity(self, objects):
+        sample=objects[0];key=(sample.owner,sample.entity_id)
+        active=[o for o in objects if o.active and not o.damage_model.depleted and not o.metadata.get('prop_released')]
+        self._fallen.add(key)
+        if not active:return False
+        self.support_links.pop(sample.entity_id,None)
+        self._compound(active,_object_definition(sample),restorable=True)
+        self.manager._emit(sample,'prop.support_lost',payload=dict(cause='support',entity_id=sample.entity_id))
+        return True
+
+    def _update_supports(self):
+        groups={}
+        for obj in self.manager.objects:groups.setdefault((obj.owner,obj.entity_id),[]).append(obj)
+        # A finite graph can cascade only once per entity. Cycles cannot loop.
+        for _ in range(len(groups)+1):
+            changed=False
+            for key,objects in groups.items():
+                spec=_object_definition(objects[0]);collapse=spec.get('collapse_on',())
+                failed={o.object_id for o in objects if o.part_id in collapse and o.damage_model.depleted}
+                if failed-self._collapsed:
+                    self._collapsed.update(failed);changed=self._fall_entity(objects) or changed
+                supports=self.support_links.get(key[1],())
+                if supports and any((p:=self.manager.get(oid)) is None or p.owner==key[0] and (p.damage_model.depleted or p.metadata.get('prop_released')) for oid in supports):
+                    changed=self._fall_entity(objects) or changed
+            if not changed:break
+
+    def update(self,dt):
+        """Advance opted-in reactions only after the game's protected window."""
+        self.flush();self.physics.update(dt)
+        if self.supports_enabled:self._restore_supported()
+
+    def _restore_supported(self):
+        for body in list(self.physics.bodies.values()):
+            if not body.metadata.get('restorable'):continue
+            impact=body.metadata.get('impact_break') and body.metadata.get('contact_impact_speed',0.)>=1.2
+            if not impact and not body.sleeping:
+                points=body.corners();ceiling=float(points[:,1].max())+.004
+                gap=min(float(p[1])-self.physics._height(body,float(p[0]),float(p[2]),ceiling) for p in points)
+                if not (-.003<=gap<=.008 and np.linalg.norm(body.velocity)<.05 and np.linalg.norm(body.angular_velocity)<.35):continue
+            rot=rotation_matrix(body.orientation);scale=body.metadata['scale'];root=np.eye(4)
+            root[:3,:3]=rot*scale;root[:3,3]=body.position-rot@(np.asarray(body.metadata['root_center'])*scale)
+            objects=[self.manager.get(oid) for oid in body.metadata['restore_ids']]
+            for obj in objects:
+                if obj is None or obj.removed:continue
+                obj.metadata['prop_transform']=root.tolist();obj.metadata.pop('prop_released',None)
+                obj.active=not obj.damage_model.depleted
+                if obj.world:obj.world=replace(obj.world,world_x_m=float(root[0,3]),world_y_m=float(root[1,3]),world_z_m=float(root[2,3]))
+            self.physics.bodies.pop(body.body_id,None)
+            if impact:
+                for obj in objects:
+                    if obj is not None:self.manager.apply_environment_damage(obj.object_id,1000.,cause='fall_impact')
+                self.flush()
 
     def _base_metadata(self,obj):
         return dict(instance_id=obj.entity_id,owner=obj.owner,prop_kind=obj.metadata['prop_kind'],
                     object_id=obj.object_id,origin=_origin(obj).tolist(),scale=obj.metadata['prop_scale'],
-                    geometry=list(obj.geometry.aabb),tint=obj.metadata.get('prop_tint'),heading=obj.metadata.get('prop_heading',0.),view=obj.metadata.get('prop_view','default'),screen_projection=obj.metadata.get('prop_screen_projection'))
+                    geometry=list(obj.geometry.aabb),tint=obj.metadata.get('prop_tint'),heading=obj.metadata.get('prop_heading',0.),view=obj.metadata.get('prop_view','default'),screen_projection=obj.metadata.get('prop_screen_projection'),root_matrix=obj.metadata.get('prop_transform'))
 
     def _orient_body(self,body,meta,origin):
         """Rotate an instance's debris about its world origin, in metre space."""
+        if meta.get('root_matrix') is not None:
+            matrix=np.asarray(meta['root_matrix']);scale=meta['scale'];rot=matrix[:3,:3]/scale
+            body.position=matrix[:3,:3]@((body.position-origin)/scale)+matrix[:3,3]
+            body.orientation=quaternion_product(rotation_quaternion(rot),body.orientation)
+            body.velocity=rot@body.velocity;body.angular_velocity=rot@body.angular_velocity
+            return
         a=meta['heading']*.5;c=math.cos(a);s=math.sin(a)
         q=body.orientation;w,x,y,z=q
         body.orientation=np.array((c*w-s*y,c*x+s*z,c*y+s*w,c*z-s*x))
@@ -206,9 +276,11 @@ class PropEffects:
             self._orient_body(body,meta,origin);self.physics.add(body)
         obj.metadata['prop_released']=True
 
-    def _compound(self,objects,spec):
+    def _compound(self,objects,spec,*,restorable=False):
         sample=objects[0];meta=self._base_metadata(sample);scale=meta['scale'];fragments=[]
-        for obj in objects:fragments.extend(spec['parts'][obj.part_id]['fragments'])
+        for obj in objects:
+            part=spec['parts'][obj.part_id]
+            fragments.extend(self.intact_geometry.get((spec.get('model_3d'),obj.part_id),part.get('intact_fragments',part['fragments'])) if restorable else part['fragments'])
         corners=[]
         for f in fragments:
             half=np.array(f['half_extents']);rot=rotation_matrix(f['orientation']);center=np.array(f['position'])
@@ -216,13 +288,18 @@ class PropEffects:
         corners=np.array(corners);center=(corners.min(0)+corners.max(0))*.5;half=(corners.max(0)-corners.min(0))*.5
         components=[dict(f,offset=(np.array(f['position'])-center).tolist(),rest_orientation=f['orientation']) for f in fragments]
         body=DebrisBody(sample.entity_id+':attached',np.array(meta['origin'])+center*scale,half*scale,
-            velocity=np.array((.18,.25,.3)),angular_velocity=np.array((-4.,.8,3.5)),mass=.2,restitution=.02,
-            metadata={**meta,'components':components,'compound':True})
+            velocity=np.array((.12,0.,.08)) if restorable else np.array((.18,.25,.3)),
+            angular_velocity=np.array((-.65,.15,.8)) if restorable else np.array((-4.,.8,3.5)),
+            mass=max(.2,sum(float(spec['parts'][o.part_id].get('mass_kg',1.)) for o in objects)) if restorable else .2,restitution=.02,
+            metadata={**meta,'components':components,'compound':True,'restorable':restorable,
+                'restore_ids':[o.object_id for o in objects] if restorable else [],'root_center':center.tolist(),
+                'impact_break':restorable and not spec.get('furniture') and any(spec['parts'][o.part_id]['material'] in ('glass','ceramic') for o in objects)})
         if all(f.get('support_points') for f in fragments):
             body.set_contact_points(np.concatenate([
                 (np.asarray(f['support_points'])@rotation_matrix(f['orientation']).T+np.array(f['position'])-center)*scale for f in fragments]))
         self._orient_body(body,meta,np.array(meta['origin']));self.physics.add(body)
         for obj in objects:obj.active=False;obj.metadata['prop_released']=True
+        return body
 
 
 @lru_cache(maxsize=1024)
@@ -430,6 +507,12 @@ def fragment_transforms(body):
     """Mesh-node transforms for any 3D renderer, from the SAME physics bodies."""
     rot=rotation_matrix(body.orientation);scale=body.metadata['scale']
     for f in body.metadata['components']:
+        if 'rest_matrix' in f:
+            root=np.eye(4);root[:3,:3]=rot*scale
+            center=np.array(f['position'])-np.array(f['offset'])
+            root[:3,3]=body.position-rot@(center*scale)
+            yield f['node'],root@np.asarray(f['rest_matrix'])
+            continue
         local_rot=rotation_matrix(f['rest_orientation']) if body.metadata.get('compound') else np.eye(3)
         rotation=rot@np.diag(body.metadata.get('deformation_scale',(1.,1.,1.)))@local_rot
         center=body.position+rot@(np.array(f['offset'])*scale)

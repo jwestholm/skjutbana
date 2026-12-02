@@ -1,3 +1,23 @@
+## PANG furniture migration and handoff — 2026-12-02
+
+PANG now has a short menu title, bounded menu description and a dark start overlay
+instead of the cream information card. The default objective counts five distinct
+entities with a depleted part, rather than ordinary nonterminal hits. Click/Enter
+starts the round. There are 51 new reusable furniture kinds in `home_furniture`
+(158 household kinds total), including tables, sofa parts/cushions, cabinet doors,
+shelves and curtains. Seven room plates now contain architecture only; furniture
+is rendered as real shared props with visible part-ID hit masks.
+
+Shared PropEffects has opt-in support links, whole-object falling/restoration at
+the settled pose and fragile fall-impact damage without synthetic measured hits.
+Validation: 17 prop/physics + 17 household + 9 gamefeel + 2 extra resource/input
+tests passed (45 total). A table-leg cascade/independent-instance regression passes. This development step
+is committed for handoff, not a declaration that all gamefeel work is finished:
+a short GPU-render smoke benchmark still shows expensive aquarium reactions;
+dynamic shadows, hanging support links and full physical projector validation
+remain outstanding. See CLAUDE_HANDOFF_2026-12-02.md for details and test evidence.
+No detector selection/XY behavior was changed and no physical accuracy measured.
+
 ## 2026-12-02 — Bathroom fixture rebuild and quiet PANG console
 
 - Rebuilt only home_toilet and home_ceiling_opal in native Blender. The toilet

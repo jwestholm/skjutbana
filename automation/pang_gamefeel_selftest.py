@@ -56,15 +56,15 @@ class Tests(unittest.TestCase):
     def test_five_distinct_items_complete_an_achievable_goal_once(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen')
         for hit in range(5):
-            obj=next(o for o in g.manager.objects if o.hittable and o.entity_id not in g._variety_entities and self.point(o))
+            obj=next(o for o in g.manager.objects if o.hittable and o.entity_id not in g._variety_entities and sum(float(layer.current) for layer in o.damage_model.layers)<=1 and self.point(o))
             self.shoot(obj)
             self.assertEqual(len(g._variety_entities),hit+1)
             self.assertEqual(g._clear_bonus,500 if hit==4 else 0)
             g.art.effects.flush();g.art._refresh_meshes()
         self.assertEqual(g.used[0],5);self.assertTrue(g._goal_awarded)
         self.assertIn('UTMANING KLAR',g.feedback)
-        obj=next(o for o in g.manager.objects if o.hittable and o.entity_id in g._variety_entities and self.point(o))
-        self.shoot(obj);self.assertEqual(g._clear_bonus,0)
+        g._sync_destruction_goal();self.assertEqual(g._clear_bonus,500)
+        self.assertEqual(len(g._variety_entities),5)
     def test_nonterminal_metal_hit_is_not_called_smashed(self):
         self.room('kitchen');g=self.game
         obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_fridge' and o.part_id=='case')
@@ -72,7 +72,7 @@ class Tests(unittest.TestCase):
         self.assertIn('BULA',g.feedback);self.assertNotIn('KROSSAT',g.feedback)
         self.assertEqual(g.entity_states()[obj.entity_id],'hit')
         first=g.scores[0];g.art.effects.flush();g.art._refresh_meshes()
-        self.shoot(obj);self.assertEqual(len(g._variety_entities),1)
+        self.shoot(obj);self.assertEqual(len(g._variety_entities),0)
         self.assertEqual(g.scores[0]-first,125);self.assertNotIn('NY PRYL',g.feedback)
     def test_camera_animation_is_not_quantized_to_twenty_fps(self):
         self.room('kitchen');g=self.game

@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import time
+import math
 import numpy as np
 import pygame
 from content.games.home_room_projection import calibration,project,reproject_plate,camera_project,camera_matrix,camera_plate
@@ -15,15 +16,22 @@ from src.engine.game_objects.physics import DebrisPhysics
 
 ROOT=Path(__file__).resolve().parents[2]/'assets/props/home_rooms'
 
+def asset_digest(root=ROOT):
+    root=Path(root);raw=(root/'catalog.json').read_bytes()+(root/'rooms.json').read_bytes()
+    if any(r.get('furniture') for r in json.loads((root/'rooms.json').read_text())['rooms']):
+        raw+=(root.parent/'home_furniture/catalog.json').read_bytes()
+    return hashlib.sha256(raw).hexdigest()
+
 class HomeRoomArt:
     shared_props=True
     def __init__(self,size,*,natural=False):
         reload_prop_assets()
         self.size=size;self.root=ROOT;self.natural=bool(natural)
         raw=(ROOT/'catalog.json').read_bytes();room_bytes=(ROOT/'rooms.json').read_bytes()
-        self.manifest_sha256=hashlib.sha256(raw+room_bytes).hexdigest()
+        self.manifest_sha256=asset_digest(ROOT)
         catalog=json.loads(raw)['props'];self.rooms=json.loads(room_bytes)['rooms']
-        self.objects={k:prop_definition(k) for k in catalog}
+        furniture={e['kind'] for r in self.rooms for e in r.get('furniture',[])}
+        self.objects={k:prop_definition(k) for k in set(catalog)|furniture}
         self.manifest=dict(schema='shared-home-rooms-1',asset_provider='shared_home',anchors=[])
         self.room_id=None;self.room_spec={};self._plates={};self.effects=None;self.manager=None
         self.projection=calibration()
@@ -102,8 +110,12 @@ class HomeRoomArt:
             g=self.geometry(kind,anchor)
             if g.width<2 or g.height<2:continue
             items.append(dict(kind=kind,anchor=anchor,geometry=g,parts={}));occupied.append((lo,hi));used.add(anchor['id']);kind_uses[kind]=kind_uses.get(kind,0)+1
-            if len(items)==10:return items
-        return []
+            if len(items)>=24:break
+        if len(items)<5:return []
+        for entry in self.room_spec.get('furniture',[]):
+            anchor=dict(entry['anchor']);_,_,_,_,d=self.project(anchor['world']);anchor['distance_m']=d
+            items.append(dict(kind=entry['kind'],anchor=anchor,geometry=self.geometry(entry['kind'],anchor),parts={}))
+        return items
 
     def placement_anchor(self,kind,anchor):
         """Keep the actual mesh on its support and outside the rear wall."""
@@ -186,17 +198,23 @@ class HomeRoomArt:
     def bind(self,manager,items,owner):
         if self.effects:self.effects.close()
         self.manager=manager
-        surfaces=tuple(self.room_spec.get('surfaces',[]))
-        supports=sorted(((float(s['height']),*s['bounds'],
-                          *s.get('center',(0.,0.)),s['radius']**2 if s.get('shape')=='circle' else None)
-                         for s in surfaces),key=lambda s:s[0],reverse=True)
+        self._support_sources=[];self._support_grid={};self._support_pose_key=None
+        legacy=tuple(self.room_spec.get('surfaces',[])) if not self.room_spec.get('furniture') else ()
         def support_height(x,z,ceiling=float('inf')):
-            # Engine Y-up Z maps to negative Blender Y.
-            y=-z
-            for height,lo,hi,bottom,top,cx,cy,radius2 in supports:
-                if height<=ceiling and lo<=x<=hi and bottom<=y<=top and (radius2 is None or (x-cx)**2+(y-cy)**2<=radius2):return max(0.,height)
-            return 0.
+            height=0.
+            for surface in legacy:
+                lo,hi,front,back=surface['bounds'];y=-z
+                if surface['height']<=ceiling and lo<=x<=hi and front<=y<=back and (surface.get('shape')!='circle' or (x-surface['center'][0])**2+(y-surface['center'][1])**2<=surface['radius']**2):height=max(height,surface['height'])
+            for source,bounds,plane,edges in self._support_grid.get((math.floor(x*4),math.floor(z*4)),()):
+                if source.damage_model.depleted or source.metadata.get('prop_released'):continue
+                lo,hi,front,back=bounds
+                if not(lo<=x<=hi and front<=z<=back):continue
+                level=plane[0]*x+plane[1]*z+plane[2]
+                if level<=ceiling and level>=height and all(a*x+b*z+c>=-.0001 for a,b,c in edges):height=level
+            return height
+        self._support_height=support_height
         self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85,surface_height=support_height if self.room_spec.get('camera') else None))
+        self.effects.supports_enabled=bool(self.room_spec.get('furniture'))
         self._effect_time=None
         for item in items:
             kind=item['kind'];g=item['geometry'];anchor=item['anchor'];spec=self.objects[kind]
@@ -216,13 +234,80 @@ class HomeRoomArt:
                     right=[1.,0.,0.],up=[0.,1.,0.],forward=[0.,0.,-1.],center=[self.size[0]/2,self.size[1]/2],
                     focal=[self.size[0]*self.projection.wall_distance_m/(self.projection.viewport_physical_width_cm/100),self.size[1]*self.projection.wall_distance_m/(self.projection.viewport_physical_height_cm/100)])
         if self.room_spec.get('camera'):
+            self._bind_supports(items)
             self._refresh_meshes()
         else:refresh_prop_visible_shapes(manager.objects)
 
+    def _object_matrix(self,obj):
+        if obj.metadata.get('prop_transform') is not None:return np.asarray(obj.metadata['prop_transform'])
+        from src.engine.game_objects.physics import rotation_matrix
+        angle=obj.metadata.get('prop_heading',0.)/2;matrix=np.eye(4)
+        matrix[:3,:3]=rotation_matrix((math.cos(angle),0,math.sin(angle),0))*obj.metadata['prop_scale']
+        w=obj.world;matrix[:3,3]=[w.world_x_m,w.world_y_m,w.world_z_m];return matrix
+
+    def _bind_supports(self,items):
+        if not self.room_spec.get('furniture'):return
+        for item in items:
+            spec=self.objects[item['kind']]
+            for surface in spec.get('support_planes',[]):
+                source=self.manager.get(item['parts'][surface['part']]);self._support_sources.append((source,np.asarray(surface['corners_m'])))
+        self._rebuild_supports()
+        for item in items:
+            obj=self.manager.get(next(iter(item['parts'].values())))
+            geometry=self._meshes.intact_geometry(item['kind'])
+            self.effects.register_intact_geometry(item['kind'],geometry)
+            if item['anchor']['support'] in ('wall','ceiling','window'):continue
+            xyz=self._meshes.vertices(item['kind']);matrix=self._object_matrix(obj);xyz=xyz@matrix[:3,:3].T+matrix[:3,3]
+            x,z=np.mean(xyz[:,(0,2)],axis=0);foot=float(xyz[:,1].min());candidates=[]
+            for source,bounds,plane,edges in self._support_grid.get((math.floor(x*4),math.floor(z*4)),()):
+                if source.entity_id==obj.entity_id:continue
+                height=plane[0]*x+plane[1]*z+plane[2]
+                if height>.035 and -.015<=foot-height<=.28 and all(a*x+b*z+c>=-.0001 for a,b,c in edges):candidates.append((height,source.object_id))
+            if candidates:
+                height,source=max(candidates);self.effects.link_support(obj.entity_id,[source])
+                if not self.objects[item['kind']].get('furniture') and foot-height>.02:
+                    delta=foot-height;item['anchor']['world'][2]-=delta;item['geometry']=self.geometry(item['kind'],item['anchor'])
+                    for oid in item['parts'].values():
+                        child=self.manager.get(oid);child.world=__import__('dataclasses').replace(child.world,world_y_m=child.world.world_y_m-delta);child.geometry=item['geometry']
+
+    def _rebuild_supports(self):
+        key=tuple((source.object_id,tuple(np.asarray(source.metadata.get('prop_transform',())).ravel())) for source,_ in self._support_sources)
+        if key==self._support_pose_key:return
+        self._support_pose_key=key;grid={}
+        for source,corners in self._support_sources:
+            matrix=self._object_matrix(source);points=corners@matrix[:3,:3].T+matrix[:3,3]
+            normal=np.cross(points[1]-points[0],points[2]-points[0]);normal/=max(np.linalg.norm(normal),1e-12)
+            if abs(normal[1])<.2:continue
+            plane=(-normal[0]/normal[1],-normal[2]/normal[1],float(normal@points[0])/normal[1])
+            xz=points[:,(0,2)];lo=xz.min(0);hi=xz.max(0);bounds=(lo[0],hi[0],lo[1],hi[1])
+            area=sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(xz,np.roll(xz,-1,axis=0)));sign=1 if area>0 else -1
+            edges=[(float(-(b[1]-a[1])*sign),float((b[0]-a[0])*sign),float(((b[1]-a[1])*a[0]-(b[0]-a[0])*a[1])*sign)) for a,b in zip(xz,np.roll(xz,-1,axis=0))]
+            record=(source,bounds,plane,edges)
+            for x in range(math.floor(lo[0]*4),math.floor(hi[0]*4)+1):
+                for z in range(math.floor(lo[1]*4),math.floor(hi[1]*4)+1):grid.setdefault((x,z),[]).append(record)
+        self._support_grid=grid
+
+    def _refresh_settled_geometry(self):
+        poses={}
+        for obj in self.manager.objects:
+            if obj.metadata.get('prop_transform') is None:continue
+            if obj.entity_id not in poses:
+                vertices=self._meshes.vertices(obj.metadata['prop_kind']);matrix=self._object_matrix(obj)
+                world=vertices@matrix[:3,:3].T+matrix[:3,3]
+                vp,_,_=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
+                clip=np.column_stack((world,np.ones(len(world))))@vp.T;valid=clip[:,3]>.03
+                if valid.any():
+                    xy=(clip[valid,:2]/clip[valid,3,None]*[1,-1]+1)*np.asarray(self.size)/2
+                    lo=np.clip(np.floor(xy.min(0))-2,0,np.asarray(self.size)-1);hi=np.clip(np.ceil(xy.max(0))+2,lo+1,self.size)
+                    poses[obj.entity_id]=ObjectGeometry(float(lo[0]),float(lo[1]),float(hi[0]-lo[0]),float(hi[1]-lo[1]))
+                else:poses[obj.entity_id]=ObjectGeometry(0,0,1,1)
+            obj.geometry=poses[obj.entity_id]
+
     def _mesh_state(self):
-        return (tuple((o.object_id,o.damage_model.depleted,o.metadata.get('prop_released'),o.visible,o.metadata.get('prop_animation_frame'),tuple(tuple(p) for p in o.metadata.get('prop_impacts',()))) for o in self.manager.objects),tuple((b.body_id,b.position.tobytes(),b.orientation.tobytes()) for b in self.effects.physics.bodies.values()))
+        return (tuple((o.object_id,o.damage_model.depleted,o.metadata.get('prop_released'),o.visible,tuple(np.asarray(o.metadata.get('prop_transform',())).ravel()),o.metadata.get('prop_animation_frame'),tuple(tuple(p) for p in o.metadata.get('prop_impacts',()))) for o in self.manager.objects),tuple((b.body_id,b.position.tobytes(),b.orientation.tobytes()) for b in self.effects.physics.bodies.values()))
 
     def _refresh_meshes(self,*,hit_shapes=True):
+        self._refresh_settled_geometry()
         vp,eye,forward=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
         self._mesh_image=self._meshes.render(self.manager.objects,self.effects.physics,vp,eye,forward,self._background_depth,update_hit_shapes=hit_shapes)
         self._mesh_key=self._mesh_state()
@@ -268,7 +353,8 @@ class HomeRoomArt:
         if frame is not None:
             now=time.monotonic();dt=0. if self._effect_time is None else max(0.,now-self._effect_time)
             self._effect_time=now;dt=min(.25,dt);self._animation_time+=dt
-            self.effects.flush();self.effects.physics.update(dt)
+            self.effects.update(dt)
+            if self.room_spec.get('furniture'):self._rebuild_supports()
             for obj in self.manager.objects:
                 if obj.metadata.get('prop_kind')=='home_aquarium' and obj.part_id=='fish' and obj.active and not obj.metadata.get('prop_released'):
                     obj.metadata['prop_animation_frame']=int(self._animation_time*30)%120
@@ -294,7 +380,7 @@ def room_art(size,*,natural=False):
     ready=ROOT/'ready.json'
     if ready.is_file() and (ROOT/'rooms.json').is_file() and (ROOT/'catalog.json').is_file():
         marker=json.loads(ready.read_text())
-        digest=hashlib.sha256((ROOT/'catalog.json').read_bytes()+(ROOT/'rooms.json').read_bytes()).hexdigest()
+        digest=asset_digest(ROOT)
         if marker.get('manifest_sha256')==digest:return HomeRoomArt(size,natural=natural)
     from content.games.light_room_art import LightRoomArt
     return LightRoomArt(size,natural=natural)

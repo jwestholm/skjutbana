@@ -19,6 +19,20 @@ def rotation_matrix(quaternion):
                      (2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)),
                      (2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y))))
 
+def rotation_quaternion(matrix):
+    """Unit quaternion from a proper 3x3 rotation, for settled prop poses."""
+    r=np.asarray(matrix,dtype=float);trace=float(np.trace(r))
+    if trace>0:
+        s=math.sqrt(trace+1.)*2;q=np.array((s/4,(r[2,1]-r[1,2])/s,(r[0,2]-r[2,0])/s,(r[1,0]-r[0,1])/s))
+    else:
+        i=int(np.argmax(np.diag(r)));j=(i+1)%3;k=(i+2)%3;s=math.sqrt(max(0.,1+r[i,i]-r[j,j]-r[k,k]))*2
+        q=np.zeros(4);q[0]=(r[k,j]-r[j,k])/s;q[i+1]=s/4;q[j+1]=(r[j,i]+r[i,j])/s;q[k+1]=(r[k,i]+r[i,k])/s
+    return q/np.linalg.norm(q)
+
+def quaternion_product(a,b):
+    w,x,y,z=a;v,i,j,k=b
+    return np.array((w*v-x*i-y*j-z*k,w*i+x*v+y*k-z*j,w*j-x*k+y*v+z*i,w*k+x*j-y*i+z*v))
+
 def support_points(points):
     """Bounded actual mesh vertices for floor contact, not empty box corners."""
     points=np.unique(np.asarray(points,dtype=float),axis=0)
@@ -177,6 +191,7 @@ class DebrisPhysics:
                     vn=v1+w2*rx-w0*rz
                     p2=v2+w0*ry-w1*rx
                     if vn>=0:continue
+                    if b.metadata.get('restorable'):b.metadata['contact_impact_speed']=max(b.metadata.get('contact_impact_speed',0.),-vn)
                     q0=-rz*i00+rx*i02;q1=-rz*i10+rx*i12;q2=-rz*i20+rx*i22
                     effective=inverse_mass+q2*rx-q0*rz
                     bounce=b.restitution if vn<-.35 else 0.

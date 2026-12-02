@@ -1,0 +1,2894 @@
+{
+  "furn_living_window_sill": {
+    "label": "Window sill",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.6399999618530274,
+    "height_m": 0.039999961853027344,
+    "footprint_m": [
+      0.3000001907348633,
+      1.649999976158142
+    ],
+    "bounds_m": [
+      [
+        -0.14999985694885254,
+        -0.824999988079071,
+        0.0
+      ],
+      [
+        0.15000033378601074,
+        0.824999988079071,
+        0.039999961853027344
+      ]
+    ],
+    "model_3d": "furn_living_window_sill/furn_living_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_curtain_left": {
+    "label": "Curtain left",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.3599998474121096,
+    "height_m": 2.0999999046325684,
+    "footprint_m": [
+      0.08800530433654785,
+      0.2639999985694885
+    ],
+    "bounds_m": [
+      [
+        -0.045131683349609375,
+        -0.13199973106384277,
+        0.0
+      ],
+      [
+        0.04287362098693848,
+        0.13200026750564575,
+        2.0999999046325684
+      ]
+    ],
+    "model_3d": "furn_living_curtain_left/furn_living_curtain_left.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_curtain_right": {
+    "label": "Curtain right",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.3599998474121096,
+    "height_m": 2.0999999046325684,
+    "footprint_m": [
+      0.08800530433654785,
+      0.2639999985694885
+    ],
+    "bounds_m": [
+      [
+        -0.045131683349609375,
+        -0.13200020790100098,
+        0.0
+      ],
+      [
+        0.04287362098693848,
+        0.13199979066848755,
+        2.0999999046325684
+      ]
+    ],
+    "model_3d": "furn_living_curtain_right/furn_living_curtain_right.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_sofa": {
+    "label": "Sofa",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 5.13599967956543,
+    "height_m": 0.7649999856948853,
+    "footprint_m": [
+      3.2099997997283936,
+      2.1649999618530273
+    ],
+    "bounds_m": [
+      [
+        -1.7574992179870605,
+        -1.5550003051757812,
+        0.0
+      ],
+      [
+        1.452500581741333,
+        0.6099996566772461,
+        0.7649999856948853
+      ]
+    ],
+    "model_3d": "furn_living_sofa/furn_living_sofa.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "frame": {
+        "material": "fabric",
+        "integrity": 2,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_3": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2",
+      "leg_3",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_living_seat_cushion_005": {
+    "label": "Seat cushion 005",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5040000915527345,
+    "height_m": 0.18000000715255737,
+    "footprint_m": [
+      0.940000057220459,
+      0.8299999237060547
+    ],
+    "bounds_m": [
+      [
+        -0.4700000286102295,
+        -0.4150000810623169,
+        0.0
+      ],
+      [
+        0.4700000286102295,
+        0.4149998426437378,
+        0.18000000715255737
+      ]
+    ],
+    "model_3d": "furn_living_seat_cushion_005/furn_living_seat_cushion_005.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_seat_cushion_006": {
+    "label": "Seat cushion 006",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5040000915527345,
+    "height_m": 0.18000000715255737,
+    "footprint_m": [
+      0.940000057220459,
+      0.8299999237060547
+    ],
+    "bounds_m": [
+      [
+        -0.46999990940093994,
+        -0.4150000810623169,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.4149998426437378,
+        0.18000000715255737
+      ]
+    ],
+    "model_3d": "furn_living_seat_cushion_006/furn_living_seat_cushion_006.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_back_cushion_006": {
+    "label": "Back cushion 006",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5199998855590822,
+    "height_m": 0.6248291730880737,
+    "footprint_m": [
+      0.9499999284744263,
+      0.3015732765197754
+    ],
+    "bounds_m": [
+      [
+        -0.47499990463256836,
+        -0.1507866382598877,
+        0.0
+      ],
+      [
+        0.4750000238418579,
+        0.1507866382598877,
+        0.6248291730880737
+      ]
+    ],
+    "model_3d": "furn_living_back_cushion_006/furn_living_back_cushion_006.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_back_cushion_007": {
+    "label": "Back cushion 007",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5200000762939454,
+    "height_m": 0.6248291730880737,
+    "footprint_m": [
+      0.9500000476837158,
+      0.3015732765197754
+    ],
+    "bounds_m": [
+      [
+        -0.4750000238418579,
+        -0.1507866382598877,
+        0.0
+      ],
+      [
+        0.4750000238418579,
+        0.1507866382598877,
+        0.6248291730880737
+      ]
+    ],
+    "model_3d": "furn_living_back_cushion_007/furn_living_back_cushion_007.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_back_cushion_008": {
+    "label": "Back cushion 008",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5200000762939454,
+    "height_m": 0.6248291730880737,
+    "footprint_m": [
+      0.9500000476837158,
+      0.3015732765197754
+    ],
+    "bounds_m": [
+      [
+        -0.4749999940395355,
+        -0.1507866382598877,
+        0.0
+      ],
+      [
+        0.4750000238418579,
+        0.1507866382598877,
+        0.6248291730880737
+      ]
+    ],
+    "model_3d": "furn_living_back_cushion_008/furn_living_back_cushion_008.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_chaise_cushion_002": {
+    "label": "Chaise cushion 002",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.0399999618530273,
+    "height_m": 0.18000000715255737,
+    "footprint_m": [
+      0.9399999976158142,
+      1.899999976158142
+    ],
+    "bounds_m": [
+      [
+        -0.4699999988079071,
+        -0.949999988079071,
+        0.0
+      ],
+      [
+        0.4699999988079071,
+        0.949999988079071,
+        0.18000000715255737
+      ]
+    ],
+    "model_3d": "furn_living_chaise_cushion_002/furn_living_chaise_cushion_002.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_linen_throw_pillow_004": {
+    "label": "Linen throw pillow 004",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 0.9380264282226562,
+    "height_m": 0.5862665176391602,
+    "footprint_m": [
+      0.5699434280395508,
+      0.2433490753173828
+    ],
+    "bounds_m": [
+      [
+        -0.2849717140197754,
+        -0.1216745376586914,
+        0.0
+      ],
+      [
+        0.2849717140197754,
+        0.1216745376586914,
+        0.5862665176391602
+      ]
+    ],
+    "model_3d": "furn_living_linen_throw_pillow_004/furn_living_linen_throw_pillow_004.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_linen_throw_pillow_005": {
+    "label": "Linen throw pillow 005",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 0.9380264282226562,
+    "height_m": 0.5862665176391602,
+    "footprint_m": [
+      0.569943368434906,
+      0.2433490753173828
+    ],
+    "bounds_m": [
+      [
+        -0.2849716544151306,
+        -0.1216745376586914,
+        0.0
+      ],
+      [
+        0.2849717140197754,
+        0.1216745376586914,
+        0.5862665176391602
+      ]
+    ],
+    "model_3d": "furn_living_linen_throw_pillow_005/furn_living_linen_throw_pillow_005.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_rug": {
+    "label": "Rug",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 4.240000152587891,
+    "height_m": 0.014000000432133675,
+    "footprint_m": [
+      2.6500000953674316,
+      2.0799999237060547
+    ],
+    "bounds_m": [
+      [
+        -1.3249999284744263,
+        -1.0399999618530273,
+        0.0
+      ],
+      [
+        1.3250001668930054,
+        1.0399999618530273,
+        0.014000000432133675
+      ]
+    ],
+    "model_3d": "furn_living_rug/furn_living_rug.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_living_coffee_table": {
+    "label": "Coffee table",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.8240001678466797,
+    "height_m": 0.4624999761581421,
+    "footprint_m": [
+      1.1399998664855957,
+      1.1400001049041748
+    ],
+    "bounds_m": [
+      [
+        -0.5705444812774658,
+        -0.5694483518600464,
+        0.0
+      ],
+      [
+        0.5694554448127747,
+        0.5705516934394836,
+        0.4624999761581421
+      ]
+    ],
+    "model_3d": "furn_living_coffee_table/furn_living_coffee_table.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2"
+    ],
+    "furniture": true
+  },
+  "furn_living_display_cabinet": {
+    "label": "Display cabinet",
+    "room": "living",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.1680000305175784,
+    "height_m": 1.9800000190734863,
+    "footprint_m": [
+      1.3700001239776611,
+      0.497499942779541
+    ],
+    "bounds_m": [
+      [
+        -0.685001015663147,
+        -0.26083433628082275,
+        0.0
+      ],
+      [
+        0.6849991083145142,
+        0.23666560649871826,
+        1.9800000190734863
+      ]
+    ],
+    "model_3d": "furn_living_display_cabinet/furn_living_display_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_4": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_kitchen_rear_cabinet": {
+    "label": "Rear cabinet",
+    "room": "kitchen",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 5.920000076293945,
+    "height_m": 0.9375,
+    "footprint_m": [
+      3.700000047683716,
+      0.6740000247955322
+    ],
+    "bounds_m": [
+      [
+        -2.0741381645202637,
+        -0.13103437423706055,
+        0.0
+      ],
+      [
+        1.6258618831634521,
+        0.5429656505584717,
+        0.9375
+      ]
+    ],
+    "model_3d": "furn_kitchen_rear_cabinet/furn_kitchen_rear_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_4": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_5": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_6": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_7": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_8": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_9": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_10": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_11": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "top_1": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_kitchen_table": {
+    "label": "Table",
+    "room": "kitchen",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.879999923706055,
+    "height_m": 0.7400000095367432,
+    "footprint_m": [
+      1.7999999523162842,
+      0.8999999761581421
+    ],
+    "bounds_m": [
+      [
+        -0.8999998569488525,
+        -0.44999998807907104,
+        0.0
+      ],
+      [
+        0.9000000953674316,
+        0.44999998807907104,
+        0.7400000095367432
+      ]
+    ],
+    "model_3d": "furn_kitchen_table/furn_kitchen_table.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2",
+      "leg_3"
+    ],
+    "furniture": true
+  },
+  "furn_kitchen_wall_shelf": {
+    "label": "Wall shelf",
+    "room": "kitchen",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.879999923706055,
+    "height_m": 0.04500007629394531,
+    "footprint_m": [
+      1.7999999523162842,
+      0.25999999046325684
+    ],
+    "bounds_m": [
+      [
+        -0.8999999761581421,
+        -0.13000011444091797,
+        0.0
+      ],
+      [
+        0.8999999761581421,
+        0.12999987602233887,
+        0.04500007629394531
+      ]
+    ],
+    "model_3d": "furn_kitchen_wall_shelf/furn_kitchen_wall_shelf.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_kitchen_window_sill": {
+    "label": "Window sill",
+    "room": "kitchen",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5039999008178713,
+    "height_m": 0.05500006675720215,
+    "footprint_m": [
+      0.9399999380111694,
+      0.15999996662139893
+    ],
+    "bounds_m": [
+      [
+        -0.4699997901916504,
+        -0.08000004291534424,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.07999992370605469,
+        0.05500006675720215
+      ]
+    ],
+    "model_3d": "furn_kitchen_window_sill/furn_kitchen_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_kitchen_chair_m0_95": {
+    "label": "Chair m0 95",
+    "room": "kitchen",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5680000305175783,
+    "height_m": 0.9800000190734863,
+    "footprint_m": [
+      0.4299999475479126,
+      0.41999998688697815
+    ],
+    "bounds_m": [
+      [
+        -0.21499991416931152,
+        -0.24166667461395264,
+        0.0
+      ],
+      [
+        0.21500003337860107,
+        0.1783333122730255,
+        0.9800000190734863
+      ]
+    ],
+    "model_3d": "furn_kitchen_chair_m0_95/furn_kitchen_chair_m0_95.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "seat_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "back_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2",
+      "leg_3"
+    ],
+    "furniture": true
+  },
+  "furn_kitchen_chair_0_25": {
+    "label": "Chair 0 25",
+    "room": "kitchen",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5680000305175783,
+    "height_m": 0.9800000190734863,
+    "footprint_m": [
+      0.4300000071525574,
+      0.41999998688697815
+    ],
+    "bounds_m": [
+      [
+        -0.2149999588727951,
+        -0.24166667461395264,
+        0.0
+      ],
+      [
+        0.21500004827976227,
+        0.1783333122730255,
+        0.9800000190734863
+      ]
+    ],
+    "model_3d": "furn_kitchen_chair_0_25/furn_kitchen_chair_0_25.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "seat_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "back_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2",
+      "leg_3"
+    ],
+    "furniture": true
+  },
+  "furn_bathroom_rear_cabinet": {
+    "label": "Rear cabinet",
+    "room": "bathroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.879999923706055,
+    "height_m": 0.8500000238418579,
+    "footprint_m": [
+      1.7999999523162842,
+      0.6200000643730164
+    ],
+    "bounds_m": [
+      [
+        -0.9000000953674316,
+        -0.21000009775161743,
+        0.0
+      ],
+      [
+        0.8999998569488525,
+        0.4099999666213989,
+        0.8500000238418579
+      ]
+    ],
+    "model_3d": "furn_bathroom_rear_cabinet/furn_bathroom_rear_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_bathroom_wall_shelf": {
+    "label": "Wall shelf",
+    "room": "bathroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.760000228881836,
+    "height_m": 0.04500007629394531,
+    "footprint_m": [
+      1.1000001430511475,
+      0.25999999046325684
+    ],
+    "bounds_m": [
+      [
+        -0.5500000715255737,
+        -0.13000011444091797,
+        0.0
+      ],
+      [
+        0.550000011920929,
+        0.12999987602233887,
+        0.04500007629394531
+      ]
+    ],
+    "model_3d": "furn_bathroom_wall_shelf/furn_bathroom_wall_shelf.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bathroom_window_sill": {
+    "label": "Window sill",
+    "room": "bathroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5039999008178713,
+    "height_m": 0.05500006675720215,
+    "footprint_m": [
+      0.9399999380111694,
+      0.15999996662139893
+    ],
+    "bounds_m": [
+      [
+        -0.4699997901916504,
+        -0.08000004291534424,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.07999992370605469,
+        0.05500006675720215
+      ]
+    ],
+    "model_3d": "furn_bathroom_window_sill/furn_bathroom_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bathroom_basin_cabinet": {
+    "label": "Basin cabinet",
+    "room": "bathroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.2800000190734864,
+    "height_m": 0.800000011920929,
+    "footprint_m": [
+      0.6500000953674316,
+      0.5499999523162842
+    ],
+    "bounds_m": [
+      [
+        -0.3250000476837158,
+        -0.2749999761581421,
+        0.0
+      ],
+      [
+        0.3250000476837158,
+        0.2749999761581421,
+        0.800000011920929
+      ]
+    ],
+    "model_3d": "furn_bathroom_basin_cabinet/furn_bathroom_basin_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_bedroom_rear_cabinet": {
+    "label": "Rear cabinet",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.5600000381469727,
+    "height_m": 0.8200000524520874,
+    "footprint_m": [
+      1.600000023841858,
+      0.6600000262260437
+    ],
+    "bounds_m": [
+      [
+        -0.7999998331069946,
+        -0.1323845386505127,
+        0.0
+      ],
+      [
+        0.8000001907348633,
+        0.527615487575531,
+        0.8200000524520874
+      ]
+    ],
+    "model_3d": "furn_bedroom_rear_cabinet/furn_bedroom_rear_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_bedroom_wall_shelf": {
+    "label": "Wall shelf",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.5600000381469727,
+    "height_m": 0.04500007629394531,
+    "footprint_m": [
+      1.600000023841858,
+      0.25999999046325684
+    ],
+    "bounds_m": [
+      [
+        -0.800000011920929,
+        -0.13000011444091797,
+        0.0
+      ],
+      [
+        0.800000011920929,
+        0.12999987602233887,
+        0.04500007629394531
+      ]
+    ],
+    "model_3d": "furn_bedroom_wall_shelf/furn_bedroom_wall_shelf.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_bed": {
+    "label": "Bed",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.863999938964844,
+    "height_m": 1.0,
+    "footprint_m": [
+      1.2999999523162842,
+      1.7899999618530273
+    ],
+    "bounds_m": [
+      [
+        -0.6499998569488525,
+        -0.8669999837875366,
+        0.0
+      ],
+      [
+        0.6500000953674316,
+        0.9229999780654907,
+        1.0
+      ]
+    ],
+    "model_3d": "furn_bedroom_bed/furn_bedroom_bed.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "mattress_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      },
+      "mattress_1": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_bedroom_window_sill": {
+    "label": "Window sill",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5039999008178713,
+    "height_m": 0.05500006675720215,
+    "footprint_m": [
+      0.9399999380111694,
+      0.15999996662139893
+    ],
+    "bounds_m": [
+      [
+        -0.4699997901916504,
+        -0.08000004291534424,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.07999992370605469,
+        0.05500006675720215
+      ]
+    ],
+    "model_3d": "furn_bedroom_window_sill/furn_bedroom_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_detail_cube_5863": {
+    "label": "Detail cube 5863",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.9520000457763673,
+    "height_m": 0.034999847412109375,
+    "footprint_m": [
+      1.2200000286102295,
+      0.03500008583068848
+    ],
+    "bounds_m": [
+      [
+        -0.6100000143051147,
+        -0.01750016212463379,
+        0.0
+      ],
+      [
+        0.6100000143051147,
+        0.017499923706054688,
+        0.034999847412109375
+      ]
+    ],
+    "model_3d": "furn_bedroom_detail_cube_5863/furn_bedroom_detail_cube_5863.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "body_0": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_curtain_left": {
+    "label": "Curtain left",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.8560001373291017,
+    "height_m": 1.1600000858306885,
+    "footprint_m": [
+      0.19500017166137695,
+      0.09643089771270752
+    ],
+    "bounds_m": [
+      [
+        -0.09749937057495117,
+        -0.04556155204772949,
+        0.0
+      ],
+      [
+        0.09750080108642578,
+        0.05086934566497803,
+        1.1600000858306885
+      ]
+    ],
+    "model_3d": "furn_bedroom_curtain_left/furn_bedroom_curtain_left.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_curtain_right": {
+    "label": "Curtain right",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.8560001373291017,
+    "height_m": 1.1600000858306885,
+    "footprint_m": [
+      0.1950000524520874,
+      0.09643089771270752
+    ],
+    "bounds_m": [
+      [
+        -0.09749984741210938,
+        -0.04556155204772949,
+        0.0
+      ],
+      [
+        0.09750020503997803,
+        0.05086934566497803,
+        1.1600000858306885
+      ]
+    ],
+    "model_3d": "furn_bedroom_curtain_right/furn_bedroom_curtain_right.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_pillow_0_94": {
+    "label": "Pillow 0 94",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 0.9279996871948243,
+    "height_m": 0.2200000286102295,
+    "footprint_m": [
+      0.5399996638298035,
+      0.5799998044967651
+    ],
+    "bounds_m": [
+      [
+        -0.2699998617172241,
+        -0.28999993205070496,
+        0.0
+      ],
+      [
+        0.26999980211257935,
+        0.2899998426437378,
+        0.2200000286102295
+      ]
+    ],
+    "model_3d": "furn_bedroom_pillow_0_94/furn_bedroom_pillow_0_94.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_pillow_1_55": {
+    "label": "Pillow 1 55",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 0.9279996871948243,
+    "height_m": 0.2200000286102295,
+    "footprint_m": [
+      0.5399997234344482,
+      0.5799998044967651
+    ],
+    "bounds_m": [
+      [
+        -0.26999974250793457,
+        -0.28999993205070496,
+        0.0
+      ],
+      [
+        0.26999998092651367,
+        0.2899998426437378,
+        0.2200000286102295
+      ]
+    ],
+    "model_3d": "furn_bedroom_pillow_1_55/furn_bedroom_pillow_1_55.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "cushion_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_bedroom_rug": {
+    "label": "Rug",
+    "room": "bedroom",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.7599998474121095,
+    "height_m": 0.012000000104308128,
+    "footprint_m": [
+      2.1500000953674316,
+      2.3499999046325684
+    ],
+    "bounds_m": [
+      [
+        -1.0750001668930054,
+        -1.1749999523162842,
+        0.0
+      ],
+      [
+        1.0750000476837158,
+        1.1749999523162842,
+        0.012000000104308128
+      ]
+    ],
+    "model_3d": "furn_bedroom_rug/furn_bedroom_rug.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_hall_rear_cabinet": {
+    "label": "Rear cabinet",
+    "room": "hall",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.760000228881836,
+    "height_m": 0.800000011920929,
+    "footprint_m": [
+      2.3500001430511475,
+      0.6350000500679016
+    ],
+    "bounds_m": [
+      [
+        -1.1000001430511475,
+        -0.2216666340827942,
+        0.0
+      ],
+      [
+        1.25,
+        0.4133334159851074,
+        0.800000011920929
+      ]
+    ],
+    "model_3d": "furn_hall_rear_cabinet/furn_hall_rear_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_hall_wall_shelf": {
+    "label": "Wall shelf",
+    "room": "hall",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.4000000000000004,
+    "height_m": 0.04500007629394531,
+    "footprint_m": [
+      1.5,
+      0.25999999046325684
+    ],
+    "bounds_m": [
+      [
+        -0.7500000596046448,
+        -0.13000011444091797,
+        0.0
+      ],
+      [
+        0.75,
+        0.12999987602233887,
+        0.04500007629394531
+      ]
+    ],
+    "model_3d": "furn_hall_wall_shelf/furn_hall_wall_shelf.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_hall_window_sill": {
+    "label": "Window sill",
+    "room": "hall",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5039999008178713,
+    "height_m": 0.05500006675720215,
+    "footprint_m": [
+      0.9399999380111694,
+      0.15999996662139893
+    ],
+    "bounds_m": [
+      [
+        -0.4699997901916504,
+        -0.08000004291534424,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.07999992370605469,
+        0.05500006675720215
+      ]
+    ],
+    "model_3d": "furn_hall_window_sill/furn_hall_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_hall_door": {
+    "label": "Door",
+    "room": "hall",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.3919998168945313,
+    "height_m": 2.119999885559082,
+    "footprint_m": [
+      0.880000114440918,
+      0.1499999761581421
+    ],
+    "bounds_m": [
+      [
+        -0.4824995994567871,
+        -0.06850051879882812,
+        0.0
+      ],
+      [
+        0.39750051498413086,
+        0.08149945735931396,
+        2.119999885559082
+      ]
+    ],
+    "model_3d": "furn_hall_door/furn_hall_door.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "panel_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "panel_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "panel_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "panel_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "panel_4": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "panel_5": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "panel_6": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_hall_rug": {
+    "label": "Rug",
+    "room": "hall",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 4.479999923706055,
+    "height_m": 0.017999999225139618,
+    "footprint_m": [
+      1.100000023841858,
+      2.799999952316284
+    ],
+    "bounds_m": [
+      [
+        -0.550000011920929,
+        -1.5125000476837158,
+        0.0
+      ],
+      [
+        0.550000011920929,
+        1.2874999046325684,
+        0.017999999225139618
+      ]
+    ],
+    "model_3d": "furn_hall_rug/furn_hall_rug.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_utility_rear_cabinet": {
+    "label": "Rear cabinet",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 5.1200000762939455,
+    "height_m": 0.9000000357627869,
+    "footprint_m": [
+      3.200000047683716,
+      0.6770000457763672
+    ],
+    "bounds_m": [
+      [
+        -1.5999999046325684,
+        -0.12300020456314087,
+        0.0
+      ],
+      [
+        1.6000001430511475,
+        0.5539998412132263,
+        0.9000000357627869
+      ]
+    ],
+    "model_3d": "furn_utility_rear_cabinet/furn_utility_rear_cabinet.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_4": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_5": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_6": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "door_7": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_utility_wall_shelf": {
+    "label": "Wall shelf",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 4.800000000000001,
+    "height_m": 0.04500007629394531,
+    "footprint_m": [
+      3.0,
+      0.25999999046325684
+    ],
+    "bounds_m": [
+      [
+        -1.5,
+        -0.13000011444091797,
+        0.0
+      ],
+      [
+        1.5,
+        0.12999987602233887,
+        0.04500007629394531
+      ]
+    ],
+    "model_3d": "furn_utility_wall_shelf/furn_utility_wall_shelf.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_utility_window_sill": {
+    "label": "Window sill",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5039999008178713,
+    "height_m": 0.05500006675720215,
+    "footprint_m": [
+      0.9399999380111694,
+      0.15999996662139893
+    ],
+    "bounds_m": [
+      [
+        -0.4699997901916504,
+        -0.08000004291534424,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.07999992370605469,
+        0.05500006675720215
+      ]
+    ],
+    "model_3d": "furn_utility_window_sill/furn_utility_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_utility_peg_rail": {
+    "label": "Peg rail",
+    "room": "utility",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 6.240000152587891,
+    "height_m": 0.12999987602233887,
+    "footprint_m": [
+      3.9000000953674316,
+      0.1400001049041748
+    ],
+    "bounds_m": [
+      [
+        -1.9500001668930054,
+        -0.0733332633972168,
+        0.0
+      ],
+      [
+        1.9499999284744263,
+        0.06666684150695801,
+        0.12999987602233887
+      ]
+    ],
+    "model_3d": "furn_utility_peg_rail/furn_utility_peg_rail.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "peg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "peg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "peg_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "peg_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "peg_4": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_study_bookcase": {
+    "label": "Bookcase",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 3.408000183105469,
+    "height_m": 2.130000114440918,
+    "footprint_m": [
+      1.5356251001358032,
+      1.0099999904632568
+    ],
+    "bounds_m": [
+      [
+        -0.8353129625320435,
+        -0.5312502980232239,
+        0.0
+      ],
+      [
+        0.7003121376037598,
+        0.47874975204467773,
+        2.130000114440918
+      ]
+    ],
+    "model_3d": "furn_study_bookcase/furn_study_bookcase.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "shelf_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "shelf_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_study_table": {
+    "label": "Table",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 2.7200000762939456,
+    "height_m": 0.7400000095367432,
+    "footprint_m": [
+      1.7000000476837158,
+      0.7000000476837158
+    ],
+    "bounds_m": [
+      [
+        -0.8537082076072693,
+        -0.17858755588531494,
+        0.0
+      ],
+      [
+        0.8462918400764465,
+        0.5214124917984009,
+        0.7400000095367432
+      ]
+    ],
+    "model_3d": "furn_study_table/furn_study_table.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "frame": {
+        "material": "wood",
+        "integrity": 2,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "drawer_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "drawer_1": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "drawer_2": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "drawer_3": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "drawer_4": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "drawer_5": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      },
+      "leg_4": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2",
+      "leg_3",
+      "leg_4",
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_study_window_sill": {
+    "label": "Window sill",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.5039999008178713,
+    "height_m": 0.05500006675720215,
+    "footprint_m": [
+      0.9399999380111694,
+      0.15999996662139893
+    ],
+    "bounds_m": [
+      [
+        -0.4699997901916504,
+        -0.08000004291534424,
+        0.0
+      ],
+      [
+        0.47000014781951904,
+        0.07999992370605469,
+        0.05500006675720215
+      ]
+    ],
+    "model_3d": "furn_study_window_sill/furn_study_window_sill.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "top_0": {
+        "material": "wood",
+        "integrity": 1,
+        "detach": [],
+        "effect": "wood_split",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_study_curtain_rail": {
+    "label": "Curtain rail",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.9520000457763673,
+    "height_m": 0.034999847412109375,
+    "footprint_m": [
+      1.2200000286102295,
+      0.03500008583068848
+    ],
+    "bounds_m": [
+      [
+        -0.6100000143051147,
+        -0.01750016212463379,
+        0.0
+      ],
+      [
+        0.6100000143051147,
+        0.017499923706054688,
+        0.034999847412109375
+      ]
+    ],
+    "model_3d": "furn_study_curtain_rail/furn_study_curtain_rail.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "frame": {
+        "material": "metal",
+        "integrity": 2,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "frame"
+    ],
+    "furniture": true
+  },
+  "furn_study_curtain_left": {
+    "label": "Curtain left",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.8560001373291017,
+    "height_m": 1.1600000858306885,
+    "footprint_m": [
+      0.19500017166137695,
+      0.09643089771270752
+    ],
+    "bounds_m": [
+      [
+        -0.09749937057495117,
+        -0.04556155204772949,
+        0.0
+      ],
+      [
+        0.09750080108642578,
+        0.05086934566497803,
+        1.1600000858306885
+      ]
+    ],
+    "model_3d": "furn_study_curtain_left/furn_study_curtain_left.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_study_curtain_right": {
+    "label": "Curtain right",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.8560001373291017,
+    "height_m": 1.1600000858306885,
+    "footprint_m": [
+      0.1950000524520874,
+      0.09643089771270752
+    ],
+    "bounds_m": [
+      [
+        -0.09749996662139893,
+        -0.04556155204772949,
+        0.0
+      ],
+      [
+        0.09750008583068848,
+        0.05086934566497803,
+        1.1600000858306885
+      ]
+    ],
+    "model_3d": "furn_study_curtain_right/furn_study_curtain_right.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "fabric": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [],
+    "furniture": true
+  },
+  "furn_study_chair": {
+    "label": "Chair",
+    "room": "study",
+    "supports": [
+      "floor",
+      "wall"
+    ],
+    "span_m": 1.6799999237060548,
+    "height_m": 1.0499999523162842,
+    "footprint_m": [
+      0.5149999856948853,
+      0.5031719207763672
+    ],
+    "bounds_m": [
+      [
+        -0.2338196337223053,
+        -0.28052636981010437,
+        0.0
+      ],
+      [
+        0.28118038177490234,
+        0.22264553606510162,
+        1.0499999523162842
+      ]
+    ],
+    "model_3d": "furn_study_chair/furn_study_chair.glb",
+    "authoring": "home_furniture.blend",
+    "parts": {
+      "seat_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      },
+      "back_0": {
+        "material": "fabric",
+        "integrity": 1,
+        "detach": [],
+        "effect": "fabric_detach",
+        "whole_on_break": true
+      },
+      "leg_0": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_1": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_2": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_3": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_4": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_5": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_6": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_7": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_8": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      },
+      "leg_9": {
+        "material": "metal",
+        "integrity": 1,
+        "detach": [],
+        "effect": "metal_fall",
+        "whole_on_break": true
+      }
+    },
+    "animation_3d": "engine_debris_physics",
+    "collapse_on": [
+      "leg_0",
+      "leg_1",
+      "leg_2",
+      "leg_3",
+      "leg_4",
+      "leg_5",
+      "leg_6",
+      "leg_7",
+      "leg_8",
+      "leg_9"
+    ],
+    "furniture": true
+  }
+}

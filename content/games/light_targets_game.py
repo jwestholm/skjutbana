@@ -469,7 +469,7 @@ class LightTargetsGame:
         if outcome=='HIT' and obj is not None and getattr(self.art,'shared_props',False):
             self._cue='shatter' if self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]['material'] in ('glass','ceramic') else 'topple'
         if outcome in ('MISS','UNKNOWN'):self._cue='miss' if outcome=='MISS' else 'unknown'
-        new_item=bool(outcome=='HIT' and obj is not None and obj.entity_id not in self._variety_entities)
+        new_item=bool(outcome=='HIT' and obj is not None and obj.damage_model.depleted and obj.entity_id not in self._variety_entities)
         if new_item:self._variety_entities.add(obj.entity_id)
         self._clear_bonus=500 if new_item and not self._goal_awarded and len(self._variety_entities)>=self._goal_target else 0
         if self._clear_bonus:self._goal_awarded=True
@@ -521,7 +521,7 @@ class LightTargetsGame:
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
         elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= self._result_dwell() and getattr(self.art,'reaction_complete',lambda:True)():
-            if self.used[self.player] >= self.shots_per_player:
+            if self._goal_awarded or self.used[self.player] >= self.shots_per_player:
                 if self.player+1 < self.players:
                     self.player += 1; self.streak = 0; self._next_target()
                 else: self.phase = 'finished'
@@ -533,6 +533,18 @@ class LightTargetsGame:
         if self.last_outcome=='MISS':return .65
         if self.last_outcome=='UNKNOWN':return 1.
         return 3. if getattr(self.art,'has_ambient',lambda:False)() else 2. if getattr(self.art,'shared_props',False) else RESULT_DWELL_S
+
+    def _sync_destruction_goal(self):
+        """Score explicit post-decision physics consequences, never extra shots."""
+        destroyed={o.entity_id for o in self.manager.objects if o.damage_model and o.damage_model.depleted}
+        new=destroyed-self._variety_entities
+        if not new:return
+        self._variety_entities.update(new);points=75*len(new)
+        if not self._goal_awarded and len(self._variety_entities)>=self._goal_target:
+            self._goal_awarded=True;points+=500
+        self.scores[self.player]+=points
+        self.feedback=f'KEDJEREAKTION! +{points} • {min(len(self._variety_entities),self._goal_target)}/{self._goal_target} förstörda'
+        _log_event('CHAIN',dict(owner=self.owner,token=self.token,source='GAME_RULE',entities=sorted(new),points=points),summary=self.feedback)
 
     @property
     def voice_commands(self):
@@ -547,6 +559,8 @@ class LightTargetsGame:
         return self.phase == 'live' and self.active_shot is None
 
     def handle_event(self, event):
+        if event.type==pygame.MOUSEBUTTONDOWN and event.button==1 and self.phase in ('intro','finished'):
+            self.start();return None
         if event.type != pygame.KEYDOWN:return None
         # The mode is chosen in the intro.  Toggling it during settling used
         # to cancel the glow context and silently start a non-glow room, so
@@ -570,7 +584,7 @@ class LightTargetsGame:
                 return None
             if event.key in (pygame.K_1, pygame.K_2): self.players = 1 if event.key == pygame.K_1 else 2
             elif event.key in (pygame.K_5, pygame.K_0): self.shots_per_player = 5 if event.key == pygame.K_5 else 10
-            elif event.key in (pygame.K_RETURN, pygame.K_SPACE): self.start()
+            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE): self.start()
         return None
 
     def render(self, screen):
@@ -596,18 +610,26 @@ class LightTargetsGame:
             if self.phase == 'unsupported': title = self.feedback
             if self.phase=='finished' and self.items:
                 self.art.render(surf,self.items,self.broken_ids,effect_sides=self.effect_sides)
-            else:surf.blit(self.art.background,(0,0))
-            card=pygame.Surface((self.viewport.w-48,300));card.fill((250,250,224))
-            surf.blit(card,(24,100))
-            lines = [title, f'{self.players} spelare • {self.shots_per_player} skott var',
-                     '1 / 2 spelare    5 / 0 = fem / tio skott', 'ENTER startar. Ett skott på REDO. ESC: meny.',
-                     'G: målupplysning '+('PÅ' if self._uses_glow() else 'AV')+' • Delträffar ger bonus.',
-                     (f'{"Rumsskala" if self.art.room_spec.get("camera") else "Rum"} {self.art.distance_m:g} m • − / + avstånd • M: ljud {"på" if self.sound_enabled else "av"}.' if getattr(self.art,'shared_props',False) else f'Luftgevär 20 m. M: ljud {"på" if self.sound_enabled else "av"}.')]
-            lines.append(f'Mål: träffa {min(5,self.shots_per_player)} olika prylar. Ny pryl +50, målet +500.')
-            if self.phase=='finished' and self.last_outcome:lines.append('Senast: '+self.feedback)
-            for i,line in enumerate(lines):surf.blit(self.font.render(line,True,INK),(42,120+i*38))
+            else:
+                preview=getattr(self,'_intro_preview',None)
+                if preview is None:
+                    from pathlib import Path
+                    path=Path(__file__).resolve().parents[2]/'assets/props/home_furniture/pang_preview.png'
+                    preview=pygame.transform.smoothscale(pygame.image.load(str(path)),self.viewport.size) if path.is_file() else self.art.background
+                    self._intro_preview=preview
+                surf.blit(preview,(0,0))
+            shade=pygame.Surface(self.viewport.size,pygame.SRCALPHA);shade.fill((0,0,0,125));surf.blit(shade,(0,0))
+            lines=[('PANG!' if self.phase=='intro' else title,self.big,(245,245,245)),
+                   ('Skjut sönder 5 saker',self.font,(245,245,245)),
+                   (f'{self.players} spelare · ENTER eller klick för att starta',self.font,(80,205,225))]
+            cy=self.viewport.h//2-65
+            for i,(text,font,color) in enumerate(lines):
+                rendered=font.render(text,True,color);surf.blit(rendered,rendered.get_rect(center=(self.viewport.w//2,cy+i*44)))
+            hint=self.font.render('1 / 2 spelare   ·   − / + avstånd   ·   M ljud   ·   ESC tillbaka',True,(210,215,215))
+            surf.blit(hint,hint.get_rect(center=(self.viewport.w//2,self.viewport.h-38)))
         else:
             self.art.render(surf,self.items,self.broken_ids,self._effect_ids if self.phase=='result' else (),effect_frame,self.effect_sides)
+            if self.phase=='result' and effect_frame is not None:self._sync_destruction_goal()
             if self.phase=='result' and self._impact_xy is not None and effect_frame is not None and effect_frame<4:
                 pygame.draw.circle(surf,(255,234,154),tuple(round(v) for v in self._impact_xy),10+5*effect_frame,3)
             status = 'REDO' if self.phase == 'live' else ('VÄNTA' if self.phase in ('ambient','settling') else self.feedback)
@@ -623,10 +645,10 @@ class LightTargetsGame:
             if self.phase=='live' and self.last_outcome:status+=' • senast '+{'HIT':'TRÄFF','MISS':'MISS','UNKNOWN':'OSÄKERT'}[self.last_outcome]
             surf.blit(self.font.render(header,True,text),(18,4))
             surf.blit(self.font.render(status,True,text),(18,24))
-            counts=f'Hela {list(states.values()).count("intact")} / Träffade {list(states.values()).count("hit")} / Krossade {list(states.values()).count("broken")}'
+            counts=f'{len(self.items)} saker i rummet'
             if self.phase!='result':surf.blit(self.font.render(counts,True,text),(self.viewport.w-310,44))
             sound_label='M: ljud på' if self.sound_enabled else 'M: tyst'
-            surf.blit(self.font.render(f'Mål: {len(self._variety_entities)}/{self._goal_target} olika prylar',True,text),(18,44))
+            surf.blit(self.font.render(f'Förstörda: {min(len(self._variety_entities),self._goal_target)}/{self._goal_target}',True,text),(18,44))
             surf.blit(self.font.render(sound_label,True,text),(self.viewport.w-116,4))
         self._last_frame = surf
         self._render_key = key

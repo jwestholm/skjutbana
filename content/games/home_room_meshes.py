@@ -72,6 +72,18 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
             self.triangles[kind]=np.concatenate([tri@model.rest[name][:3,:3].T+model.rest[name][:3,3] for name,tri in model.triangles.items()]).reshape(-1,3)
         return self.triangles[kind]
 
+    def intact_geometry(self,kind):
+        """Real root-space node geometry for whole supported-object falls."""
+        from src.engine.game_objects.physics import support_points
+        model=self.model(kind);parts={}
+        for node,tri in model.triangles.items():
+            rest=model.rest[node];xyz=tri.reshape(-1,3)@rest[:3,:3].T+rest[:3,3]
+            lo,hi=xyz.min(0),xyz.max(0);center=(lo+hi)/2
+            parts.setdefault(model.node_part[node],[]).append(dict(node=node,part=model.node_part[node],
+                position=center.tolist(),center_local=center.tolist(),half_extents=np.maximum((hi-lo)/2,.001).tolist(),
+                orientation=[1.,0.,0.,0.],rest_matrix=rest.tolist(),support_points=support_points(xyz-center).tolist()))
+        return parts
+
     def render(self,objects,physics,vp,eye,forward,background_depth,*,update_hit_shapes=True):
         import moderngl
         self.program['vp'].write(np.asarray(vp,'f4').T.tobytes());self.program['eye'].value=tuple(eye);self.program['forward'].value=tuple(forward)
@@ -89,8 +101,10 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
             damaged=bool(obj.damage_model.depleted and spec['parts'][obj.part_id].get('damaged_sprite'))
             model=self.model(kind,damaged)
             heading=obj.metadata.get('prop_heading',0.);root=np.eye(4)
-            root[:3,:3]=rotation_matrix((math.cos(heading/2),0,math.sin(heading/2),0))*obj.metadata['prop_scale']
-            w=obj.world;root[:3,3]=[w.world_x_m,w.world_y_m,w.world_z_m]
+            if obj.metadata.get('prop_transform') is not None:root=np.asarray(obj.metadata['prop_transform'])
+            else:
+                root[:3,:3]=rotation_matrix((math.cos(heading/2),0,math.sin(heading/2),0))*obj.metadata['prop_scale']
+                w=obj.world;root[:3,3]=[w.world_x_m,w.world_y_m,w.world_z_m]
             for name,part,vao,tex,color,emission in model.draws:
                 if part!=obj.part_id:continue
                 tint=obj.metadata.get('room_part_tints',{}).get(part)

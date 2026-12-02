@@ -69,6 +69,26 @@ class PropTests(unittest.TestCase):
                     return self.m.resolve_hit(S(game_x=x,game_y=y,shot_id=41))
         self.fail('part has no occupied pixel')
 
+    def test_broken_table_support_cascades_and_preserves_other_instance(self):
+        table=spawn_prop(self.m,'furn_living_coffee_table','table',ObjectGeometry(0,0,200,100),world=WorldPlacement())
+        vase=spawn_prop(self.m,'home_flower_pot','vase',ObjectGeometry(0,0,50,80),world=WorldPlacement(world_y_m=.65))
+        other=spawn_prop(self.m,'furn_living_coffee_table','other',ObjectGeometry(300,0,200,100),world=WorldPlacement(world_x_m=3))
+        top=next(o for o in table if o.part_id=='top_0')
+        self.effects.link_support('vase',[top.object_id])
+        leg=next(o for o in table if o.part_id=='leg_0')
+        self.m.apply_environment_damage(leg.object_id,1000,cause='test_support_loss')
+        self.effects.flush()
+        self.assertTrue(all(not o.active for o in vase))
+        self.assertTrue(all(o.active for o in other))
+        self.assertEqual(len([b for b in self.effects.physics.bodies.values() if b.metadata.get('restorable')]),2)
+        self.assertFalse(any(e.event_type=='shot.hit' for e in self.m.events.history))
+        count=len(self.effects.physics.bodies)
+        self.effects.flush();self.assertEqual(len(self.effects.physics.bodies),count)
+        for _ in range(900):self.effects.update(1/60)
+        self.assertFalse(any(b.metadata.get('restorable') for b in self.effects.physics.bodies.values()))
+        self.assertTrue(any(o.metadata.get('prop_transform') is not None and o.active for o in table))
+        self.assertTrue(all(b.corners()[:,1].min()>=-1e-5 for b in self.effects.physics.bodies.values()))
+
     def test_unique_lamps_and_light_follows_only_its_own_damage(self):
         a=spawn_prop(self.m,'field_lantern','a',ObjectGeometry(0,0,100,200),world=WorldPlacement(world_y_m=1.5))
         b=spawn_prop(self.m,'field_lantern','b',ObjectGeometry(200,0,100,200))

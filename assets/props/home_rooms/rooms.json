@@ -231,29 +231,44 @@
         }
       ],
       "kinds": [
-        "home_tv",
+        "furn_living_back_cushion_006",
+        "furn_living_back_cushion_007",
+        "furn_living_back_cushion_008",
+        "furn_living_chaise_cushion_002",
+        "furn_living_coffee_table",
+        "furn_living_curtain_left",
+        "furn_living_curtain_right",
+        "furn_living_display_cabinet",
+        "furn_living_linen_throw_pillow_004",
+        "furn_living_linen_throw_pillow_005",
+        "furn_living_rug",
+        "furn_living_seat_cushion_005",
+        "furn_living_seat_cushion_006",
+        "furn_living_sofa",
+        "furn_living_window_sill",
         "home_aquarium",
-        "home_painting",
-        "home_picture_frame",
-        "home_vase",
-        "home_flower_pot",
-        "home_table_lamp",
-        "home_wall_clock",
-        "home_floor_speaker",
-        "home_glass_bowl",
-        "home_vintage_radio",
-        "home_game_console",
-        "home_remote",
-        "home_small_bookshelf",
-        "home_glass_carafe",
-        "home_ceramic_pitcher",
-        "home_decor_lantern",
-        "home_record_player",
-        "home_cd_rack",
-        "home_ceramic_figurine",
-        "home_ceiling_linen",
         "home_book_stack",
         "home_candle",
+        "home_cd_rack",
+        "home_ceiling_linen",
+        "home_ceramic_figurine",
+        "home_ceramic_pitcher",
+        "home_decor_lantern",
+        "home_floor_speaker",
+        "home_flower_pot",
+        "home_game_console",
+        "home_glass_bowl",
+        "home_glass_carafe",
+        "home_painting",
+        "home_picture_frame",
+        "home_record_player",
+        "home_remote",
+        "home_small_bookshelf",
+        "home_table_lamp",
+        "home_tv",
+        "home_vase",
+        "home_vintage_radio",
+        "home_wall_clock",
         "home_window"
       ],
       "repeat_kinds": [
@@ -676,6 +691,218 @@
             "heading": 0,
             "part_tints": {}
           }
+        }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_living_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -2.6800003051757812,
+              0.15000003576278687,
+              0.6600000262260437
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_living_curtain_left",
+          "anchor": {
+            "id": "furniture_curtain_left",
+            "support": "floor",
+            "world": [
+              -2.6089489459991455,
+              -0.6800002455711365,
+              0.5500000715255737
+            ],
+            "furniture": true
+          },
+          "group": "curtain_left"
+        },
+        {
+          "kind": "furn_living_curtain_right",
+          "anchor": {
+            "id": "furniture_curtain_right",
+            "support": "floor",
+            "world": [
+              -2.6089489459991455,
+              0.9800001978874207,
+              0.5500000715255737
+            ],
+            "furniture": true
+          },
+          "group": "curtain_right"
+        },
+        {
+          "kind": "furn_living_sofa",
+          "anchor": {
+            "id": "furniture_sofa",
+            "support": "floor",
+            "world": [
+              -0.907500684261322,
+              1.005000352859497,
+              0.01000000536441803
+            ],
+            "furniture": true
+          },
+          "group": "sofa"
+        },
+        {
+          "kind": "furn_living_seat_cushion_005",
+          "anchor": {
+            "id": "furniture_seat_cushion_005",
+            "support": "floor",
+            "world": [
+              -2.049999952316284,
+              1.0100001096725464,
+              0.3799999952316284
+            ],
+            "furniture": true
+          },
+          "group": "seat_cushion_005"
+        },
+        {
+          "kind": "furn_living_seat_cushion_006",
+          "anchor": {
+            "id": "furniture_seat_cushion_006",
+            "support": "floor",
+            "world": [
+              -1.0600000619888306,
+              1.0100001096725464,
+              0.3799999952316284
+            ],
+            "furniture": true
+          },
+          "group": "seat_cushion_006"
+        },
+        {
+          "kind": "furn_living_back_cushion_006",
+          "anchor": {
+            "id": "furniture_back_cushion_006",
+            "support": "floor",
+            "world": [
+              -2.049999952316284,
+              1.4700000286102295,
+              0.47758546471595764
+            ],
+            "furniture": true
+          },
+          "group": "back_cushion_006"
+        },
+        {
+          "kind": "furn_living_back_cushion_007",
+          "anchor": {
+            "id": "furniture_back_cushion_007",
+            "support": "floor",
+            "world": [
+              -1.059999942779541,
+              1.4700000286102295,
+              0.47758546471595764
+            ],
+            "furniture": true
+          },
+          "group": "back_cushion_007"
+        },
+        {
+          "kind": "furn_living_back_cushion_008",
+          "anchor": {
+            "id": "furniture_back_cushion_008",
+            "support": "floor",
+            "world": [
+              -0.07000002264976501,
+              1.4700000286102295,
+              0.47758546471595764
+            ],
+            "furniture": true
+          },
+          "group": "back_cushion_008"
+        },
+        {
+          "kind": "furn_living_chaise_cushion_002",
+          "anchor": {
+            "id": "furniture_chaise_cushion_002",
+            "support": "floor",
+            "world": [
+              0.02000001072883606,
+              0.40000003576278687,
+              0.3799999952316284
+            ],
+            "furniture": true
+          },
+          "group": "chaise_cushion_002"
+        },
+        {
+          "kind": "furn_living_linen_throw_pillow_004",
+          "anchor": {
+            "id": "furniture_linen_throw_pillow_004",
+            "support": "floor",
+            "world": [
+              -2.200000047683716,
+              1.2400000095367432,
+              0.4768667221069336
+            ],
+            "furniture": true
+          },
+          "group": "linen_throw_pillow_004"
+        },
+        {
+          "kind": "furn_living_linen_throw_pillow_005",
+          "anchor": {
+            "id": "furniture_linen_throw_pillow_005",
+            "support": "floor",
+            "world": [
+              -0.42000001668930054,
+              1.2300000190734863,
+              0.4768667221069336
+            ],
+            "furniture": true
+          },
+          "group": "linen_throw_pillow_005"
+        },
+        {
+          "kind": "furn_living_rug",
+          "anchor": {
+            "id": "furniture_rug",
+            "support": "floor",
+            "world": [
+              -0.5000001192092896,
+              -0.3500000238418579,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "rug"
+        },
+        {
+          "kind": "furn_living_coffee_table",
+          "anchor": {
+            "id": "furniture_coffee_table",
+            "support": "floor",
+            "world": [
+              -1.249455451965332,
+              -0.4005517065525055,
+              0.01000000536441803
+            ],
+            "furniture": true
+          },
+          "group": "coffee_table"
+        },
+        {
+          "kind": "furn_living_display_cabinet",
+          "anchor": {
+            "id": "furniture_display_cabinet",
+            "support": "floor",
+            "world": [
+              1.8300009965896606,
+              1.8833342790603638,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "display_cabinet"
         }
       ]
     },
@@ -5935,31 +6162,37 @@
         }
       ],
       "kinds": [
-        "home_fridge",
-        "home_microwave",
-        "home_toaster",
-        "home_kettle",
-        "home_coffee_maker",
+        "furn_kitchen_chair_0_25",
+        "furn_kitchen_chair_m0_95",
+        "furn_kitchen_rear_cabinet",
+        "furn_kitchen_table",
+        "furn_kitchen_wall_shelf",
+        "furn_kitchen_window_sill",
         "home_blender",
-        "home_plate",
-        "home_drinking_glass",
-        "home_wine_bottle",
-        "home_fruit_bowl",
-        "home_stand_mixer",
-        "home_rice_cooker",
-        "home_kitchen_scale",
-        "home_chopping_board",
-        "home_knife_block",
-        "home_frying_pan",
-        "home_saucepan",
-        "home_pasta_jar",
-        "home_spice_rack",
-        "home_egg_carton",
         "home_ceiling_metal",
+        "home_chopping_board",
+        "home_coffee_maker",
+        "home_drinking_glass",
+        "home_egg_carton",
         "home_extractor_hood",
-        "home_tissue_box",
+        "home_fridge",
+        "home_fruit_bowl",
+        "home_frying_pan",
+        "home_kettle",
+        "home_kitchen_scale",
+        "home_knife_block",
+        "home_microwave",
+        "home_pasta_jar",
+        "home_plate",
+        "home_rice_cooker",
+        "home_saucepan",
+        "home_spice_rack",
+        "home_stand_mixer",
         "home_storage_tote",
-        "home_window"
+        "home_tissue_box",
+        "home_toaster",
+        "home_window",
+        "home_wine_bottle"
       ],
       "repeat_kinds": [
         "home_microwave",
@@ -11990,6 +12223,92 @@
             "distance_m": 51.84
           }
         }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_kitchen_rear_cabinet",
+          "anchor": {
+            "id": "furniture_rear_cabinet",
+            "support": "floor",
+            "world": [
+              -0.12586182355880737,
+              0.917034387588501,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "rear_cabinet"
+        },
+        {
+          "kind": "furn_kitchen_table",
+          "anchor": {
+            "id": "furniture_table",
+            "support": "floor",
+            "world": [
+              -0.35000014305114746,
+              -0.5,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "table"
+        },
+        {
+          "kind": "furn_kitchen_wall_shelf",
+          "anchor": {
+            "id": "furniture_wall_shelf",
+            "support": "floor",
+            "world": [
+              0.30000004172325134,
+              1.720000147819519,
+              1.6974999904632568
+            ],
+            "furniture": true
+          },
+          "group": "wall_shelf"
+        },
+        {
+          "kind": "furn_kitchen_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -1.9000000953674316,
+              1.940000057220459,
+              1.1424999237060547
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_kitchen_chair_m0_95",
+          "anchor": {
+            "id": "furniture_chair_m0_95",
+            "support": "floor",
+            "world": [
+              -0.9500000476837158,
+              0.021666668355464935,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "chair_m0_95"
+        },
+        {
+          "kind": "furn_kitchen_chair_0_25",
+          "anchor": {
+            "id": "furniture_chair_0_25",
+            "support": "floor",
+            "world": [
+              0.24999995529651642,
+              0.021666668355464935,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "chair_0_25"
+        }
       ]
     },
     {
@@ -15867,28 +16186,32 @@
         }
       ],
       "kinds": [
-        "home_mirror",
-        "home_medicine_cabinet",
-        "home_soap_dispenser",
-        "home_toothbrush_cup",
-        "home_perfume_bottle",
-        "home_bathroom_scale",
-        "home_hair_dryer",
-        "home_tissue_box",
-        "home_electric_toothbrush",
-        "home_electric_razor",
-        "home_shampoo_bottle",
+        "furn_bathroom_basin_cabinet",
+        "furn_bathroom_rear_cabinet",
+        "furn_bathroom_wall_shelf",
+        "furn_bathroom_window_sill",
+        "home_basin_tap",
         "home_bathroom_bin",
+        "home_bathroom_scale",
+        "home_candle",
+        "home_ceiling_opal",
+        "home_drinking_glass",
+        "home_electric_razor",
+        "home_electric_toothbrush",
+        "home_glass_storage_jar",
+        "home_hair_dryer",
+        "home_medicine_cabinet",
+        "home_mirror",
+        "home_perfume_bottle",
+        "home_shampoo_bottle",
+        "home_soap_dispenser",
+        "home_storage_tote",
+        "home_tissue_box",
+        "home_toilet",
         "home_toilet_brush",
         "home_toilet_roll_holder",
+        "home_toothbrush_cup",
         "home_towel_rack",
-        "home_glass_storage_jar",
-        "home_ceiling_opal",
-        "home_basin_tap",
-        "home_toilet",
-        "home_drinking_glass",
-        "home_candle",
-        "home_storage_tote",
         "home_window"
       ],
       "repeat_kinds": [
@@ -20368,6 +20691,64 @@
             "distance_m": 51.84
           }
         }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_bathroom_rear_cabinet",
+          "anchor": {
+            "id": "furniture_rear_cabinet",
+            "support": "floor",
+            "world": [
+              0.6000001430511475,
+              1.0500000715255737,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "rear_cabinet"
+        },
+        {
+          "kind": "furn_bathroom_wall_shelf",
+          "anchor": {
+            "id": "furniture_wall_shelf",
+            "support": "floor",
+            "world": [
+              -0.6499999761581421,
+              1.720000147819519,
+              1.4574999809265137
+            ],
+            "furniture": true
+          },
+          "group": "wall_shelf"
+        },
+        {
+          "kind": "furn_bathroom_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -1.9000000953674316,
+              1.940000057220459,
+              1.1424999237060547
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_bathroom_basin_cabinet",
+          "anchor": {
+            "id": "furniture_basin_cabinet",
+            "support": "floor",
+            "world": [
+              1.7999999523162842,
+              1.1299999952316284,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "basin_cabinet"
+        }
       ]
     },
     {
@@ -23888,26 +24269,36 @@
         }
       ],
       "kinds": [
-        "home_bedside_lamp",
+        "furn_bedroom_bed",
+        "furn_bedroom_curtain_left",
+        "furn_bedroom_curtain_right",
+        "furn_bedroom_detail_cube_5863",
+        "furn_bedroom_pillow_0_94",
+        "furn_bedroom_pillow_1_55",
+        "furn_bedroom_rear_cabinet",
+        "furn_bedroom_rug",
+        "furn_bedroom_wall_shelf",
+        "furn_bedroom_window_sill",
         "home_alarm_clock",
-        "home_wardrobe",
-        "home_bedside_drawer",
-        "home_jewelry_box",
-        "home_clothes_basket",
-        "home_candle",
-        "home_bedside_tray",
-        "home_dresser",
         "home_analog_clock",
         "home_bedside_carafe",
-        "home_standing_mirror",
-        "home_coat_stand",
-        "home_suitcase",
-        "home_picture_frame",
-        "home_vase",
+        "home_bedside_drawer",
+        "home_bedside_lamp",
+        "home_bedside_tray",
         "home_book_stack",
+        "home_candle",
+        "home_ceiling_linen",
+        "home_clothes_basket",
+        "home_coat_stand",
+        "home_dresser",
         "home_drinking_glass",
-        "home_window",
-        "home_ceiling_linen"
+        "home_jewelry_box",
+        "home_picture_frame",
+        "home_standing_mirror",
+        "home_suitcase",
+        "home_vase",
+        "home_wardrobe",
+        "home_window"
       ],
       "repeat_kinds": [
         "home_bedside_lamp",
@@ -27976,6 +28367,148 @@
             "support_bounds": null,
             "distance_m": 49.55
           }
+        }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_bedroom_rear_cabinet",
+          "anchor": {
+            "id": "furniture_rear_cabinet",
+            "support": "floor",
+            "world": [
+              -0.8000001907348633,
+              0.9323845505714417,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "rear_cabinet"
+        },
+        {
+          "kind": "furn_bedroom_wall_shelf",
+          "anchor": {
+            "id": "furniture_wall_shelf",
+            "support": "floor",
+            "world": [
+              -0.800000011920929,
+              1.720000147819519,
+              1.5774999856948853
+            ],
+            "furniture": true
+          },
+          "group": "wall_shelf"
+        },
+        {
+          "kind": "furn_bedroom_bed",
+          "anchor": {
+            "id": "furniture_bed",
+            "support": "floor",
+            "world": [
+              1.2499998807907104,
+              0.09200002253055573,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "bed"
+        },
+        {
+          "kind": "furn_bedroom_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -1.9000000953674316,
+              1.940000057220459,
+              1.1424999237060547
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_bedroom_detail_cube_5863",
+          "anchor": {
+            "id": "furniture_detail_cube_5863",
+            "support": "floor",
+            "world": [
+              -1.899999976158142,
+              1.6800000667572021,
+              2.182500123977661
+            ],
+            "furniture": true
+          },
+          "group": "detail_cube_5863"
+        },
+        {
+          "kind": "furn_bedroom_curtain_left",
+          "anchor": {
+            "id": "furniture_curtain_left",
+            "support": "floor",
+            "world": [
+              -2.405000686645508,
+              1.6594390869140625,
+              1.0
+            ],
+            "furniture": true
+          },
+          "group": "curtain_left"
+        },
+        {
+          "kind": "furn_bedroom_curtain_right",
+          "anchor": {
+            "id": "furniture_curtain_right",
+            "support": "floor",
+            "world": [
+              -1.3950002193450928,
+              1.6594390869140625,
+              1.0
+            ],
+            "furniture": true
+          },
+          "group": "curtain_right"
+        },
+        {
+          "kind": "furn_bedroom_pillow_0_94",
+          "anchor": {
+            "id": "furniture_pillow_0_94",
+            "support": "floor",
+            "world": [
+              0.9400001168251038,
+              0.630000114440918,
+              0.5
+            ],
+            "furniture": true
+          },
+          "group": "pillow_0_94"
+        },
+        {
+          "kind": "furn_bedroom_pillow_1_55",
+          "anchor": {
+            "id": "furniture_pillow_1_55",
+            "support": "floor",
+            "world": [
+              1.5499999523162842,
+              0.630000114440918,
+              0.5
+            ],
+            "furniture": true
+          },
+          "group": "pillow_1_55"
+        },
+        {
+          "kind": "furn_bedroom_rug",
+          "anchor": {
+            "id": "furniture_rug",
+            "support": "floor",
+            "world": [
+              1.1000001430511475,
+              -0.3500000238418579,
+              0.0020000003278255463
+            ],
+            "furniture": true
+          },
+          "group": "rug"
         }
       ]
     },
@@ -33986,27 +34519,34 @@
         }
       ],
       "kinds": [
-        "home_printer",
-        "home_monitor",
-        "home_laptop",
-        "home_desk_speaker",
-        "home_desk_lamp",
+        "furn_study_bookcase",
+        "furn_study_chair",
+        "furn_study_curtain_left",
+        "furn_study_curtain_rail",
+        "furn_study_curtain_right",
+        "furn_study_table",
+        "furn_study_window_sill",
         "home_book_stack",
-        "home_desk_organizer",
-        "home_globe",
-        "home_keyboard",
-        "home_computer_mouse",
-        "home_desktop_pc",
-        "home_router",
-        "home_headphones",
-        "home_microphone",
-        "home_tablet",
-        "home_desk_fan",
-        "home_picture_frame",
-        "home_vase",
         "home_candle",
-        "home_window",
-        "home_ceiling_linear"
+        "home_ceiling_linear",
+        "home_computer_mouse",
+        "home_desk_fan",
+        "home_desk_lamp",
+        "home_desk_organizer",
+        "home_desk_speaker",
+        "home_desktop_pc",
+        "home_globe",
+        "home_headphones",
+        "home_keyboard",
+        "home_laptop",
+        "home_microphone",
+        "home_monitor",
+        "home_picture_frame",
+        "home_printer",
+        "home_router",
+        "home_tablet",
+        "home_vase",
+        "home_window"
       ],
       "repeat_kinds": [
         "home_printer",
@@ -40894,6 +41434,106 @@
             "distance_m": 49.55
           }
         }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_study_bookcase",
+          "anchor": {
+            "id": "furniture_bookcase",
+            "support": "floor",
+            "world": [
+              1.8703129291534424,
+              1.3712502717971802,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "bookcase"
+        },
+        {
+          "kind": "furn_study_table",
+          "anchor": {
+            "id": "furniture_table",
+            "support": "floor",
+            "world": [
+              0.2537081837654114,
+              -0.671412467956543,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "table"
+        },
+        {
+          "kind": "furn_study_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -1.9000000953674316,
+              1.940000057220459,
+              1.1424999237060547
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_study_curtain_rail",
+          "anchor": {
+            "id": "furniture_curtain_rail",
+            "support": "floor",
+            "world": [
+              -1.899999976158142,
+              1.6800000667572021,
+              2.182500123977661
+            ],
+            "furniture": true
+          },
+          "group": "curtain_rail"
+        },
+        {
+          "kind": "furn_study_curtain_left",
+          "anchor": {
+            "id": "furniture_curtain_left",
+            "support": "floor",
+            "world": [
+              -2.405000686645508,
+              1.6594390869140625,
+              1.0
+            ],
+            "furniture": true
+          },
+          "group": "curtain_left"
+        },
+        {
+          "kind": "furn_study_curtain_right",
+          "anchor": {
+            "id": "furniture_curtain_right",
+            "support": "floor",
+            "world": [
+              -1.3950001001358032,
+              1.6594390869140625,
+              1.0
+            ],
+            "furniture": true
+          },
+          "group": "curtain_right"
+        },
+        {
+          "kind": "furn_study_chair",
+          "anchor": {
+            "id": "furniture_chair",
+            "support": "floor",
+            "world": [
+              0.24381963908672333,
+              0.057354461401700974,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "chair"
+        }
       ]
     },
     {
@@ -43191,19 +43831,24 @@
         }
       ],
       "kinds": [
-        "home_shoe_rack",
-        "home_window",
-        "home_radiator",
-        "home_umbrella_stand",
+        "furn_hall_door",
+        "furn_hall_rear_cabinet",
+        "furn_hall_rug",
+        "furn_hall_wall_shelf",
+        "furn_hall_window_sill",
+        "home_book_stack",
+        "home_candle",
+        "home_ceiling_metal",
+        "home_flower_pot",
         "home_key_cabinet",
         "home_mail_holder",
-        "home_picture_frame",
-        "home_vase",
-        "home_flower_pot",
         "home_mirror",
-        "home_candle",
-        "home_book_stack",
-        "home_ceiling_metal"
+        "home_picture_frame",
+        "home_radiator",
+        "home_shoe_rack",
+        "home_umbrella_stand",
+        "home_vase",
+        "home_window"
       ],
       "repeat_kinds": [
         "home_picture_frame",
@@ -45854,6 +46499,78 @@
             "support_bounds": null,
             "distance_m": 49.55
           }
+        }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_hall_rear_cabinet",
+          "anchor": {
+            "id": "furniture_rear_cabinet",
+            "support": "floor",
+            "world": [
+              5.960464477539063e-08,
+              1.0466666221618652,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "rear_cabinet"
+        },
+        {
+          "kind": "furn_hall_wall_shelf",
+          "anchor": {
+            "id": "furniture_wall_shelf",
+            "support": "floor",
+            "world": [
+              -0.44999998807907104,
+              1.720000147819519,
+              1.5575000047683716
+            ],
+            "furniture": true
+          },
+          "group": "wall_shelf"
+        },
+        {
+          "kind": "furn_hall_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -1.9000000953674316,
+              1.940000057220459,
+              1.1424999237060547
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_hall_door",
+          "anchor": {
+            "id": "furniture_door",
+            "support": "floor",
+            "world": [
+              1.992499589920044,
+              1.7135004997253418,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "door"
+        },
+        {
+          "kind": "furn_hall_rug",
+          "anchor": {
+            "id": "furniture_rug",
+            "support": "floor",
+            "world": [
+              -9.313225746154785e-10,
+              -0.1875,
+              0.0014999997802078724
+            ],
+            "furniture": true
+          },
+          "group": "rug"
         }
       ]
     },
@@ -50183,21 +50900,25 @@
         }
       ],
       "kinds": [
-        "home_laundry_basket",
-        "home_vacuum",
-        "home_storage_tote",
-        "home_watering_can",
-        "home_washing_machine",
-        "home_detergent_bottle",
-        "home_spray_bottle",
-        "home_tool_caddy",
+        "furn_utility_peg_rail",
+        "furn_utility_rear_cabinet",
+        "furn_utility_wall_shelf",
+        "furn_utility_window_sill",
         "home_ceiling_linear",
-        "home_soap_dispenser",
-        "home_tissue_box",
         "home_clothes_basket",
-        "home_radiator",
-        "home_kettle",
         "home_desk_organizer",
+        "home_detergent_bottle",
+        "home_kettle",
+        "home_laundry_basket",
+        "home_radiator",
+        "home_soap_dispenser",
+        "home_spray_bottle",
+        "home_storage_tote",
+        "home_tissue_box",
+        "home_tool_caddy",
+        "home_vacuum",
+        "home_washing_machine",
+        "home_watering_can",
         "home_window"
       ],
       "repeat_kinds": [
@@ -55148,6 +55869,64 @@
             "support_bounds": null,
             "distance_m": 51.84
           }
+        }
+      ],
+      "furniture": [
+        {
+          "kind": "furn_utility_rear_cabinet",
+          "anchor": {
+            "id": "furniture_rear_cabinet",
+            "support": "floor",
+            "world": [
+              -0.40000009536743164,
+              0.9060001969337463,
+              0.0
+            ],
+            "furniture": true
+          },
+          "group": "rear_cabinet"
+        },
+        {
+          "kind": "furn_utility_wall_shelf",
+          "anchor": {
+            "id": "furniture_wall_shelf",
+            "support": "floor",
+            "world": [
+              0.3999999761581421,
+              1.720000147819519,
+              1.5774999856948853
+            ],
+            "furniture": true
+          },
+          "group": "wall_shelf"
+        },
+        {
+          "kind": "furn_utility_window_sill",
+          "anchor": {
+            "id": "furniture_window_sill",
+            "support": "floor",
+            "world": [
+              -1.9000000953674316,
+              1.940000057220459,
+              1.1424999237060547
+            ],
+            "furniture": true
+          },
+          "group": "window_sill"
+        },
+        {
+          "kind": "furn_utility_peg_rail",
+          "anchor": {
+            "id": "furniture_peg_rail",
+            "support": "floor",
+            "world": [
+              0.5000001192092896,
+              1.7933331727981567,
+              2.0900001525878906
+            ],
+            "furniture": true
+          },
+          "group": "peg_rail"
         }
       ]
     }
