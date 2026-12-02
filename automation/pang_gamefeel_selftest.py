@@ -65,6 +65,33 @@ class Tests(unittest.TestCase):
             before=g.scores[0];self.shoot(canvas)
             expected=round(part_values(kind,list(g.art.objects[kind]['parts']))['canvas']/10)*10
             self.assertEqual(g.scores[0]-before,expected,template);self.assertIn('original',g.feedback)
+    def free_surface_point(self,kind):
+        g=self.game;ids=g.art._meshes.id_buffer;h,w=ids.shape
+        for y in range(h-8,80,-7) if kind=='floor' else range(90,h-8,7):
+            for x in range(20,w-20,7):
+                if ids[y,x]==0 and g.art.surface_at(x+.5,y+.5)==kind and not g.manager._current_hits(x+.5,y+.5):return x+.5,y+.5
+        self.fail('no free '+kind)
+    def test_walls_and_floor_are_targets_with_repair_prices(self):
+        g=self.game;self.room('living')
+        for kind,label,sek in (('wall','Tapet',150),('floor','Parkettgolv',450),('ceiling','Innertak',200)):
+            x,y=self.free_surface_point(kind);before=g.scores[0]
+            g.phase='live';g._on_hit(S(game_x=x,game_y=y,is_simulated=True,shot_id=None))
+            self.assertEqual(g.last_outcome,'HIT',kind);self.assertEqual(g.scores[0]-before,sek,kind)
+            self.assertIn(label,g.feedback);self.assertIn((x,y),g.art.surface_scars)
+    def test_scan_decides_a_wall_hole_after_object_path_abstains(self):
+        from unittest.mock import patch
+        from src.engine.illum_assist import illum_assist
+        g=self.game;self.room('living');self.assertEqual(g.illum_assist,'scan')
+        x,y=self.free_surface_point('wall');g.phase='waiting';g.active_shot=7;g.active_peak=100.
+        g._scan_wait=dict(sid=7,peak=100.,result=dict(object_decision=dict(state='UNKNOWN')),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+        measure=dict(kind='measure',peak_ts=100.1,valid=True,holes=[dict(game_xy=[x,y],mass=9.)])
+        with patch.object(illum_assist,'results_since',return_value=(1,[measure])):g._poll_scan()
+        self.assertEqual(g.last_outcome,'HIT');self.assertEqual(g.scores[0],150);self.assertIsNone(g._scan_wait)
+        # A valid scan with no new hole is a miss, not a silent retry.
+        g.phase='waiting';g.active_shot=8
+        g._scan_wait=dict(sid=8,peak=200.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+        with patch.object(illum_assist,'results_since',return_value=(2,[dict(kind='measure',peak_ts=200.,valid=True,holes=[])])):g._poll_scan()
+        self.assertEqual(g.last_outcome,'MISS')
     def test_every_shot_is_played(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen')
         g.used[0]=2;g.phase='result';g.last_outcome='HIT'

@@ -100,6 +100,18 @@ CONSEQUENCES = {('aquarium', 'glass'): ('Vattenskada golv', 6500), ('washing_mac
                 ('basin_tap', 'tap'): ('Vattenskada badrum', 4500), ('toilet', 'cistern'): ('Vattenskada badrum', 4500),
                 ('fridge', 'case'): ('Förstörd mat', 800)}
 REPAIR_SHARE = .15
+# Room surfaces ("ALLT ska gå att skjuta sönder"): (label, SEK per bullet hole) per room template.
+_WALL = {'living': ('Tapet', 150), 'bedroom': ('Tapet', 150), 'hall': ('Tapet', 150), 'study': ('Panelvägg', 250),
+         'kitchen': ('Målad vägg', 150), 'bathroom': ('Kakelvägg', 350), 'utility': ('Målad vägg', 150)}
+_FLOOR = {'kitchen': ('Klinkergolv', 400), 'bathroom': ('Klinkergolv', 400), 'utility': ('Klinkergolv', 400)}
+
+
+def surface_price(template, surface):
+    if surface == 'wall':
+        return _WALL.get(template, ('Vägg', 150))
+    if surface == 'floor':
+        return _FLOOR.get(template, ('Parkettgolv', 450))
+    return ('Innertak', 200)
 
 
 def _kind_key(kind):
@@ -231,6 +243,13 @@ class DamageLedger:
                 extra.xy = center
                 out.append(extra)
         return out
+
+    def charge_surface(self, template, surface, shot, xy):
+        label, sek = surface_price(template, surface)
+        line = self._add(label + ' – hål', 'Reparation', sek, shot)
+        if line:
+            line.xy = xy
+        return [line] if line else []
 
     def sync(self, objects, specs, shot, action):
         """Charge every destroyed part not yet paid: same-shot follow-ups or chain reactions."""

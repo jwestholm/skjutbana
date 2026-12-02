@@ -25,7 +25,7 @@ from src.engine.game_objects.geometry import shape_contains
 from src.engine.shot_object_local_v241 import merge_camera_regions_v241
 from src.engine.shot_region_freshness_v252 import _disc_ring_metrics, RegisteredMetricsV252
 
-MAX_REGIONS = 64
+MAX_REGIONS = 96  # PANG furnished rooms have up to 80 visible parts (2026-12-02); pixel budget still applies
 MAX_PIXELS = 1_000_000
 MAX_FRAMES = 8
 MAX_COMPONENTS = 24

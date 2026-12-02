@@ -442,7 +442,8 @@ class Properties(unittest.TestCase):
 
     def test_region_and_concurrency_budgets_release_arrays(self):
         pre=np.full((240,360),140,np.uint8)
-        regions=[CameraHitRegionV240(str(i),100,60,60,80) for i in range(65)]
+        from src.engine.camera.object_physical_query import MAX_REGIONS
+        regions=[CameraHitRegionV240(str(i),100,60,60,80) for i in range(MAX_REGIONS+1)]
         q=ObjectPhysicalQuery(fixture.snapshot(regions),[fixture.frame(pre,1.94)])
         self.assertEqual(q.result['reason'],'region_budget_exceeded');self.assertEqual(q.tiles,[])
         registry=ObjectHitRegistryV2223();camera=S(get_ring_snapshot=lambda:[fixture.frame(pre,1.94)])

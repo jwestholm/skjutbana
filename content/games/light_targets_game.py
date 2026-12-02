@@ -10,6 +10,7 @@ from pathlib import Path
 import random
 import time
 import uuid
+from types import SimpleNamespace as S_hit
 import pygame
 from src.engine.events import event_bus
 from src.engine.game_objects import ObjectManager, ObjectGeometry, HitShapeSpec, make_breakable_object
@@ -55,6 +56,13 @@ def _log_event(tag,data,summary=None):
 
 class LightTargetsGame:
     owns_hit_presentation = True
+    illum_settle_s = 1.3   # engine scan starts after the object decision window
+
+    @property
+    def illum_assist(self):
+        """Engine scan after every shot (soft grey band, top -> bottom): finds holes in walls/floor/ceiling too."""
+        on=getattr(getattr(self,'art',None),'shared_props',False) and os.environ.get('SKJUTBANA_PANG_SCAN','1')!='0'
+        return 'scan' if on else 'off'
     shot_critical_updates_required = True  # timers run, but pending render is immutable
     hit_precision = 'OBJECT'
     precision_flash = 'off'
@@ -96,7 +104,7 @@ class LightTargetsGame:
         self.art = None
         self.items = []
         self._challenge=None
-        self._variety_entities=set();self._live_mono=None
+        self._variety_entities=set();self._live_mono=None;self._scan_wait=None;self._scan_seq=0;self._known_holes=[]
         # Score = what the damage costs, in kronor (game rule, see pang_damage.py).
         self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[]
         self.broken_ids = set()
@@ -149,7 +157,7 @@ class LightTargetsGame:
         self.owner = 'light_targets:' + uuid.uuid4().hex
         self._seen.clear()
         self.scores = [0, 0]; self.used = [0, 0];self.last_outcome=None
-        self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[]
+        self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[];self._known_holes=[];self._scan_wait=None
         self.player = 0; self.streak = 0; self._slots = []
         self._challenge=None
         self._next_target()
@@ -438,13 +446,54 @@ class LightTargetsGame:
         outcome = 'HIT' if hit else ('MISS' if decision == 'NO_OBJECT_HIT' else 'UNKNOWN')
         snap.object_gameplay = dict(owner=self.owner, accepted=True, result=outcome, reaction_expected=True,
                                     player=self.player+1, token=self.token)
+        if outcome!='HIT' and self.illum_assist=='scan':
+            # No prop hit: the hole may be in a wall/floor/ceiling. The scan pass decides (or times out).
+            self._scan_wait=dict(sid=sid,peak=float(result.get('peak_ts') or self.active_peak or 0.),result=result,
+                                 hypothesis=hypothesis,outcome=outcome,deadline=time.monotonic()+5.5)
+            return
         self._finish(outcome, sid, result, hypothesis)
+
+    def _poll_scan(self):
+        """Decide a waiting shot from the engine scan: new hole -> prop, room surface or miss."""
+        wait=self._scan_wait
+        try:
+            from src.engine.illum_assist import illum_assist
+            self._scan_seq,results=illum_assist.results_since(self._scan_seq)
+        except Exception:results=[]
+        found=next((r for r in results if r.get('kind')=='measure' and r.get('peak_ts') and abs(float(r['peak_ts'])-wait['peak'])<=.5),None)
+        if found is None and time.monotonic()<wait['deadline']:return
+        self._scan_wait=None
+        holes=[h['game_xy'] for h in (found or {}).get('holes') or [] if h.get('game_xy')] if found and found.get('valid') and not found.get('error') else []
+        holes=[h for h in holes if all((h[0]-k[0])**2+(h[1]-k[1])**2>36 for k in self._known_holes)]
+        result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=bool(found and found.get('valid'))))
+        if not holes:
+            outcome=wait['outcome'] if found is None else 'MISS'
+            self._finish(outcome,wait['sid'],result,wait['hypothesis']);return
+        x,y=holes[0]
+        self._resolve_point(x,y,wait['sid'],result,simulated=False)
+
+    def _resolve_point(self,x,y,sid,result,simulated):
+        """One exact game point -> a single prop part, a room surface, or a miss."""
+        hits=self.manager._current_hits(x,y)
+        if len(hits)==1:
+            resolution=self.manager.resolve_hit(S_hit(game_x=x,game_y=y,is_simulated=True,shot_id=sid),active_only=True)
+            oid=resolution.interactions[0].object_id if resolution.interactions else None
+            self._finish('HIT' if oid else 'MISS',sid,dict(result or {},object_decision=dict(object_id=oid),evidence_method=(result or {}).get('evidence_method') or 'illum_scan'),
+                         dict(game_xy=[x,y]),simulated=simulated);return
+        if len(hits)>1:
+            self._finish('UNKNOWN',sid,dict(result or {},reason='scan_part_seam'),dict(game_xy=[x,y]),simulated=simulated);return
+        surface=getattr(self.art,'surface_at',lambda *_:None)(x,y)
+        if surface:
+            self._finish('HIT',sid,dict(result or {},object_decision=dict(object_id=None),surface=dict(kind=surface,xy=[x,y])),dict(game_xy=[x,y]),simulated=simulated)
+        else:self._finish('MISS',sid,result,dict(game_xy=[x,y]),simulated=simulated)
 
     def _on_hit(self, hit):
         if self.phase!='live' or not getattr(hit,'is_simulated',False):return
         # Even the preview never resolves a part seam using arbitrary depth/order.
         hits=self.manager._current_hits(hit.game_x,hit.game_y)
         self._effects_before=len(self.manager.effect_requests)
+        if not hits and getattr(self.art,'surface_at',lambda *_:None)(hit.game_x,hit.game_y):
+            self._resolve_point(hit.game_x,hit.game_y,None,None,simulated=True);return
         if len(hits)!=1:
             self._finish('MISS' if not hits else 'UNKNOWN',None,None,None,simulated=True);return
         resolution=self.manager.resolve_hit(hit,active_only=True)
@@ -465,6 +514,7 @@ class LightTargetsGame:
         oid=(result or {}).get('object_decision',{}).get('object_id') if outcome=='HIT' else None
         obj=self.manager.get(oid) if oid else None
         xy=(hypothesis or {}).get('game_xy')
+        if xy is not None and outcome in ('HIT','MISS') and not simulated:self._known_holes.append(tuple(xy))  # scan must not recount it
         self._impact_xy=tuple(xy) if outcome=='HIT' and xy is not None else None
         side=-1 if obj is not None and xy is not None and xy[0]<obj.geometry.center[0] else 1
         self.effect_sides.update({part:side for part in self._effect_ids})
@@ -480,8 +530,13 @@ class LightTargetsGame:
         object_hit_registry_v2223.cancel_object_queries(self.owner, 'light_targets_decision_complete')
         if outcome!='UNKNOWN':self.used[self.player] += 1
         if outcome == 'HIT':
-            self.streak += 1;damage=[]
-            if obj is not None and getattr(self.art,'shared_props',False):
+            self.streak += 1;damage=[];surface=(result or {}).get('surface')
+            if obj is None and surface and getattr(self.art,'shared_props',False):
+                ledger=self.ledgers[self.player];shot=self.used[self.player]
+                damage=ledger.charge_surface(self.art.room_template,surface['kind'],shot,tuple(surface['xy']))
+                points=sum(line.sek for line in damage);self.scores[self.player]=ledger.total
+                self.art.surface_scars.append(tuple(surface['xy']));self._add_popups(damage,surface['xy'])
+            elif obj is not None and getattr(self.art,'shared_props',False):
                 ledger=self.ledgers[self.player];shot=self.used[self.player];spec=self.art.objects[obj.metadata['sprite_kind']]
                 damage=ledger.charge_hit(obj,spec,shot)+ledger.sync(self.manager.objects,self.art.objects,shot,'Följdskada')
                 points=sum(line.sek for line in damage);self.scores[self.player]=ledger.total
@@ -530,7 +585,9 @@ class LightTargetsGame:
             self._render_key=None
         if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready):
             self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
-        elif self.phase == 'waiting' and now-self.phase_at > (8.5 if self._uses_glow() else 4):
+        elif self.phase == 'waiting' and self._scan_wait is not None:
+            self._poll_scan()
+        elif self.phase == 'waiting' and now-self.phase_at > (8.5 if self._uses_glow() else 7. if self.illum_assist=='scan' else 4):
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
         elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= self._result_dwell() and getattr(self.art,'reaction_complete',lambda:True)():

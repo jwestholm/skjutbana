@@ -51,6 +51,7 @@ class HomeRoomArt:
         room=json.loads(json.dumps(room))
         room['distance_m']=self.distance_m
         self.room_id=room['id'];self.room_template=room['template'];self.room_spec=room
+        self.surface_scars=[];self._surface_map=None
         plate_key=(room['id'],self.distance_m)
         if plate_key not in self._plates:
             import cv2
@@ -203,7 +204,7 @@ class HomeRoomArt:
     def bind(self,manager,items,owner):
         if self.effects:self.effects.close()
         self.manager=manager
-        self._support_sources=[];self._support_grid={};self._support_pose_key=None
+        self._support_sources=[];self._support_grid={};self._support_pose_key=None;self.surface_scars=[]
         legacy=tuple(self.room_spec.get('surfaces',[])) if not self.room_spec.get('furniture') else ()
         def support_height(x,z,ceiling=float('inf')):
             height=0.
@@ -264,6 +265,37 @@ class HomeRoomArt:
             self._bind_supports(items)
             self._refresh_meshes()
         else:refresh_prop_visible_shapes(manager.objects)
+
+    def surface_at(self,x,y):
+        """'wall' | 'floor' | 'ceiling' for an uncovered room-plate pixel, else None (game rule input)."""
+        if not self.room_spec.get('camera') or self._meshes is None or getattr(self._meshes,'id_buffer',None) is None:return None
+        xi,yi=int(x),int(y);h,w=self._background_depth.shape
+        if not(0<=xi<w and 72<=yi<h) or self._meshes.id_buffer[yi,xi]!=0:return None
+        if self._surface_map is None:self._surface_map=self._classify_surfaces()
+        return {1:'floor',2:'ceiling',3:'wall'}.get(int(self._surface_map[yi,xi]))
+
+    def _classify_surfaces(self):
+        """Per-pixel floor/ceiling/wall from the plate's own depth (normal direction in world space)."""
+        import cv2
+        from content.games.home_room_projection import camera_matrix
+        vp,eye,forward=camera_matrix(self.distance_m,self.size,self.projection,self.room_spec['camera'])
+        d=self._background_depth;h,w=d.shape;ys,xs=np.mgrid[0:h,0:w].astype('f4')
+        inverse=np.linalg.inv(np.asarray(vp,float));ndc=np.stack((xs/w*2-1,1-ys/h*2),-1).reshape(-1,2)
+        a=np.column_stack((ndc,-np.ones(len(ndc)),np.ones(len(ndc))))@inverse.T;b=np.column_stack((ndc,np.ones(len(ndc)),np.ones(len(ndc))))@inverse.T
+        ray=(b[:,:3]/b[:,3:]-a[:,:3]/a[:,3:]);depth=np.where(np.isfinite(d),d,0).reshape(-1)
+        p=(np.asarray(eye)+ray*(depth/(ray@np.asarray(forward)))[:,None]).reshape(h,w,3)
+        # Height in the room decides (normals are too noisy at grazing angles): floor ~0 m, ceiling ~top.
+        height=p[:,:,1];known=np.isfinite(d)&(depth.reshape(h,w)>0)
+        floor=float(np.percentile(height[known],1));ceiling=float(np.percentile(height[known],99.5))
+        q=cv2.GaussianBlur(p.astype('f4'),(0,0),2.);n=np.cross(np.gradient(q,axis=1),np.gradient(q,axis=0))
+        ny=np.abs(n[:,:,1])/np.maximum(np.linalg.norm(n,axis=2),1e-9);upper=height>(floor+ceiling)/2
+        top=(height>ceiling-.03)|(upper&(ny>.85))  # flat overhead surface (normals are clean up there)
+        out=np.where(height<floor+.03,1,np.where(top,2,3)).astype('u1')
+        if (~known).any() and known.any():
+            # Plate pixels without depth (edges): the nearest classified surface.
+            _,labels=cv2.distanceTransformWithLabels((~known).astype('u1'),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)
+            ky,kx=np.nonzero(known);lut=np.zeros(labels.max()+1,'u1');lut[labels[ky,kx]]=out[ky,kx];out=lut[labels]
+        return cv2.medianBlur(out,5)
 
     def _object_matrix(self,obj):
         if obj.metadata.get('prop_transform') is not None:return np.asarray(obj.metadata['prop_transform'])
@@ -410,6 +442,9 @@ class HomeRoomArt:
 
     def render(self,surface,items,broken_ids=(),effect_ids=(),frame=None,effect_sides=None):
         surface.blit(self.background,(0,0))
+        for x,y in getattr(self,'surface_scars',()):
+            # Bullet hole in wall/floor/ceiling: drawn on the plate, props in front still cover it.
+            pygame.draw.circle(surface,(150,146,136),(round(x),round(y)),3);pygame.draw.circle(surface,(28,28,30),(round(x),round(y)),2)
         if self.effects is None:return
         if frame is not None:
             now=time.monotonic();dt=0. if self._effect_time is None else max(0.,now-self._effect_time)
