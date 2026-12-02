@@ -370,7 +370,8 @@ class LightTargetsGame:
         self._variety_entities=set()
         self.layout_id+=1;self.manager=ObjectManager();self.broken_ids=set();self.effect_sides={}
         self._fallen_pending=[];self._fall_charged=set()
-        self.manager.events.subscribe(lambda e:self._fallen_pending.append(e.payload.get('entity_id')) if e.event_type=='prop.support_lost' else None)
+        # Things that fall (support broke, or knocked down with a shot part) are charged as "nedfallen".
+        self.manager.events.subscribe(lambda e:self._fallen_pending.append(e.payload.get('entity_id')) if e.event_type in ('prop.support_lost','prop.knocked_down') else None)
         w=self.viewport.w
         width_cm=max(1,float(load_range_projection_settings().get('viewport_physical_width_cm',90)))
         touch=2.25*w/(width_cm*10)

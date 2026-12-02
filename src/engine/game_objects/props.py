@@ -135,9 +135,14 @@ class PropEffects:
                 intact=[o for o in self.manager.objects if o.owner==obj.owner and o.entity_id==obj.entity_id and o.active]
                 if spec['parts'][obj.part_id].get('whole_on_break'):intact.append(obj)
                 if intact:self._compound(intact,spec)
+                # The unbroken rest tumbles down with it; games may price that (mechanics only, no rule here).
+                if any(o is not obj for o in intact):
+                    self.manager._emit(obj,'prop.knocked_down',payload=dict(cause='fall_together',entity_id=obj.entity_id))
                 if obj.metadata.get('prop_released'):continue
             self._release(obj,spec)
         if self.supports_enabled:self._update_supports()
+        # Debris already at rest on something that just broke must not hang in the air.
+        if pending:self.physics.wake_unsupported()
 
     def link_support(self, entity_id, supporting_object_ids):
         """Explicit fictional support links supplied by a game, never shot XY."""

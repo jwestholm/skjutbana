@@ -132,6 +132,36 @@ class Tests(unittest.TestCase):
         fallen=[l for l in g.ledgers[0].lines if l.item.endswith('nedfallen')]
         self.assertTrue(fallen);self.assertTrue(all(l.action=='Kedjereaktion' and l.sek>0 for l in fallen))
         before=g.ledgers[0].total;g._sync_destruction_goal();self.assertEqual(g.ledgers[0].total,before)
+    def test_debris_resting_on_a_shelf_falls_when_the_shelf_breaks(self):
+        # Live 2026-12-02: a shot razor's pieces lay asleep on the bathroom shelf and stayed in the air
+        # after the shelf was shot away.
+        g=self.game;self.room('bathroom');links=g.art.effects.support_links;physics=g.art.effects.physics
+        shelf=next((src for ent,srcs in links.items() for src in srcs if 'wall_shelf' in src),None)
+        if shelf is None:self.skipTest('nothing on a wall shelf in this layout')
+        rider=next(o for o in g.manager.objects if o.entity_id==next(e for e,s in links.items() if shelf in s))
+        g.manager.apply_environment_damage(rider.object_id,1000.,cause='test');g.art.effects.flush()
+        for _ in range(int(8/(1/60))):g.art.effects.physics.update(1/60)
+        mine=[b for b in physics.bodies.values() if b.metadata.get('instance_id')==rider.entity_id]
+        self.assertTrue(mine);self.assertTrue(all(b.sleeping for b in mine))
+        rest=min(float(b.position[1]) for b in mine);self.assertGreater(rest,.3)   # lying on the shelf, not the floor
+        g.manager.apply_environment_damage(shelf,1000.,cause='test');g.art.effects.flush()
+        for _ in range(int(8/(1/60))):g.art.effects.physics.update(1/60)
+        self.assertLess(max(float(b.position[1]) for b in mine),rest-.2)
+    def test_shot_part_knocks_down_the_rest_which_costs_as_fallen(self):
+        from content.games.pang_damage import item_price_and_name
+        g=self.game;self.room('kitchen')
+        cands=[o for o in g.manager.objects if g.art.objects.get(o.metadata.get('sprite_kind'),{}).get('fall_together')
+               and len(g.art.objects[o.metadata['sprite_kind']]['parts'])>1 and self.point(o)]
+        if not cands:self.skipTest('no visible fall-together item with several parts in this layout')
+        obj=cands[0];kind=obj.metadata['prop_kind'];price,name=item_price_and_name(kind)
+        self.shoot(obj);g.art.effects.flush()
+        rest=[o for o in g.manager.objects if o.entity_id==obj.entity_id and o is not obj]
+        self.assertTrue(all(o.metadata.get('prop_released') for o in rest))
+        g.phase='result';g._sync_destruction_goal()
+        fallen=[l for l in g.ledgers[0].lines if l.item==name+' – nedfallen']
+        self.assertEqual(len(fallen),1);self.assertEqual(fallen[0].action,'Kedjereaktion')
+        self.assertLessEqual(g.ledgers[0].total,price+10)   # never more than the thing is worth (rounding)
+        before=g.ledgers[0].total;g._sync_destruction_goal();self.assertEqual(g.ledgers[0].total,before)
     def test_scan_runs_only_when_it_decides_something(self):
         g=self.game;self.room('kitchen')
         g._scan_wait=dict(peak=100.);self.assertIs(g.illum_wants_measure(100.2),True);g._scan_wait=None

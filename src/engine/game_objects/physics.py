@@ -141,6 +141,16 @@ class DebrisPhysics:
         if self.surface_heights:return np.asarray(self.surface_heights(points[:,0],points[:,2],min(ceiling,b._support_ceiling)),dtype=float)
         return np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in points])
 
+    def wake_unsupported(self,tolerance=.01):
+        """Surfaces changed (a support broke): sleeping bodies now hanging in the air fall again.
+        The settle clock restarts so they fall naturally instead of being snapped down."""
+        woke=0
+        for b in self.bodies.values():
+            if not b.sleeping:continue
+            points=b.corners();gap=float((points[:,1]-self.heights(b,points,float(points[:,1].max())+.004)).min())
+            if gap>tolerance:b.sleeping=False;b._quiet_time=0.;b._born=self.elapsed;woke+=1
+        return woke
+
     def _motion(self,b):
         """Optional prop reactions; ground contacts still use the same solver."""
         motion=b.metadata.get('motion')
