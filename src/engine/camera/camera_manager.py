@@ -57,8 +57,10 @@ class CameraManager:
     Optional acquisition provenance makes those limits observable.
     """
 
-    # Ring buffer size: ~10 seconds at 30fps
-    RING_BUFFER_SIZE = 300
+    # Ring buffer of decoded 4K frames (~25 MB each). 300 (12 s at the camera's 24.8 fps) held 7.5 GB; with
+    # Blender open the machine swapped and the main loop stalled (2026-12-02 real round). The longest look-back
+    # is 1 s before a peak plus a few seconds of processing, so ~7 s is enough; override for training modes.
+    RING_BUFFER_SIZE = max(60, int(os.environ.get("SKJUTBANA_CAMERA_RING_FRAMES", "175")))
 
     def __init__(
         self,
