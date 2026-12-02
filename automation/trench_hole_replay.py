@@ -91,8 +91,10 @@ def summary(rows, arm):
                                        for row in rows),
                 negative_shots=sum(row.get('negative_figure_change') is True for row in rows),
                 negative_lenient_evaluated=sum(row.get('negative_figure_change') is True and
-                    row[arm].get('lenient', {}).get('reason') in ('accepted', 'ambiguous', 'no_proven_change')
+                    row[arm].get('lenient', {}).get('reason') in ('accepted', 'ambiguous', 'no_proven_change', 'unverified_render')
                     for row in rows),
+                negative_render_supported=sum(row.get('negative_figure_change') is True and
+                    row[arm].get('lenient', {}).get('render_pair_available', False) for row in rows),
                 correct=sum(r.get('error_px', math.inf) <= 3 for r in results),
                 wrong=sum(r.get('error_px', 0) > 3 for r in results),
                 statuses={s: sum(r['status'] == s for r in results) for s in sorted({r['status'] for r in results})})
@@ -109,6 +111,45 @@ def frozen_shot_context(rows, peak, width, height):
                for parts in matches[0]['enemies'].values() for p in parts
                if -p['r'] <= p['x'] <= width + p['r'] and -p['r'] <= p['y'] <= height + p['r']]
     return targets, 'frozen_frame'
+
+
+def audit_candidate_crops(output, pending, next_lit=None):
+    """Future frames are for visual review ONLY; never fed back to the finder."""
+    folder = output / 'candidate_crops'
+    folder.mkdir(exist_ok=True)
+    rows = []
+    for item in pending:
+        cx, cy = item['local_cam']
+        def crop(image):
+            if image is None:
+                return np.full((81, 81), 127, dtype='f4')
+            out = np.full((81, 81), 127, dtype='f4')
+            h, w = image.shape
+            x0, y0, x1, y1 = max(0, cx-40), max(0, cy-40), min(w, cx+41), min(h, cy+41)
+            if x1 > x0 and y1 > y0:
+                out[y0-cy+40:y1-cy+40, x0-cx+40:x1-cx+40] = image[y0:y1, x0:x1]
+            return out
+        tiles = item.pop('tiles') + [crop(next_lit)]
+        raw = np.concatenate(tiles, axis=1)
+        # Shared contrast stretch (not per-frame): retain cross-frame differences.
+        lo, hi = np.percentile(raw, [1, 99])
+        enhanced = np.clip((raw-lo)*255/max(hi-lo, 1), 0, 255)
+        panel = cv2.resize(np.concatenate([raw, enhanced], axis=0).astype('u1'), None, fx=2, fy=2,
+                           interpolation=cv2.INTER_NEAREST)
+        path = folder / (item['id'] + '.png')
+        cv2.imwrite(str(path), panel)
+        yy, xx = np.ogrid[-40:41, -40:41]
+        core = xx*xx+yy*yy <= 9
+        annulus = (xx*xx+yy*yy >= 64) & (xx*xx+yy*yy <= 144)
+        item['lit_core_minus_ring_dn'] = [round(float(t[core].mean()-t[annulus].mean()), 3) for t in tiles]
+        item['next_flash_available'] = next_lit is not None
+        item['classification'] = 'unresolved_without_clean_render_pair'
+        item['columns'] = ['previous_lit', 'current_pre', 'current_lit', 'next_lit']
+        item['crop'] = str(path)
+        rows.append(item)
+    with (output / 'candidate_audit.jsonl').open('a') as fh:
+        for row in rows:
+            fh.write(json.dumps(row) + '\n')
 
 
 def run(args):
@@ -161,6 +202,9 @@ def run(args):
         finder._to_game = lambda x, y: mapper(x + x0, y + y0)
     mapping_errors = []
     records = []
+    audit_pending = []
+    audit_previous_lit = None
+    audit_box = None
     reference_records = []
     calibration_records = []
     geometry_cache = {}
@@ -207,6 +251,23 @@ def run(args):
             for timestamp, green in zip(times, greens):
                 frames.append(types.SimpleNamespace(acquisition={'read_complete_monotonic': float(timestamp)},
                               frame_bgr=np.broadcast_to(green[:, :, None], (*green.shape, 3))))
+            audit_pre = audit_lit = None
+            if getattr(args, 'audit_crops', False):
+                pre_g = [g for t, g in zip(times, greens) if current.PRE_WINDOW[0] <= t-peak <= current.PRE_WINDOW[1]]
+                window = current.REF_LIT_WINDOW if shot.get('reference') else current.LIT_WINDOW
+                post_g = [g for t, g in zip(times, greens) if window[0] <= t-peak <= window[1]]
+                if pre_g and len(post_g) >= 2:
+                    audit_pre = np.mean(pre_g, axis=0, dtype=np.float32)
+                    audit_lit = current.brightest_two_mean(post_g)
+                if audit_pending:
+                    comparable = audit_box == (int(x0),int(y0),int(x1),int(y1))
+                    for item in audit_pending:
+                        item['next_illumination'] = 'reference_scan' if shot.get('reference') and reference_mode == 'native' else 'muzzle_flash'
+                        item['next_delay_s'] = round(peak-item['peak'], 3)
+                    audit_candidate_crops(args.output, audit_pending, audit_lit if comparable else None)
+                    audit_pending = []
+                if audit_box != (int(x0),int(y0),int(x1),int(y1)):
+                    audit_previous_lit = None
             truth_points = [shot['test_hole']] if shot.get('test_hole') else []
             label = None
             if proxy is not None and not shot.get('reference'):
@@ -246,9 +307,27 @@ def run(args):
                     kwargs = dict(reference=bool(shot.get('reference')))
                     if shot_log_path and 'targets' in inspect.signature(finder.find_frames).parameters:
                         kwargs['targets'] = targets
+                    if 'render_frame' in inspect.signature(finder.find_frames).parameters:
+                        matches = [r for r in shot_contexts if r.get('accepted') is True
+                                   and abs(float(r.get('shot_monotonic', 0)) - peak) < .001]
+                        kwargs['render_frame'] = (current.read_frozen_render(matches[0], peak, *cfg['viewport'][2:])
+                                                  if len(matches) == 1 else None)
                     result = finder.find_frames(frames, peak, **kwargs)
                 if result['status'] in ('HOLE', 'CHANGE') and truth_points:
                     result['error_px'] = min(math.hypot(result['x'] - tx, result['y'] - ty) for tx, ty in truth_points)
+                if name == 'current' and getattr(args, 'audit_crops', False) and audit_lit is not None:
+                    for ci, candidate in enumerate(result.get('lenient', {}).get('candidates', [])):
+                        cx, cy = map(int, candidate['cam'])
+                        def tile(image):
+                            if image is None:
+                                return np.full((81,81), 127, dtype='f4')
+                            out = np.full((81,81), 127, dtype='f4')
+                            xa, ya, xb, yb = max(0,cx-40), max(0,cy-40), min(image.shape[1],cx+41), min(image.shape[0],cy+41)
+                            out[ya-cy+40:yb-cy+40, xa-cx+40:xb-cx+40] = image[ya:yb,xa:xb]
+                            return out
+                        audit_pending.append(dict(id=f'{number:03}_{ci:02}', event=number, peak=peak,
+                            local_cam=[cx,cy], camera_xy=[int(cx+x0),int(cy+y0)], candidate=dict(candidate),
+                            tiles=[tile(audit_previous_lit),tile(audit_pre),tile(audit_lit)]))
                 for candidate in result.get('candidates', []):
                     # find_frames sees a cropped view; published camera XY must
                     # remain canonical full-frame coordinates, not crop-local.
@@ -262,6 +341,11 @@ def run(args):
                     finder.known = [(r['x'], r['y']) for r in shots if r['shot_monotonic'] <= peak and r['status'] == 'HOLE']
             (reference_records if shot.get('reference') else records).append(rec)
             print(number, rec['baseline']['status'], rec['current']['status'], flush=True)
+            if getattr(args, 'audit_crops', False):
+                audit_previous_lit = audit_lit
+                audit_box = (int(x0),int(y0),int(x1),int(y1))
+    if audit_pending:
+        audit_candidate_crops(args.output, audit_pending)
     report = dict(contract='TIMESTAMPED_REFERENCE_REPLAY' if complete_references else 'PARTIAL_REFERENCE_HISTORY',
                   tolerance_game_px=3, truth_basis=proxy.get('basis') if proxy else 'projected_test_holes',
                   limitation='Proxy labels are image-derived, not independent physical truth. '
@@ -299,6 +383,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ('session', 'app-log', 'settings', 'baseline-source', 'output'):
         parser.add_argument('--' + flag, type=Path, required=True)
+    parser.add_argument('--audit-crops', action='store_true')
     parser.add_argument('--settings-timeline', type=Path)
     parser.add_argument('--truth-proxy', type=Path)
     parser.add_argument('--shot-log', type=Path)

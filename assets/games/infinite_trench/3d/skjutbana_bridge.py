@@ -316,6 +316,33 @@ class SkjutbanaTrench(Trench):
                                       full_start=round(t0 + FLASH_DELAY_S + FLASH_RAMP_S, 4),
                                       fade_start=round(t0 + FLASH_DELAY_S + FLASH_RAMP_S + FLASH_FULL_S, 4),
                                       end=round(t0 + flash_total_s(), 4)))
+        if (accepted and entry is not None and self.shot_log_path
+                and os.environ.get('SKYTTEGRAV_LENIENT_CHANGE') == '1'):
+            try:
+                import hashlib
+                from pathlib import Path
+                import numpy as np
+                import cv2
+                w, h = self.shot_freeze.size
+                raw = self.shot_freeze.slots[entry['slot']][1].read(components=3, alignment=1)
+                rgb = np.frombuffer(raw, np.uint8).reshape(h, w, 3)[::-1]
+                ok, encoded = cv2.imencode('.png', rgb[:, :, ::-1])
+                if not ok:
+                    raise ValueError('render PNG encoding failed')
+                data = encoded.tobytes()
+                digest = hashlib.sha256(data).hexdigest()
+                directory = Path(str(self.shot_log_path) + '.renders')
+                directory.mkdir(parents=True, exist_ok=True)
+                path = directory / (digest + '.png')
+                try:
+                    with path.open('xb') as fh:
+                        fh.write(data)
+                except FileExistsError:
+                    pass
+                rec['clean_render'] = dict(path=str(path.resolve()), sha256=digest,
+                    frame_monotonic=rec['frame_monotonic'], kind='frozen_rgb_before_hud_v1')
+            except Exception as exc:
+                rec['clean_render_error'] = str(exc)
         rec["holes"] = [list(h) for h in self.test_holes]
         print(f"[BRIDGE] SHOT {self.shot_count} freeze={rec['freeze']} "
               f"age_ms={rec.get('frame_age_ms')} lag_ms={rec['bridge_lag_ms']} "

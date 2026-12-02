@@ -98,6 +98,33 @@ def surface_change_bounds(pre_images, lit):
     return dict(low=low, high=high, noise=noise)
 
 
+def read_frozen_render(record, shot_mono, width, height):
+    """Load a bridge-owned clean render; missing/corrupt provenance has no opinion.
+
+    Never substitute camera images or enemy circles for the actual render.
+    """
+    import hashlib
+    from pathlib import Path
+    import cv2
+    try:
+        meta = record['clean_render']
+        if (record.get('accepted') is not True or record['width'] != width or record['height'] != height
+                or abs(float(record['shot_monotonic']) - shot_mono) > .001
+                or meta['frame_monotonic'] != record['frame_monotonic']
+                or meta['kind'] != 'frozen_rgb_before_hud_v1'):
+            return None
+        raw = Path(meta['path']).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != meta['sha256']:
+            return None
+        image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        if image is None or image.shape != (height, width, 3):
+            return None
+        image.flags.writeable = False
+        return image
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+
+
 class FlashHoleFinder:
     def __init__(self, width: int, height: int):
         self.width, self.height = int(width), int(height)
@@ -115,7 +142,7 @@ class FlashHoleFinder:
         """Only an observed pixel strictly inside a frozen part may be proposed.
 
         Normal detection owns scoring priority. A scan reference is never used
-        as a comparable flame observation; ambiguity remains abstention.
+        as a comparable flame observation. Missing render provenance abstains.
         """
         import cv2
         if previous is None or previous['box'] != current['box']:
@@ -128,6 +155,13 @@ class FlashHoleFinder:
         search = gap.copy()
         search[~(previous['valid'] & current['valid'])] = -1e9
         x0, y0, _, _ = current['box']
+        # Exact RGB inequality: deliberately conservative; the DoG support must
+        # be unchanged, not merely the candidate centre. No missing-mask fallback.
+        renders = (previous.get('render'), current.get('render'))
+        changed_render = None
+        if all(isinstance(r, np.ndarray) and r.shape == (self.height, self.width, 3) for r in renders):
+            changed_render = cv2.dilate(np.any(renders[0] != renders[1], axis=2).astype('u1'),
+                                        np.ones((7, 7), 'u1')) > 0
         candidates = []
         for _ in range(100):
             cy, cx = np.unravel_index(int(np.argmax(search)), search.shape)
@@ -136,7 +170,7 @@ class FlashHoleFinder:
                 break
             search[max(0, cy - 10):cy + 11, max(0, cx - 10):cx + 11] = -1e9
             g = self._to_game(cx + x0, cy + y0)
-            if not self._inside(g) or not any(math.hypot(g[0] - tx, g[1] - ty) <= r for tx, ty, r in targets):
+            if not self._inside(g):
                 continue
             if cx < 20 or cy < 20 or cx + 21 > gap.shape[1] or cy + 21 > gap.shape[0]:
                 continue
@@ -148,12 +182,45 @@ class FlashHoleFinder:
             x, y, w, h, area = map(int, stats[label])
             if not (4 <= area <= 256 and x > 0 and y > 0 and x + w < 41 and y + h < 41):
                 continue
+            proof = 'missing_render_pair'
+            if changed_render is not None:
+                proof = 'unchanged_render_support'
+                # Cover +/-40 camera px (four sigma of the broad DoG) at
+                # one-pixel spacing. Warp through the same calibrated mapper.
+                for dy in range(-40, 41):
+                    for dx in range(-40, 41):
+                        point = self._to_game(cx + x0 + dx, cy + y0 + dy)
+                        if point is None or not all(math.isfinite(v) for v in point):
+                            proof = 'unmapped_render_support'
+                            break
+                        gx, gy = int(round(point[0])), int(round(point[1]))
+                        if not (0 <= gx < self.width and 0 <= gy < self.height):
+                            proof = 'unmapped_render_support'
+                            break
+                        if changed_render[gy, gx]:
+                            proof = 'render_changed'
+                            break
+                    if proof != 'unchanged_render_support':
+                        break
             candidates.append(dict(x=round(g[0], 1), y=round(g[1], 1), score=round(value, 2),
-                                   cam=[int(cx + x0), int(cy + y0)], area_camera_px=area))
-            if len(candidates) > 1:
-                break
-        return dict(reason='accepted' if len(candidates) == 1 else 'ambiguous' if candidates else 'no_proven_change',
-                    threshold_dn=round(threshold, 3), candidates=candidates)
+                                   cam=[int(cx + x0), int(cy + y0)], area_camera_px=area,
+                                   inside=any(math.hypot(g[0]-tx, g[1]-ty) <= r for tx, ty, r in targets),
+                                   render_evidence=proof))
+        verified = [c for c in candidates if c['render_evidence'] == 'unchanged_render_support']
+        inside = [c for c in verified if c['inside']]
+        outside = [c for c in verified if not c['inside']]
+        # Several inside proposals are not vetoes. A clearly stronger outside
+        # change (2x the strongest inside) remains ambiguous. This is a fixed
+        # experimental margin, not a threshold fitted to these recordings.
+        accepted = bool((len(inside) == 1 and not outside) or
+                        (2 <= len(inside) <= 3 and len(outside) <= 1 and
+                         (not outside or max(c['score'] for c in outside) < 2 * inside[0]['score'])))
+        chosen = sorted(inside, key=lambda c: (-c['score'], c['cam'])) if accepted else []
+        return dict(reason='accepted' if accepted else 'unverified_render' if candidates and not verified
+                    else 'ambiguous' if inside else 'no_proven_change',
+                    threshold_dn=round(threshold, 3), candidates=chosen + [c for c in candidates if c not in chosen],
+                    verified_inside=len(inside), verified_outside=len(outside),
+                    render_pair_available=changed_render is not None)
 
     # ------------------------------------------------------------------ geometry
     def _to_game(self, cx, cy):
@@ -198,16 +265,16 @@ class FlashHoleFinder:
         return x0, y0, x1, y1, full[y0:y1, x0:x1] > 0
 
     # ------------------------------------------------------------------ detection
-    def find(self, shot_mono: float, reference: bool = False, targets=None, secondary_targets=None) -> dict:
+    def find(self, shot_mono: float, reference: bool = False, targets=None, secondary_targets=None, render_frame=None) -> dict:
         """Run once the lit window has passed (time.monotonic() >= shot_mono + READY_AFTER_S).
 
         reference=True: a flash without a shot (game start, or after a shot that got no flash) - its q map, which
         contains every old hole on the paper, becomes the reference.  A shot's new hole is then where q dropped
         against the reference (old holes cancel), and that shot's q becomes the next reference."""
         from src.engine.camera.camera_manager import camera_manager
-        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference, targets=targets,secondary_targets=secondary_targets)
+        return self.find_frames(camera_manager.get_ring_snapshot(), shot_mono, reference=reference, targets=targets,secondary_targets=secondary_targets,render_frame=render_frame)
 
-    def find_frames(self, ring, shot_mono: float, reference: bool = False, targets=None,secondary_targets=None) -> dict:
+    def find_frames(self, ring, shot_mono: float, reference: bool = False, targets=None,secondary_targets=None, render_frame=None) -> dict:
         """targets: [(x, y, r)] game-px circles of the enemies' hit parts in the FROZEN shot frame (Jimmy
         2026-11-29: only look for the new hole around the enemies - a hole at the horizon or in the trees is a miss
         anyway, and scene edges there produced false holes).  None = whole game area; [] = no enemy on screen."""
@@ -250,7 +317,7 @@ class FlashHoleFinder:
         previous_change = self._lenient_previous
         current_change = None
         if LENIENT_CHANGE_ENABLED:
-            current_change = dict(box=(x0, y0, x1, y1), valid=area & (gain >= 10),
+            current_change = dict(render=render_frame, box=(x0, y0, x1, y1), valid=area & (gain >= 10),
                 bounds=surface_change_bounds([g[y0:y1, x0:x1, 1] for g in pre_f], lit))
             self._lenient_previous = current_change
         novelty = None

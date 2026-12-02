@@ -1,3 +1,24 @@
+## 2026-12-02 — Trench lenient evidence requires actual frozen render pairs
+
+- `SKYTTEGRAV_LENIENT_CHANGE` remains OFF by default. Opt-in bridge export binds
+  clean frozen PNG/hash/geometry/frame time to each accepted shot. Missing or
+  changed render support cannot authorize CHANGE; normal HOLE decisions retain
+  priority. Two–three supported inside candidates can outweigh one uncertain
+  outside candidate; a clearly stronger outside change retains abstention.
+- Replayed all nine Nov29 recordings: 97 shots, 33 negative controls, 14 fallback
+  windows, zero added CHANGE false fires. Historical recordings have **no clean
+  render pairs**: previous seven unverified CHANGE outputs are now withheld;
+  all 42 normal HOLE outputs remain. This is no physical accuracy gain or proof
+  of safety for render-supported acceptance. Scan references retain their own
+  REF_LIT_WINDOW and reset comparable flame history.
+- Reviewed all 27 candidate crops with next-flash evidence kept strictly offline.
+  Two real inside candidates look physically persistent; one lacks a next flash.
+  Full per-candidate limits/results: `/tmp/trench_lenient_20261129/NOTES.md`,
+  `addenda_20261202/CANDIDATE_REVIEW.md`. Need new recorded render pairs and board
+  truth before physical certification. No hardware/API used or commit made.
+- 30 polish, 8 prop and 5 scene-hit selftests pass; real2 default-OFF results
+  match pre-change source for all 9 events excluding runtime. py_compile passes.
+
 ## 2026-12-01 — Two PANG play reviews, fairness and continuous mesh animation
 
 - Completed two real-time local X11/GTX 1070 play reviews plus seven-room image

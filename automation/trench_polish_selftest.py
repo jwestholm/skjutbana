@@ -44,7 +44,7 @@ Adapter = load_class('content/games/infinite_trench_game.py', 'InfiniteTrenchGam
 
 class Tests(unittest.TestCase):
     def lenient_observation(self, pre, lit):
-        return dict(box=(0, 0, 200, 200), valid=np.ones((200, 200), dtype=bool),
+        return dict(render=np.zeros((200, 200, 3), dtype='u1'), box=(0, 0, 200, 200), valid=np.ones((200, 200), dtype=bool),
                     bounds=surface_change_bounds([pre, pre.copy()], lit))
 
     def lenient_finder(self):
@@ -88,7 +88,102 @@ class Tests(unittest.TestCase):
         changed[127:134, 127:134] -= 40
         result = self.lenient_finder()._lenient_change(self.lenient_observation(pre, lit),
             self.lenient_observation(pre, changed), [(100, 100, 65)])
-        self.assertEqual(result['reason'], 'ambiguous')
+        self.assertEqual(result['reason'], 'accepted')
+        self.assertEqual(result['verified_inside'], 2)
+
+    def test_lenient_render_pair_missing_or_changed_cannot_award(self):
+        pre = np.full((200, 200), 80, dtype='f4')
+        lit = np.full_like(pre, 140)
+        changed = lit.copy()
+        changed[97:104, 97:104] -= 40
+        old, new = self.lenient_observation(pre, lit), self.lenient_observation(pre, changed)
+        new['render'] = None
+        self.assertEqual(self.lenient_finder()._lenient_change(old, new, [(100, 100, 30)])['reason'], 'unverified_render')
+        new['render'] = np.zeros((200, 200, 3), dtype='u1')
+        # A changed render outside the core but within the broad filter support
+        # must block it too (not just a single-pixel mask check).
+        new['render'][120, 100] = 1
+        result = self.lenient_finder()._lenient_change(old, new, [(100, 100, 30)])
+        self.assertEqual(result['reason'], 'unverified_render')
+        self.assertEqual(result['candidates'][0]['render_evidence'], 'render_changed')
+
+    def test_lenient_inside_plural_with_uncertain_outside(self):
+        pre = np.full((200, 200), 80, dtype='f4')
+        lit = np.full_like(pre, 140)
+        changed = lit.copy()
+        for x, y in ((80, 80), (110, 110), (150, 150)):
+            changed[y-3:y+4, x-3:x+4] -= 40
+        result = self.lenient_finder()._lenient_change(self.lenient_observation(pre, lit),
+            self.lenient_observation(pre, changed), [(95, 95, 35)])
+        self.assertEqual(result['reason'], 'accepted')
+        self.assertEqual((result['verified_inside'], result['verified_outside']), (2, 1))
+        self.assertTrue(result['candidates'][0]['inside'])
+
+    def test_three_inside_and_one_uncertain_outside(self):
+        pre=np.full((200,200),80,dtype='f4')
+        lit=np.full_like(pre,140)
+        changed=lit.copy()
+        for x,y in ((70,70),(100,70),(85,100),(150,150)):
+            changed[y-3:y+4,x-3:x+4]-=40
+        result=self.lenient_finder()._lenient_change(self.lenient_observation(pre,lit),
+            self.lenient_observation(pre,changed),[(85,80,40)])
+        self.assertEqual(result['reason'],'accepted')
+        self.assertEqual((result['verified_inside'],result['verified_outside']),(3,1))
+
+    def test_render_snapshot_requires_hash_time_geometry_and_clean_kind(self):
+        import hashlib
+        import cv2
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'render.png'
+            image = np.zeros((200,200,3), dtype='u1')
+            image[:100,:,1] = 90
+            cv2.imwrite(str(path), image)
+            row = dict(accepted=True, width=200, height=200, shot_monotonic=10., frame_monotonic=9.72,
+                clean_render=dict(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                                  frame_monotonic=9.72, kind='frozen_rgb_before_hud_v1'))
+            self.assertTrue(np.array_equal(hole_module.read_frozen_render(row,10.,200,200),image))
+            self.assertIsNone(hole_module.read_frozen_render(row,10.1,200,200))
+            self.assertIsNone(hole_module.read_frozen_render(row,10.,201,200))
+            row['clean_render']['frame_monotonic'] = 9.5
+            self.assertIsNone(hole_module.read_frozen_render(row,10.,200,200))
+            row['clean_render']['frame_monotonic'] = 9.72
+            path.write_bytes(b'changed')
+            self.assertIsNone(hole_module.read_frozen_render(row,10.,200,200))
+
+    def test_bridge_snapshot_is_clean_top_down_and_opt_in(self):
+        import os
+        import cv2
+        bridge_class = load_class('assets/games/infinite_trench/3d/skjutbana_bridge.py', 'SkjutbanaTrench',
+            Trench=TrenchStub, os=os, REWIND_S=.28, HOLD_S=.75, enemy_silhouettes=lambda fr: {})
+        bottom_up = np.zeros((2,3,3), dtype='u1')
+        bottom_up[0,:,0], bottom_up[1,:,1] = 123, 87
+        reads = []
+        framebuffer = types.SimpleNamespace(read=lambda **kwargs: reads.append(kwargs) or bottom_up.tobytes())
+        entry = dict(slot=0, ts=9.72, eye=(0,0,0), frame=types.SimpleNamespace(
+            width=3, height=2, route_m=0., view_projection=np.eye(4)))
+        with tempfile.TemporaryDirectory() as directory:
+            b = bridge_class.__new__(bridge_class)
+            b.shot_count, b.test_holes, b.shot_log_path = 0, [], str(Path(directory)/'shots.jsonl')
+            b.shot_freeze = types.SimpleNamespace(size=(3,2), slots=[(None,framebuffer)], frozen=None)
+            props = types.SimpleNamespace(projected_prop_regions=lambda fr: [])
+            with patch.dict(sys.modules, field_props=props), patch.dict(os.environ, SKYTTEGRAV_LENIENT_CHANGE='1'):
+                b._log_shot(10., entry, True)
+            row = json.loads(Path(b.shot_log_path).read_text().splitlines()[0])
+            image = hole_module.read_frozen_render(row,10.,3,2)
+            self.assertTrue(np.array_equal(image, bottom_up[::-1,:,::-1]))
+            with patch.dict(sys.modules, field_props=props), patch.dict(os.environ, SKYTTEGRAV_LENIENT_CHANGE='0'):
+                b._log_shot(11., entry, True)
+            self.assertEqual(len(reads),1)
+
+    def test_outside_clearly_stronger_retains_ambiguity(self):
+        pre = np.full((200,200),80,dtype='f4')
+        lit = np.full_like(pre,140)
+        changed = lit.copy()
+        for x,y,depth in ((80,80,30),(110,110,30),(150,150,100)):
+            changed[y-3:y+4,x-3:x+4] -= depth
+        result = self.lenient_finder()._lenient_change(self.lenient_observation(pre,lit),
+            self.lenient_observation(pre,changed), [(95,95,35)])
+        self.assertEqual(result['reason'],'ambiguous')
 
     def test_lenient_live_seam_is_opt_in_and_reference_resets_history(self):
         pre = np.full((200, 200, 3), 40, dtype='u1')
@@ -102,13 +197,13 @@ class Tests(unittest.TestCase):
             f = self.lenient_finder()
             f._area = (0, 0, 200, 200, np.ones((200, 200), dtype=bool))
             with patch.object(hole_module, 'LENIENT_CHANGE_ENABLED', enabled):
-                self.assertEqual(f.find_frames(frames(lit, 10.), 10., targets=[(100, 100, 15)])['status'], 'NO_HOLE')
-                result = f.find_frames(frames(changed, 20.), 20., targets=[(100, 100, 15)])
+                self.assertEqual(f.find_frames(frames(lit, 10.), 10., targets=[(100, 100, 15)], render_frame=np.zeros((200, 200, 3), dtype='u1'))['status'], 'NO_HOLE')
+                result = f.find_frames(frames(changed, 20.), 20., targets=[(100, 100, 15)], render_frame=np.zeros((200, 200, 3), dtype='u1'))
                 self.assertEqual(result['status'], 'CHANGE' if enabled else 'NO_HOLE')
-                self.assertEqual(f.find_frames(frames(changed, 20.), 20., targets=[(100, 100, 15)])['status'], 'NO_HOLE')
+                self.assertEqual(f.find_frames(frames(changed, 20.), 20., targets=[(100, 100, 15)], render_frame=np.zeros((200, 200, 3), dtype='u1'))['status'], 'NO_HOLE')
                 f.find_frames(frames(lit, 30.), 30., reference=True)
                 self.assertIsNone(f._lenient_previous)
-                self.assertEqual(f.find_frames(frames(changed, 40.), 40., targets=[(100, 100, 15)])['status'], 'NO_HOLE')
+                self.assertEqual(f.find_frames(frames(changed, 40.), 40., targets=[(100, 100, 15)], render_frame=np.zeros((200, 200, 3), dtype='u1'))['status'], 'NO_HOLE')
 
     def test_change_result_uses_existing_camera_verdict_channel(self):
         a = self.adapter()
@@ -131,7 +226,7 @@ class Tests(unittest.TestCase):
     def test_missing_measurement_invalidates_lenient_history(self):
         f = self.lenient_finder()
         f._lenient_previous = object()
-        self.assertEqual(f.find_frames([], 10., targets=[(100, 100, 15)])['status'], 'NO_FRAMES')
+        self.assertEqual(f.find_frames([], 10., targets=[(100, 100, 15)], render_frame=np.zeros((200, 200, 3), dtype='u1'))['status'], 'NO_FRAMES')
         self.assertIsNone(f._lenient_previous)
 
     def test_replay_loads_current_baseline_without_camera_import(self):

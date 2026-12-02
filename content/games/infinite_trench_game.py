@@ -299,6 +299,21 @@ class InfiniteTrenchGame:
                         if -p["r"] <= p["x"] <= w + p["r"] and -p["r"] <= p["y"] <= h + p["r"]]
         return None
 
+    def _shot_render(self, shot_mono):
+        from content.games.infinite_trench_holes import LENIENT_CHANGE_ENABLED, read_frozen_render
+        if not LENIENT_CHANGE_ENABLED or not getattr(self, 'shot_log_path', None):
+            return None
+        try:
+            with open(self.shot_log_path, encoding='utf-8') as fh:
+                records = [json.loads(line) for line in fh.readlines()[-60:] if line.strip()]
+            matches = [r for r in records if r.get('accepted') is True
+                       and abs(float(r.get('shot_monotonic', 0)) - shot_mono) < .001]
+            if len(matches) == 1:
+                return read_frozen_render(matches[0], shot_mono, self.viewport.width, self.viewport.height)
+        except (OSError, ValueError, TypeError):
+            pass
+        return None
+
     def _step_detection(self):
         from content.games.infinite_trench_holes import READY_AFTER_S, REF_READY_AFTER_S
         if self._detect_thread is not None:
@@ -338,7 +353,7 @@ class InfiniteTrenchGame:
                 try:
                     targets = None if kind == "reference" else self._shot_targets(shot_mono)
                     secondary=None if kind=='reference' else self._shot_targets(shot_mono,props=True)
-                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"), targets=targets,secondary_targets=secondary)
+                    res = self.hole_finder.find(shot_mono, reference=(kind == "reference"), targets=targets,secondary_targets=secondary,render_frame=self._shot_render(shot_mono))
                 except Exception as exc:
                     res = dict(status="ERROR", error=f"{type(exc).__name__}: {exc}")
                 self._detect_result = (shot_mono, truth, res, kind, epoch)
