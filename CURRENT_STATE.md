@@ -1,3 +1,19 @@
+## PANG kronor, surfaces, scan, crash sounds, falls — 2026-12-02 (Claude)
+
+Score is the damage cost in kronor (content/games/pang_damage.py): repair vs replace per
+material, bulb 25 kr + fixture, consequences (water damage), chain reactions, things that
+fall ("nedfallen", 35 %) including the rest of a fall-together prop knocked down by a shot;
+5 shots, price pop-ups, invoice per player. Walls/floor/ceiling are targets (e.g. tapethål
+150 kr) decided by the engine scan (illum_assist), which now runs only when the game must
+decide (hook illum_wants_measure); object hits skip it. Material crash sounds play through
+play_feedback(..., holdoff_s) so the game's own sound cannot become a shot. Sleeping debris
+wakes and falls when its support breaks (DebrisPhysics.wake_unsupported).
+Live projector, synthetic dots (not paper holes), 2026-12-02 16:4x: 7 shots, 5 object hits
+scan skipped, wall hole scanned -> 150 kr, no-hole control abstained (MISS), shelf collapse
+charged as chain; razor hanging + uncharged knock-down found and fixed (73d70f6b, not yet
+re-run live). Evidence /data/skjutbana/evaluation_runs/pang_live_verify_20261202/NOTES.md.
+No real shots.
+
 ## PANG performance, contact shadows, hanging supports, goal — 2026-12-02 (Claude)
 
 Handoff items 1-4. Aquarium reaction (60-frame benchmark, isolated) 61.3/111.2 ms mean/p95
