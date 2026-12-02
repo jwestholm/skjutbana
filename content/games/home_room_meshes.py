@@ -39,7 +39,7 @@ class RoomMeshes:
         self.ctx=moderngl.create_standalone_context(backend='egl',require=330)
         fragment='''#version 330
 uniform sampler2D albedo,scene_depth;uniform vec4 color;
-uniform vec3 emission,eye,forward;uniform int id_mode;uniform float object_id;
+uniform vec3 emission,eye,forward;uniform int id_mode;uniform float object_id,camera_floor;
 uniform vec2 surface_material;
 uniform int lamp_count;uniform vec3 lamp_positions[8];
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
@@ -50,15 +50,39 @@ if(depth>fixed_depth+.012)discard;
 if(id_mode!=0){frag=vec4(object_id,0,0,1);return;}
 vec3 n=normalize(wn);if(!gl_FrontFacing)n=-n;
 if(c.a<.999){float rim=pow(1.-abs(dot(n,normalize(eye-wp))),5.);frag=vec4(mix(c.rgb,vec3(.95),rim*.35),min(1.,c.a+rim*.15));return;}
+// Target materials: light enough that even the side facing away from the key light
+// (light ~.62) stays camera-visible. Hue first (dark wood -> light ash), then whiten.
+const vec3 W=vec3(16.,115.,35.);
+if(object_id>.5&&camera_floor>0.){
+ float need=(camera_floor-37.)/.62;float have=dot(c.rgb,W);
+ if(have<need){float k=min(min(need/max(have,.001),1.4),.95/max(max(c.r,max(c.g,c.b)),.001));
+  if(k>1.)c.rgb*=k;have=dot(c.rgb,W);
+  // Whiten toward a pastel of the same hue: warm wood stays warm, grey stays grey.
+  vec3 pastel=mix(vec3(1.),c.rgb/max(max(c.r,max(c.g,c.b)),.001),.35);float top=dot(pastel,W);
+  if(have<need)c.rgb=mix(c.rgb,pastel,clamp((need-have)/max(top-have,1.),0.,1.));}}
 float key=max(dot(n,normalize(vec3(-.8,1.,.35))),0.);
-vec3 light=vec3(.48+.48*key+.12*max(n.y,0.));
+// Rooms are full of bounce light: generous ambient, softer key.
+vec3 light=vec3(.58+.40*key+.10*max(n.y,0.));
 for(int i=0;i<lamp_count;i++){vec3 d=lamp_positions[i]-wp;float r=length(d);light+=vec3(1.,.72,.43)*max(dot(n,normalize(d)),.1)*.35/(1.+r*r);}
 float roughness=clamp(surface_material.x,.15,1.);float metal=surface_material.y;
 vec3 half_dir=normalize(normalize(vec3(-.8,1.,.35))+normalize(eye-wp));
 float highlight=pow(max(dot(n,half_dir),0.),mix(100.,4.,roughness));
 vec3 sheen=mix(vec3(.035),c.rgb,metal)*highlight*.35;
 light*=1.-.6*shadow_at(wp,n)*smoothstep(.2,.55,dot(n,light_dir));
-frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
+vec3 lin=clamp(c.rgb*light+sheen+emission,0.,1.);
+// Camera floor: a hole only shows where enough light is projected behind it, and the
+// camera sees mostly green (colorsafe.camera_level = 16R+115G+35B+37 in linear light).
+// Lift too-dark TARGET surfaces toward white until that level is reached.
+float level=dot(lin,vec3(16.,115.,35.))+37.;
+// Soft knee keeps shading: levels 37..knee map to floor..knee. Brighten keeping the hue
+// first (dark wood -> light oak), and only whiten what scaling cannot reach (black).
+const float knee=120.;
+if(object_id>.5&&camera_floor>0.&&level<knee){
+ float target=camera_floor+(level-37.)*(knee-camera_floor)/(knee-37.);
+ float k=min(min((target-37.)/max(level-37.,.001),4.),.95/max(max(lin.r,max(lin.g,lin.b)),.001));
+ if(k>1.)lin*=k;float now=dot(lin,vec3(16.,115.,35.))+37.;
+ if(now<target)lin=mix(lin,vec3(1.),(target-now)/max(166.-(now-37.),1.));}
+frag=vec4(pow(lin,vec3(1./2.2)),c.a);}
 '''
         self.program=self.ctx.program(vertex_shader=VERT,fragment_shader=fragment)
         self.program['albedo']=0;self.program['scene_depth']=1;self.program['shadow_map']=2
@@ -81,10 +105,13 @@ void main(){float d=texelFetch(scene_depth,ivec2(gl_FragCoord.xy),0).r;if(!(d<1.
 vec2 ndc=gl_FragCoord.xy/viewport*2.-1.;vec4 a=inverse_vp*vec4(ndc,-1,1);vec4 b=inverse_vp*vec4(ndc,1,1);
 vec3 ray=b.xyz/b.w-a.xyz/a.w;vec3 p=eye+ray*(d/dot(ray,forward));
 vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,eye-p)<0.)n=-n;
-float s=shadow_at(p,n)*.55;if(s<.004)discard;frag=vec4(0,0,0,s);}''')
+float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard;frag=vec4(0,0,0,s);}''')
         self.ground_program['scene_depth']=1;self.ground_program['shadow_map']=2
         self.ground_quad=self.ctx.buffer(np.array([-1,-1,3,-1,-1,3],'f4').tobytes())
         self.ground_vao=self.ctx.vertex_array(self.ground_program,[(self.ground_quad,'2f','corner')])
+        import os
+        # Grey 128 on the camera (~73.2); 0 disables (look-only review).
+        self.camera_floor=float(os.environ.get('SKJUTBANA_PANG_CAMERA_FLOOR','74'))
         self.shadow_strength=1.;self._shadow_frame=None;self._shadow_vaos={};self._flat_vaos=set()
         self.color=self.ctx.texture(size,4);self.depth=self.ctx.depth_renderbuffer(size)
         self.fbo=self.ctx.framebuffer([self.color],self.depth)
@@ -206,6 +233,7 @@ float s=shadow_at(p,n)*.55;if(s<.004)discard;frag=vec4(0,0,0,s);}''')
                         records.append((matrix,vao,tex,tuple(tints.get(part,color)),emission,0,model.surface_materials[vao.glo]))
         light_vp,light_range,light_span,inverse_vp,receivers=self._light_frame(vp,eye,forward,background_depth)
         strength=float(self.shadow_strength) if receivers else 0.
+        self.program['camera_floor'].value=self.camera_floor
         for program in (self.program,self.ground_program):
             program['light_vp'].write(np.asarray(light_vp,'f4').T.tobytes());program['light_range'].value=light_range
             program['light_span'].value=light_span;program['light_dir'].value=tuple(map(float,SHADOW_LIGHT));program['shadow_strength'].value=strength

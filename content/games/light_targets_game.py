@@ -55,11 +55,12 @@ def _log_event(tag,data,summary=None):
 def goal_target(shots,items):
     """Distinct destroyed entities for the round bonus.
 
-    About 50-75 % of the visible target area breaks on one hit (2026-12-02
-    measurement), so 5 of 5 shots was nearly unreachable. Half the shots,
-    rounded up, capped at five: 5 shots -> 3, 10 shots -> 5.
+    About 50-75 % of the visible target area breaks on one hit, so 5 of 5 was
+    nearly unreachable, while 3 of 5 was reached in 6/7 offline play-tests
+    (2026-12-02). Three quarters of the shots, rounded up, capped at five:
+    5 shots -> 4, 10 shots -> 5. The goal is a bonus; every shot is played.
     """
-    return max(1,min(5,(int(shots)+1)//2,int(items)))
+    return max(1,min(5,-(-3*int(shots)//4),int(items)))
 
 
 class LightTargetsGame:
@@ -531,7 +532,8 @@ class LightTargetsGame:
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
         elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= self._result_dwell() and getattr(self.art,'reaction_complete',lambda:True)():
-            if self._goal_awarded or self.used[self.player] >= self.shots_per_player:
+            # The goal is a bonus: a player always gets to fire every shot they have.
+            if self.used[self.player] >= self.shots_per_player:
                 if self.player+1 < self.players:
                     self.player += 1; self.streak = 0; self._next_target()
                 else: self.phase = 'finished'

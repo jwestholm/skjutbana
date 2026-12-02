@@ -53,13 +53,20 @@ class Tests(unittest.TestCase):
         self.assertEqual(signature(),first);self.assertFalse(ids&{o.object_id for o in g.manager.objects})
         self.assertTrue(all(not o.damage_model.depleted for o in g.manager.objects))
         self.assertEqual(g.used[1],0)
-    def test_goal_is_half_the_shots_capped_at_five(self):
+    def test_goal_is_three_quarters_of_the_shots_capped_at_five(self):
         from content.games.light_targets_game import goal_target
-        self.assertEqual([goal_target(n,20) for n in (1,2,3,5,9,10,20)],[1,1,2,3,5,5,5])
+        self.assertEqual([goal_target(n,20) for n in (1,2,3,5,9,10,20)],[1,2,3,4,5,5,5])
         self.assertEqual(goal_target(10,2),2)
+    def test_reached_goal_does_not_end_the_round_early(self):
+        g=self.game;g.shots_per_player=5;self.room('kitchen')
+        g._goal_awarded=True;g.used[0]=2;g.phase='result';g.last_outcome='HIT'
+        g._reaction_start_mono=time.monotonic()-10;g.update(0)
+        self.assertNotEqual(g.phase,'finished')
+        g.used[0]=5;g.phase='result';g._reaction_start_mono=time.monotonic()-10;g.update(0)
+        self.assertEqual(g.phase,'finished')
     def test_distinct_items_complete_an_achievable_goal_once(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen');goal=g._goal_target
-        self.assertEqual(goal,3)
+        self.assertEqual(goal,4)
         for hit in range(goal):
             obj=next(o for o in g.manager.objects if o.hittable and o.entity_id not in g._variety_entities and sum(float(layer.current) for layer in o.damage_model.layers)<=1 and self.point(o))
             self.shoot(obj)
