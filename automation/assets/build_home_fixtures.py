@@ -1,7 +1,9 @@
 """Append seven destructible room fixtures to the shared metre-scale library."""
 import bpy
+import runpy
 from pathlib import Path
 base=Path(__file__).resolve().parent
+shapes=runpy.run_path(str(base/'home_bathroom_shapes.py'))
 scene=next(s for s in bpy.data.scenes if str(s.get('asset_root','')).endswith('/props/home_rooms'))
 bpy.context.window.scene=scene
 source=(base/'build_home_props_extra.py').read_text()
@@ -24,10 +26,8 @@ for style in ('linen','metal','opal','linear'):
         sphere(k,'bulb',(0,0,.075),(.045,.045,.065),warm)
         bulb_z=.075
     elif style=='opal':
-        cylinder(k,'mount',(0,0,.19),(0,0,.23),.14,steel,32)
-        sphere(k,'shade',(0,0,.10),(.19,.19,.10),white)
-        sphere(k,'bulb',(0,-.17,.08),(.045,.025,.05),warm)
-        bulb_z=.08
+        shapes['opal_ceiling'](globals())
+        bulb_z=.103
     else:
         box(k,'mount',(0,0,.14),(1.15,.16,.07),dark,.008)
         pane(k,'shade',1.10,.045,-.087,.08,white,8,1)
@@ -59,12 +59,7 @@ box(k,'tap',(.045,.22,.265),(.09,.025,.025),steel,.007)
 k='home_toilet'
 start(k,'Toalett i porslin','bathroom',.9,.45,.86,
       {'bowl':P('ceramic',mass_kg=.4),'cistern':P('ceramic',mass_kg=.4),'seat':P('plastic',whole_on_break=True)},('fixture_floor',))
-sphere(k,'bowl',(0,0,.23),(.18,.22,.23),white)
-sphere(k,'bowl',(0,-.07,.43),(.23,.32,.07),white)
-sphere(k,'bowl',(0,-.09,.49),(.15,.23,.015),dark)
-box(k,'cistern',(0,.45,.64),(.42,.20,.46),white,.035)
-box(k,'cistern',(0,.45,.89),(.45,.23,.035),white,.012)
-o=ring(k,'seat',(0,-.07,.50),.20,.023,white);o.scale.y=1.30
+shapes['toilet'](globals())
 definitions[k]['parts']['bowl']['detach']=['seat','cistern']
 
 new=[k for k in definitions if k not in before];assert new==fixture_kinds
@@ -73,6 +68,7 @@ tree=ast.parse((base/'build_home_props.py').read_text())
 loop=next(n for n in tree.body if isinstance(n,ast.For) and isinstance(n.iter,ast.Call) and ast.unparse(n.iter)=='enumerate(definitions.items())')
 exec(compile(ast.Module(body=[loop],type_ignores=[]),'fixture_fracture','exec'),globals())
 definitions=all_defs
+shapes['unlit_opal_variants'](scene)
 for i,k in enumerate(new):groups[k][0].location=((i-3)*1.4,20.,0.)
 bpy.context.view_layer.update()
 for k in new:
@@ -82,6 +78,7 @@ for k in new:
             points.extend(root.matrix_world.inverted()@o.matrix_world@v.co for v in o.data.vertices)
     coords=np.array(points);spec=definitions[k]
     spec.update(height_m=round(float(np.ptp(coords[:,2])),6),footprint_m=np.ptp(coords[:,:2],axis=0).round(6).tolist(),bounds_m=[coords.min(0).round(6).tolist(),coords.max(0).round(6).tolist()])
+    if k in ('home_toilet','home_ceiling_opal'):spec['span_m']=round(float(np.max(np.ptp(coords,axis=0)))*1.7,6)
 scene['prop_definitions']=json.dumps(definitions);scene.name='Home props — '+str(len(definitions))+' objects'
 (ROOT/'authoring_specs.json').write_text(json.dumps(definitions,indent=2))
 (ROOT/'authoring_layout.json').write_text(json.dumps({k:[float(v[0].location.x),0.,-float(v[0].location.y)] for k,v in groups.items()},indent=2))

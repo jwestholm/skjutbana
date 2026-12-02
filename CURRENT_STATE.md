@@ -1,3 +1,30 @@
+## 2026-12-02 — Bathroom fixture rebuild and quiet PANG console
+
+- Rebuilt only home_toilet and home_ceiling_opal in native Blender. The toilet
+  now has a broad floor-level pedestal, recessed bowl/open seat, rear porcelain
+  shelf and connected cistern. It measures 40 x 68 x 85 cm. The ceiling fixture
+  is a hollow opal diffuser with its bulb enclosed, flush mount and subtle live
+  emission. Broken opal remains milky white and loses emission.
+- Regenerated both shared GLBs, three 2D views, mesh-derived fragment data and
+  depth/contact samples. Authored oval scales are applied before fracture/export
+  so visual and physical piece transforms agree. Other 105 catalog/authoring
+  definitions are preserved. Native source and three catalog sheets are updated.
+  New runtime room review: `/tmp/pang_bathroom_models_review_20261202/`.
+- Default PANG console now prints concise room/result summaries. Complete
+  [LAMP-*] JSON events retain their existing audit schema in the rotating file
+  `$XDG_STATE_HOME/skjutbana/pang.log` (default ~/.local/state; 2 MB plus three
+  backups). SKJUTBANA_PANG_LOG overrides the file and SKJUTBANA_PANG_DEBUG=1
+  explicitly restores verbose terminal output. Physical detector traces and
+  algorithms are unchanged. Existing score audit reads the new file unchanged.
+- Five focused asset/log preflight tests and seven-room simulated window/lamp
+  hits passed. Regression checks cover floor-base width, bulb enclosure, compact
+  stdout, complete JSON preservation and compatibility with the independent
+  score parser. This does not certify projector/camera physical accuracy.
+- All 121 regressions passed (107.143 s), logged at
+  `/tmp/pang_bathroom_final_suite_20261202.log`. A separate simulated bowl hit
+  released 24 toilet bodies; after five seconds all slept with no floor
+  penetration (`/tmp/pang_toilet_shatter_review_20261202/report.json`).
+
 ## 2026-12-02 — Trench lenient evidence requires actual frozen render pairs
 
 - `SKYTTEGRAV_LENIENT_CHANGE` remains OFF by default. Opt-in bridge export binds

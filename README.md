@@ -32,6 +32,12 @@ Om grafikkortet behåller en osynlig HDMI-skärm flyttas spelet också tillbaka
 till första skärmen när projektorns startkalibrering misslyckas. Du kan även
 tvinga skrivbordsläge direkt med `SKJUTBANA_DESKTOP_PREVIEW=1 python3 main.py`.
 
+PANG skriver korta spelrader i terminalen. Fullständiga JSON-händelser för
+felsökning och audit sparas i `~/.local/state/skjutbana/pang.log` (eller under
+`XDG_STATE_HOME`), med rotation vid 2 MB och tre säkerhetskopior. Välj annan fil
+med `SKJUTBANA_PANG_LOG=/sökväg/pang.log`. Sätt `SKJUTBANA_PANG_DEBUG=1` om även
+terminalen ska visa de fullständiga spårutskrifterna.
+
 ## Kalibrering (första gången)
 
 1. **Justera skjutgränser** — Inställningar → Justera skjutgränser. Flytta/skala den gröna ramen till projektionsytan.

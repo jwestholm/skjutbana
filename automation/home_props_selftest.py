@@ -19,6 +19,21 @@ from src.engine.game_objects.physics import DebrisBody,DebrisPhysics
 ROOT=Path(__file__).resolve().parents[1]/'assets/props/home_rooms'
 
 class HomePropsTests(unittest.TestCase):
+    def test_bathroom_toilet_has_a_floor_base_and_opal_encloses_its_bulb(self):
+        from automation.assets.bake_prop_depths import triangles
+        toilet=triangles(ROOT/self.catalog['home_toilet']['model_3d'])
+        bowl=toilet['bowl'].reshape(-1,3)
+        self.assertAlmostEqual(float(bowl[:,1].min()),0.,places=5)
+        foot=bowl[np.abs(bowl[:,1])<.001]
+        self.assertGreater(float(np.ptp(foot[:,0])),.20)
+        self.assertGreater(float(np.ptp(foot[:,2])),.30)
+        cistern=toilet['cistern'].reshape(-1,3)
+        self.assertLess(float(cistern[:,1].min()),float(bowl[:,1].max()))
+        opal=triangles(ROOT/self.catalog['home_ceiling_opal']['model_3d'])
+        shade=opal['shade'].reshape(-1,3);bulb=opal['bulb'].reshape(-1,3)
+        self.assertTrue(np.all(bulb.min(0)>shade.min(0)))
+        self.assertTrue(np.all(bulb.max(0)<shade.max(0)))
+
     def test_lamp_shade_keeps_instance_colour_and_broken_bulb_is_not_luminous(self):
         from content.games.home_room_meshes import RoomMeshes
         from src.engine.game_objects import WorldPlacement

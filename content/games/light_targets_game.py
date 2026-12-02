@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 from copy import deepcopy
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import random
@@ -27,6 +29,27 @@ BREAK_FPS = 20
 RESULT_DWELL_S = .95
 OBJECTS_PER_ROOM = 10
 PRE_SETTLE_S = 1.7  # >=1.5 s plus 0.2 s projector/camera-receipt guard
+
+
+def _log_event(tag,data,summary=None):
+    """Keep audit-compatible events in a bounded file, not the terminal."""
+    line='[LAMP-'+tag+'] '+json.dumps(data)
+    state=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))
+    path=Path(os.environ.get('SKJUTBANA_PANG_LOG',str(state/'skjutbana/pang.log'))).expanduser().absolute()
+    logger=logging.getLogger('skjutbana.pang.events');logger.setLevel(logging.INFO);logger.propagate=False
+    try:
+        own=[h for h in logger.handlers if getattr(h,'_pang_event_handler',False)]
+        if not any(h.baseFilename==str(path) for h in own):
+            for handler in own:logger.removeHandler(handler);handler.close()
+            path.parent.mkdir(parents=True,exist_ok=True)
+            handler=RotatingFileHandler(path,maxBytes=2*1024*1024,backupCount=3,encoding='utf-8')
+            handler._pang_event_handler=True;logger.addHandler(handler)
+        logger.info(line)
+    except OSError:
+        if not getattr(_log_event,'_warned',False):
+            print('[PANG] Kunde inte skriva detaljloggen.',flush=True);_log_event._warned=True
+    if os.environ.get('SKJUTBANA_PANG_DEBUG')=='1':print(line,flush=True)
+    elif summary:print('[PANG] '+summary,flush=True)
 
 
 class LightTargetsGame:
@@ -298,12 +321,12 @@ class LightTargetsGame:
         self._cue=None;self._sfx=None;self._clear_bonus=0;self._impact_xy=None
         self.phase='ambient' if getattr(self.art,'has_ambient',lambda:False)() else 'settling';self.phase_at=time.monotonic()
         for obj in self.manager.objects:obj.metadata['lamp_token']=self.token
-        print('[LAMP-TARGET] '+json.dumps(dict(owner=self.owner,token=self.token,layout_id=self.layout_id,
+        _log_event('TARGET',dict(owner=self.owner,token=self.token,layout_id=self.layout_id,
             player=self.player+1,shape='visible_part_alpha_polygons',game_version='shared-home-rooms-1' if getattr(self.art,'shared_props',False) else 'polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,room_distance_m=getattr(self.art,'distance_m',None),
             asset_manifest_sha256=self.art.manifest_sha256,
             objects=[dict(entity_id=i['entity_id'],kind=i['kind'],support=i['anchor']['support'],
                 anchor_id=i['anchor']['id'],geometry=list(i['geometry'].aabb),parts=i['parts']) for i in self.items],
-            wall_ts=time.time())),flush=True)
+            wall_ts=time.time()),summary=f'Rum {self.art.room_template} | spelare {self.player+1} | {self.used[self.player]}/{self.shots_per_player} skott')
 
     def _next_target(self):
         # A fresh room is created at a new player/cleared room, not on every shot.
@@ -368,7 +391,7 @@ class LightTargetsGame:
             self.presented_ts = float(timestamp)
             self.presented_mono = time.monotonic()
             if self._uses_glow():self._glow_regions=deepcopy(tuple(self.manager.get_hit_regions()))
-            print('[LAMP-PRESENTED] '+json.dumps(dict(owner=self.owner, token=self.token, wall_ts=self.presented_ts)), flush=True)
+            _log_event('PRESENTED',dict(owner=self.owner,token=self.token,wall_ts=self.presented_ts))
         if self.phase == 'result' and self.active_shot is not None and self._reaction_visible and not self._reaction_presented:
             snap = hit_context_snapshot_for_shot(self.active_shot)
             if snap is not None:
@@ -381,8 +404,8 @@ class LightTargetsGame:
             if sound is not None:
                 self._sfx=audio_peak_detector.play_feedback(sound,owner=self.owner,shot_id=int(self.active_shot or 0),cue=self._cue)
             else:self._sfx={'status':'MUTED_OR_UNAVAILABLE'}
-            print('[LAMP-REACTION] '+json.dumps(dict(owner=self.owner,shot_id=self.active_shot,
-                presented_ts=float(timestamp),effects=sorted(self._effect_ids),sound=self._sfx)),flush=True)
+            _log_event('REACTION',dict(owner=self.owner,shot_id=self.active_shot,
+                presented_ts=float(timestamp),effects=sorted(self._effect_ids),sound=self._sfx))
 
     def on_object_shot_frozen(self, snapshot):
         if self.phase != 'live' or self.active_shot is not None: return
@@ -391,7 +414,7 @@ class LightTargetsGame:
         self._effects_before=len(self.manager.effect_requests)
         self.active_shot = int(snapshot.shot_id); self.active_peak = float(snapshot.peak_ts)
         self.phase = 'waiting'; self.phase_at = time.monotonic()
-        print('[LAMP-SHOT] '+json.dumps(dict(owner=self.owner, token=self.token, shot_id=self.active_shot, peak_ts=self.active_peak)), flush=True)
+        _log_event('SHOT',dict(owner=self.owner,token=self.token,shot_id=self.active_shot,peak_ts=self.active_peak))
         self._frozen = self._last_frame.copy() if self._last_frame is not None else None
 
     def _on_object_event(self, message):
@@ -468,7 +491,8 @@ class LightTargetsGame:
                 if obj and obj.part_id=='stand':part_label='TV-BASEN!'
                 if obj and obj.metadata.get('sprite_kind')=='bowl' and obj.part_id=='rim':part_label='LOCKET!'
                 if obj and obj.metadata.get('sprite_kind')=='mug' and obj.part_id=='handle':part_label='HANDTAG/FÄSTE!'
-            self.feedback=f'TRÄFF! {part_label} +{points}  KOMBO ×{self.streak}'
+            label=part_label if part_label=='TRÄFF!' else 'TRÄFF! '+part_label
+            self.feedback=f'{label} +{points}  KOMBO ×{self.streak}'
             if new_item:self.feedback+=' • NY PRYL'
             if self._clear_bonus:self.feedback+=' • UTMANING KLAR!'
         elif outcome == 'MISS':
@@ -477,14 +501,14 @@ class LightTargetsGame:
             if distance is not None:self.feedback=f'MISS – {distance:.1f} mm från objektet'
         else:
             points = 0; self.feedback = 'OSÄKERT ? – skottet räknas inte, försök igen'
-        print('[LAMP-RESULT] '+json.dumps(dict(owner=self.owner, token=self.token, shot_id=sid,
+        _log_event('RESULT',dict(owner=self.owner, token=self.token, shot_id=sid,
             shot_peak_ts=self.active_peak, player=self.player+1, outcome=outcome, points=points,
             shots_used=self.used[self.player], source='SIMULATED' if simulated else 'OBJECT',
             hypothesis_xy=(hypothesis or {}).get('camera_xy'), miss_distance_mm=(result or {}).get('object_decision',{}).get('distance_mm') if outcome=='MISS' else None, reason=(result or {}).get('reason'),
             game_version='shared-home-rooms-1' if getattr(self.art,'shared_props',False) else 'polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,object_id=oid,entity_id=obj.entity_id if obj else None,
             part_id=obj.part_id if obj else None,impact_game_xy=xy,effect_side=side,clear_bonus=self._clear_bonus,
             broken_object_ids=sorted(self.broken_ids), reaction_not_before_wall_ts=self.reaction_wall_ts,
-            wall_ts=time.time())), flush=True)
+            wall_ts=time.time()),summary=f'P{self.player+1}: {self.feedback} ({self.used[self.player]}/{self.shots_per_player} skott)')
 
     def update(self, dt):
         now = time.monotonic()
