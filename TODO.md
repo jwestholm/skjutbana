@@ -3,6 +3,24 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## PANG!: kedjereaktioner och "ALLT går att skjuta sönder" (Jimmy 2026-12-02)
+
+Poängen är skadekostnad i kronor (byggt 466ff82b, `content/games/pang_damage.py`). Kedjereaktioner ska
+räknas in (t.ex. lampan ramlar på akvariet och förstör det). Utforska och bygg fler, i ungefärlig ordning:
+- [ ] **Fallande föremål skadar det de landar på.** Förutsättning: fysiken saknar kropp-mot-kropp- och
+      väggkollision; idag skadas bara det sköra föremålet som faller (fall_impact). Lägg en enkel
+      landningsträff: fallande kropp (massa × hastighet) mot synlig prop under → miljöskada på den
+      (aldrig shot.hit/uppmätt XY). Ex: taklampa → akvarium/glasbord, hylla → TV, tavla → vas.
+- [ ] **Upphängt faller:** skjuts takpendelns sladd/fäste faller lampan; tavlor, väggklockor och speglar
+      faller om spiken/väggen träffas; vägghylla som rasar tar med allt (stödlänkar finns).
+- [ ] **Välta:** bokhylla/golvlampa som träffas högt upp tippar och river ned grannar.
+- [ ] **Följdskador:** vatten från akvarium/tvättmaskin når el (TV, router, golvhögtalare) → kortslutning,
+      gnistor, extra kostnad; fönster som krossas → "glas på golvet"-sanering.
+- [ ] **"ALLT" ska gå att skjuta sönder:** väggar, tapet, kakel, golv, tak, lister, element, eluttag,
+      fönsterkarmar — skottmärken/sprickor/bitar som kostar reparation (malning, tapetsering, kakelbyte).
+- [ ] Alla props ska ha både 3D (GLB) och 2D-vyer/masker (gäller nya fotoskannade modeller också).
+- [ ] Prova prisnivåer efter spelkväll; ev. bonus för "dyraste enskilda skott" och rekord per rum.
+
 ## Skyttegraven: automatisk träffdetektering med mynningsflamma (plan 2026-11-29, Jimmy)
 - **Önskemål:**
   - Ingen manuell markering, och spelet ska inte göras ljusare.
