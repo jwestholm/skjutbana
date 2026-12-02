@@ -325,6 +325,8 @@ class IllumAssist:
             info["focus"] = tuple(float(v) for v in focus)
         scan_s = getattr(g, "illum_scan_s", None)          # a game may sweep slower (more lit frames per pixel)
         info["scan_s"] = float(scan_s) if scan_s else SCAN_S
+        band = getattr(g, "illum_scan_band", None)         # ... or faster with a wider band (same lit time per pixel)
+        info["band"] = float(band) if band else SCAN_BAND
         info["duration"] = info["scan_s"] + 0.1 if info["mode"] == "scan" else 2 * CIRCLE_FADE_S + CIRCLE_HOLD_S
 
     # ------------------------------------------------------------------ drawing
@@ -339,7 +341,7 @@ class IllumAssist:
             rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, w, h)
             top, left = oy + ry, int(round(ox + rx))
             surf = info.get("surface")
-            band = SCAN_BAND * rh
+            band = info.get("band", SCAN_BAND) * rh
             centre = top - band / 2 + (rh + band) * min(1.0, t / info.get("scan_s", SCAN_S))
             soft = SCAN_SOFT * band
             y0, y1 = int(max(top, centre - band / 2)), int(min(top + rh, centre + band / 2))
@@ -397,7 +399,7 @@ class IllumAssist:
             info["_alpha"] = info["alpha"].astype(np.float32) if info.get("alpha") is not None else None
         d = info["_dist"]
         rmax = info["focus"][4]
-        band = SCAN_BAND * rmax
+        band = info.get("band", SCAN_BAND) * rmax
         c = -band / 2 + (rmax + band) * min(1.0, t / info.get("scan_s", SCAN_S))
         soft = SCAN_SOFT * band
         inside = band / 2 - np.abs(d - c)
@@ -620,7 +622,7 @@ def _composite(info, frames, crop):
     rt = np.array([f.timestamp - LATENCY_S for f in frames]) - t0          # render time of each frame
     if info["mode"] == "scan":
         rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, info["vp"][2], info["vp"][3])
-        band = SCAN_BAND * rh
+        band = info.get("band", SCAN_BAND) * rh
         flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rh
         scan_s = info.get("scan_s", SCAN_S)
         centre = ry - band / 2 + (rh + band) * np.clip(rt / scan_s, 0, 1)   # game y of the band centre
@@ -644,7 +646,7 @@ def _composite(info, frames, crop):
             fx, fy, sx, sy, rmax = info["focus"]
             gx2 = _game_x_map(crop)
             coord = np.hypot((gx2 - fx) / sx, (gy - fy) / sy)                # distance from the focus, units
-            band = SCAN_BAND * rmax
+            band = info.get("band", SCAN_BAND) * rmax
             flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rmax
             centre = -band / 2 + (rmax + band) * np.clip(rt / scan_s, 0, 1)
         for k in range(len(frames)):

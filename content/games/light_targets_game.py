@@ -58,6 +58,10 @@ def _log_event(tag,data,summary=None):
 class LightTargetsGame:
     owns_hit_presentation = True
     illum_settle_s = 1.3   # engine scan starts after the object decision window
+    # Faster sweep (Jimmy 2026-12-02: the grey band is slow): 0.9 s with a wider band keeps ~the same lit time
+    # per pixel as the engine default (1.5 s, band 0.40).
+    illum_scan_s = float(os.environ.get('SKJUTBANA_PANG_SCAN_S', '.9'))
+    illum_scan_band = float(os.environ.get('SKJUTBANA_PANG_SCAN_BAND', '.75'))
     SCAN_EXTRA_S = 6.0     # extra wait while the engine scan still works on the shot (bounded)
     # One physical shot gives 2-4 audio peaks (echo/second report, 0.06-0.4 s apart in the first real round
     # 2026-12-02). A later peak truncates the first query (0-1 POST frames -> UNKNOWN) while its own query sees
@@ -69,6 +73,9 @@ class LightTargetsGame:
     # PANG already floors its props to the camera-safe level in the shader, so 0.5 washed the rooms out (Jimmy,
     # first real round 2026-12-02: "väldigt ljust ... syns knappt vad det är"). L cycles the level in play.
     LIGHT_LEVELS = ((1.0, 'normal'), (.75, 'ljusare'), (.5, 'ljusast'))
+    # Prop colour: the shader lifts every prop (paintings too) toward a camera-safe level so the object path sees
+    # holes; lower = truer colours, fewer instant object-path decisions (more scans). K cycles in play.
+    COLOR_LEVELS = ((74., 'ljus'), (60., 'mellan'), (48., 'stark'))
 
     @property
     def display_gamma(self):
@@ -151,6 +158,8 @@ class LightTargetsGame:
         self.sound_enabled = True
         try:self._light=int(os.environ.get('SKJUTBANA_PANG_LIGHT','0'))
         except ValueError:self._light=0
+        try:self._color=int(os.environ.get('SKJUTBANA_PANG_COLOR','0'))
+        except ValueError:self._color=0
         self._sounds = {};self._crash=None;self._crash_key=None
         self._cue = None
         self._sfx = None
@@ -737,6 +746,9 @@ class LightTargetsGame:
             self.art=room_art(self.viewport.size,natural=self._uses_glow())
             self._last_frame=None;self._render_key=None
             return None
+        if event.key==pygame.K_k:
+            self._color=(self._color+1)%len(self.COLOR_LEVELS);self._render_key=None
+            return None
         if event.key==pygame.K_l:
             self._light=(self._light+1)%len(self.LIGHT_LEVELS);self._render_key=None
             return None
@@ -826,6 +838,10 @@ class LightTargetsGame:
         hold_result = self.phase == 'result' and self.reaction_at is not None and now < self.reaction_at
         if (self.phase == 'waiting' or hold_result) and self._frozen is not None:
             screen.blit(self._frozen, self.viewport.topleft); return
+        meshes=getattr(self.art,'_meshes',None)
+        floor=self.COLOR_LEVELS[self._color%len(self.COLOR_LEVELS)][0]
+        if meshes is not None and getattr(meshes,'camera_floor',floor)!=floor:
+            meshes.camera_floor=floor;self._render_key=None
         effect_frame=None
         if self.phase=='ambient':effect_frame=int((now-self.phase_at)*BREAK_FPS)
         if self.phase=='result' and self.reaction_at is not None:
@@ -904,6 +920,8 @@ class LightTargetsGame:
             surf.blit(self.font.render(sound_label,True,text),(self.viewport.w-116,4))
             light_label='L: ljus '+self.LIGHT_LEVELS[self._light%len(self.LIGHT_LEVELS)][1]
             surf.blit(self.font.render(light_label,True,text),(self.viewport.w-116-max(0,self.font.size(light_label)[0]-100),24))
+            color_label='K: färg '+self.COLOR_LEVELS[self._color%len(self.COLOR_LEVELS)][1]
+            surf.blit(self.font.render(color_label,True,text),(self.viewport.w-116-max(0,self.font.size(color_label)[0]-100),44))
         self._last_frame = surf
         self._render_key = key
         screen.blit(surf,self.viewport.topleft)
