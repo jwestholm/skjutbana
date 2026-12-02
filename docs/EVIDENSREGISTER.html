@@ -52,16 +52,18 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-11-26 (dev 5e7c57e). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-02 kväll (dev a7a9bd45). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
   <h2>Helheten <small>slutresultat, alla evidenser tillsammans</small></h2>
   <div class="kpis">
-    <div class="kpi"><span>Riktiga skott, rätt träff</span><b>54/75 · 72 %</b><span class="was">igår: 42/63 · 67 %</span></div>
+    <div class="kpi"><span>Riktiga skott, rätt träff (natt 12-02)</span><b>72/93 · 77 %</b><span class="was">11-26: 54/75 · 72 % · 14 sessioner</span></div>
     <div class="kpi"><span>Ljusa spel, riktiga</span><b>35/39 · 90 %</b><span class="was">igår: ≈85 %</span></div>
     <div class="kpi"><span>Burkspelet, riktiga</span><b>≈50 %</b><span class="was">11-21 live: 9/17 · 53 %</span></div>
-    <div class="kpi"><span>Fel / falska tilldelningar</span><b>0 / 0</b><span class="was">din omgång idag: 16 av 20 tilldelade, alla äkta</span></div>
+    <div class="kpi"><span>Fel objekt / falska</span><b>0 / 0</b><span class="was">2 koordinatfel; 62 osäkra, 46 okända (replay, nuvarande kod)</span></div>
+    <div class="kpi"><span>PANG, riktiga (första rundan 12-02)</span><b>5/5 · 100 %</b><span class="was">rätt pryl enligt tavelfotot; 3 av 5 avgjorda av skanningen</span></div>
+    <div class="kpi"><span>Märkta riktiga träffar för AI</span><b>93 / 200</b><span class="was">11-26: 75 · krav ≥ 200 från ≥ 8 sessioner</span></div>
     <div class="kpi"><span>Recall, sökvägen</span><b>H15 157/335</b><span class="was">för en vecka sen (11-19): kedjan 121/330</span></div>
   </div>
   <h3>Träffsäkerhet 2026-11-26 kväll</h3>
@@ -87,7 +89,11 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Zonkonsensus</td><td>Din idé med kandidatlistan: när topp-k ligger i samma spelzon får zonen träffen.</td><td><span class="chip on">på i OBJECT-spel</span></td><td><code>SKJUTBANA_OBJECT_ZONE_CONSENSUS</code>, golv <code>…_MIN_CORE 0.08</code></td><td class="n">golv 0,06 gav falska (syntet)</td><td class="n">0 fel med 0,08</td></tr>
     <tr><td class="name">Rörelseveto</td><td>Om projicerat innehåll ändrades nära kandidaten under skottet räknas den som animation. Rörliga toppar tas också bort före rankning.</td><td><span class="chip on">alltid på</span></td><td><code>SKJUTBANA_RENDER_MOTION=0</code> stänger av</td><td class="n">ShootDontShoot: 1 far-träff (ben)</td><td class="n">0 far-träffar</td></tr>
     <tr><td class="name">Kandidatlista till spelet</td><td>Topp-k med XY och styrka skickas som <code>physical.candidates</code>. Spelet bestämmer själv.</td><td><span class="chip on">på</span></td><td>–</td><td class="n">ny 11-25</td><td class="n">används av zonkonsensus</td></tr>
-    <tr><td class="name">Gamma / ljushet</td><td>Gör mörka partier ljusare så att hålen syns för kameran. Går via motorn.</td><td><span class="chip on">standard 0,5</span></td><td>env &gt; Inställningar &gt; Ljushet &gt; spelets <code>display_gamma</code></td><td class="n">utan: Range 4/12, SDS 5/12, Ballong 0/12</td><td class="n">0,5: Range 10/10, SDS 9/10, Ballong 2/10</td></tr>
+    <tr><td class="name">Mätranden (skanning) i PANG</td><td>Jämnt grått band sveper över tavlan efter ett skott som objektvägen inte kunnat avgöra (vägg, golv, tak, osäkert). Nytt hål jämförs mot upplyst referens; positionen slås upp mot rummet. Svep 0,9 s (bredare band), referens måste ha ≥ 3 belysta bilder, ogiltiga pass rör inte referensen, positionen tas från bandets <i>ritade</i> läge (tål hack i huvudloopen).</td><td><span class="chip on">på i PANG</span></td><td><code>SKJUTBANA_PANG_SCAN</code>, <code>…_SCAN_S</code>, <code>…_SCAN_BAND</code></td><td class="n">11-26: SHADOW, ballong 9/10</td><td class="n">riktiga 12-02: 3/3 rätt, 0,1–0,6 px mot tavelfoto · ~4 s till beslut</td></tr>
+    <tr><td class="name">Ekotopp-följare (PANG)</td><td>Varje riktigt skott gav 2–4 ljudtoppar (0,06–0,4 s isär). En senare topp avbröt den första mätningen (0–1 efterbilder). En säker objektträff från en topp inom 0,6 s räknas nu för samma skott.</td><td><span class="chip on">på i PANG</span></td><td><code>FOLLOW_S 0.6</code></td><td class="n">12-02: 3 av 5 gick till ~5 s skanning</td><td class="n">ny, ej prövad på riktiga</td></tr>
+    <tr><td class="name">Hål från överhoppade skanningar</td><td>Objektvägens kameraposition för skott som avgjordes utan svep minns och sållas bort ur nästa svep tills ett giltigt svep lagt in dem i referensen.</td><td><span class="chip on">alltid på</span></td><td><code>DECIDED_R 14 px</code></td><td class="n">12-02 syntet: en träff blev MISS (gamla hål trängde undan)</td><td class="n">live: dropped 2–3, exakt 1 nytt hål per svep</td></tr>
+    <tr><td class="name">Reaktion direkt efter beslut</td><td>PANG visar reaktionen så fort objektvägen avgjort, tidigast topp + 0,4 s (förut alltid + 1,2 s).</td><td><span class="chip on">på i PANG</span></td><td><code>SKJUTBANA_PANG_REACTION_HOLD_S</code></td><td class="n">1,2–1,4 s</td><td class="n">0,8–1,3 s till att saker går sönder (syntet)</td></tr>
+    <tr><td class="name">Gamma / ljushet</td><td>Gör mörka partier ljusare så att hålen syns för kameran. Går via motorn.</td><td><span class="chip on">standard 0,5 · PANG 1,0</span></td><td>env &gt; Inställningar &gt; Ljushet &gt; spelets <code>display_gamma</code>; PANG: tangent L (1,0/0,75/0,5), K = prylarnas färgstyrka</td><td class="n">utan: Range 4/12, SDS 5/12, Ballong 0/12</td><td class="n">0,5: Range 10/10, SDS 9/10, Ballong 2/10</td></tr>
     <tr><td class="name">Kalibrering</td><td>ArUco + punktgitter 16×12 + linsmodell + residualpolynom av grad 4.</td><td><span class="chip on">varje start</span></td><td><code>SKJUTBANA_CALIB_GRID</code>, <code>POLY_DEGREE</code></td><td class="n">11-25: max 9,6 px</td><td class="n">median 0,13–0,15 px, max ≈0,55 px</td></tr>
   </table></div>
 </section>
@@ -117,14 +123,14 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
   <h2>4. AI-modeller <small>alla i SHADOW, ingen bestämmer live</small></h2>
   <div class="tbl"><table>
     <tr><th>Modell</th><th>Vad</th><th>Status</th><th>Tidigare</th><th>Nu</th></tr>
-    <tr><td class="name">Real fusion, logistisk</td><td>Väger ihop kandidatmåtten. Tränas om varje natt på riktiga skott.</td><td><span class="chip sh">SHADOW, nattlig</span></td><td class="n">igår LOSO 2/63</td><td class="n">39/75 (regeln 54/75)</td></tr>
+    <tr><td class="name">Real fusion, logistisk</td><td>Väger ihop kandidatmåtten. Tränas om varje natt på riktiga skott.</td><td><span class="chip sh">SHADOW, nattlig</span></td><td class="n">11-26: 39/75 (regeln 54/75)</td><td class="n">93 märkta träffar, LOSO slår inte regeln · <code>recommend_live=false</code></td></tr>
     <tr><td class="name">Real fusion, MLP</td><td>Litet neuralt nät, samma data.</td><td><span class="chip sh">SHADOW, nattlig</span></td><td class="n">igår 1/26</td><td class="n">40/75 · <code>recommend_live=false</code></td></tr>
     <tr><td class="name">physical_ai_lab MLP</td><td>NumPy-nät, champion <code>trial_060456</code>, fusion_week_01.</td><td><span class="chip sh">SHADOW</span></td><td class="n">okt: 37 träffar, median 3,97 px</td><td class="n">ej omtränad</td></tr>
     <tr><td class="name">v6aug logistisk toppmodell</td><td>Rankar toppar, tränad på syntetiska skott.</td><td><span class="chip sh">SHADOW</span></td><td class="n">–</td><td class="n">avstår på alla 28 riktiga</td></tr>
     <tr><td class="name">Codex A tät modell</td><td>Ny modell på H15-kandidater.</td><td><span class="chip sh">SHADOW</span></td><td class="n">ny 11-25</td><td class="n">slår inte regeln</td></tr>
     <tr><td class="name">Rankare V6–V9</td><td>Äldre kandidatrankare.</td><td><span class="chip off">SHADOW, bortglömda</span></td><td class="n">före H15</td><td class="n">ej utvärderade på riktiga</td></tr>
   </table></div>
-  <p class="note">Varför modellerna förlorar: de är tränade på syntet, och riktiga hål ser annorlunda ut (se de gula måtten ovan). Codex H visade att detta inte är ett bugg i måtten, det är verkligt domänskifte. Grind för live: slå regeln med 0 fel på minst 200 riktiga träffar. Vi har 75.</p>
+  <p class="note">Varför modellerna förlorar: de är tränade på syntet, och riktiga hål ser annorlunda ut (se de gula måtten ovan). Codex H visade att detta inte är ett bugg i måtten, det är verkligt domänskifte. Grind för live: slå regeln med 0 fel på minst 200 riktiga träffar från minst 8 sessioner. Vi har 93 (natt 12-02; PANG-rundan 12-02 med tavelfoto tillkommer i natt).</p>
 </section>
 
 <section>
@@ -133,7 +139,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><th>Verktyg</th><th>Vad</th><th>Status</th></tr>
     <tr><td class="name">Tavelkontroll (board audit)</td><td>Vit tavla vid spelstart och spelslut, F9 extra. Nya hål kopplas till skott.</td><td><span class="chip on">auto i riktig session</span></td></tr>
     <tr><td class="name">audit_truth</td><td>Kopplar hål till ljudtopp, slår ihop eko-toppar, stegreserv.</td><td><span class="chip on">nattlig</span></td></tr>
-    <tr><td class="name">nightly_real 02:30</td><td>Selftester, replay av riktiga skott, nya omgångar, omträning av modeller.</td><td><span class="chip on">cron</span></td></tr>
+    <tr><td class="name">nightly_real 02:30</td><td>Selftester, replay av riktiga skott, nya omgångar, omträning av modeller. Natt 12-02: 45/47 selftester; <code>dart_combo</code> når tidsgränsen (sedan 11-28), <code>light_targets</code> har gamla förväntningar från PANG:s första version (sedan 12-01; dagens två nya fel rättade i a7a9bd45).</td><td><span class="chip opt">cron · ATTENTION</span></td></tr>
     <tr><td class="name">Testskott</td><td>Lägena region, random, xy och peak_only (kontroll mot falska).</td><td><span class="chip on">manuellt</span></td></tr>
     <tr><td class="name">geometryCheck / latencyCheck / colorCheck</td><td>Oberoende gitterkontroll, render→kamera 0,108 s, kamerans färgmodell.</td><td><span class="chip on">manuellt</span></td></tr>
   </table></div>
@@ -180,6 +186,27 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 </section>
 
 <section>
+  <h2>PANG! 2026-12-02 <small>första riktiga rundan och livetester med projicerade testhål</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Skott</th><th>Spelet gav</th><th>Avgjort av</th><th>Tid</th><th>Tavelfoto (F9) mot spelets position</th></tr>
+    <tr><td class="name">1</td><td>Taklampa – skärm, 1 005 kr</td><td>skanning (objektvägen avbruten av ekotopp)</td><td class="n">5,1 s</td><td class="n">0,4 px</td></tr>
+    <tr><td class="name">2</td><td>Bred kavallerichock – duk, 4 400 kr</td><td>objektvägen</td><td class="n">1,0 s</td><td class="n">0,9 px</td></tr>
+    <tr><td class="name">3</td><td>Vitrinskåp – stomme, 200 kr</td><td>skanning</td><td class="n">5,2 s</td><td class="n">0,6 px</td></tr>
+    <tr><td class="name">4</td><td>Ryggdyna, 800 kr</td><td>skanning (två objekt nära)</td><td class="n">4,9 s</td><td class="n">0,1 px</td></tr>
+    <tr><td class="name">5</td><td>Fönster – glas, 420 kr</td><td>objektvägen</td><td class="n">1,2 s</td><td class="n">0,4 px</td></tr>
+  </table></div>
+  <p class="note">5 nya hål = 5 skott, alla rätt pryl, varje skott räknat en gång trots 2 ljudtoppar per skott. Tavelfotots "possible_missed_hit" på 3 och 4 är falsklarm i verktyget (det läser inte spelets skanning). En senare runda (20:3x) misslyckades på grund av fullt minne (app 12 GB + Blender 7 GB, swap full, huvudloopen stod upp till 1,4 s): två tavelträffar blev MISS av falska hål i textraden, ett skott fick 0 kamerabilder. Åtgärdat: ritad bandposition i skanningen, kamerans ringbuffert 300 → 175 bilder (12,1 → 8,8 GB under spel), Blender stängd. <code>evaluation_runs/pang_real_20261202</code></p>
+  <div class="tbl"><table>
+    <tr><th>Livetest, projicerade testhål</th><th>Resultat</th></tr>
+    <tr><td class="name">15 skott, 3 rum (efter rättningar)</td><td class="n">15/15 rätt: prylar, hyllras med kedjereaktion, nedknuffade saker, tak via skanning, 3 kontroller utan hål avstod</td></tr>
+    <tr><td class="name">Ljusnivå (gamma) 1,0 / 0,75 / 0,5</td><td class="n">objektvägen avgjorde 5/5 (1,0, sovrum) · 4/5 · 3/5 – mörkare bild är inte sämre</td></tr>
+    <tr><td class="name">Snabbare svep 0,9 s</td><td class="n">10/10 giltiga pass, 4–5 belysta bilder, analys 0,44–0,63 s (förut 0,8–2,4 s)</td></tr>
+    <tr><td class="name">Kedjereaktioner</td><td class="n">fallande saker skadar det de passerar (taklampa → hårfön 500 kr), taklampor faller hela, hyllor och bord tar med allt</td></tr>
+  </table></div>
+  <p class="note">Kvar: spelytans vänstra kant hamnar utanför papperet (hål vid x &lt; ~30 syns inte för kameran), ekotopp-följaren och den nya skanningen behöver riktiga skott. <code>evaluation_runs/pang_live_play3_20261202</code>, <code>pang_light_exp*_20261202</code>, <code>pang_color_exp*_20261202</code></p>
+</section>
+
+<section>
   <h2>Kinect v1 <small>ny sensor 2026-11-26, PoseWithGuns, påverkar inte träffar</small></h2>
   <div class="tbl"><table>
     <tr><th>Test</th><th>Resultat</th></tr>
@@ -206,7 +233,8 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <section>
   <h2>Vad vi kan fokusera på nu</h2>
   <ol>
-    <li><b>Fler riktiga omgångar</b> med <code>./start_real_session.sh</code>. Det är det enda som flyttar AI-modellerna (75 av 200 träffar) och det enda som visar om de gula måtten går att använda.</li>
+    <li><b>Fler riktiga omgångar</b> med <code>./start_real_session.sh</code> och F9 vid rundans slut. Det är det enda som flyttar AI-modellerna (93 av 200 träffar) och det enda som visar om de gula måtten går att använda. PANG ger många skott per kväll.</li>
+    <li><b>PANG med riktiga skott igen</b>: ekotopp-följaren (mål: de flesta träffar på ~1 s utan rand) och skanningen efter minnesrättningen.</li>
     <li><b>De 21 missade riktiga skotten.</b> Ungefär hälften är burkspelet. Där är problemet fysiken: hålet syns inte bakom en burk som faller. Nästa steg är en ljusare bakgrund bakom burkarna under skottfönstret.</li>
     <li><b>Precisionsblixten med riktiga skott.</b> Den är byggd men aldrig provad live.</li>
     <li><b>Ballongspelet</b> ligger på 5/12 projicerat efter färgbytet. Rörelse är problemet, och vetot sållar hårt. Det behöver riktiga skott innan vi ändrar något mer.</li>
