@@ -53,39 +53,45 @@ class Tests(unittest.TestCase):
         self.assertEqual(signature(),first);self.assertFalse(ids&{o.object_id for o in g.manager.objects})
         self.assertTrue(all(not o.damage_model.depleted for o in g.manager.objects))
         self.assertEqual(g.used[1],0)
-    def test_goal_is_three_quarters_of_the_shots_capped_at_five(self):
-        from content.games.light_targets_game import goal_target
-        self.assertEqual([goal_target(n,20) for n in (1,2,3,5,9,10,20)],[1,2,3,4,5,5,5])
-        self.assertEqual(goal_target(10,2),2)
-    def test_reached_goal_does_not_end_the_round_early(self):
+    def test_every_shot_is_played(self):
         g=self.game;g.shots_per_player=5;self.room('kitchen')
-        g._goal_awarded=True;g.used[0]=2;g.phase='result';g.last_outcome='HIT'
+        g.used[0]=2;g.phase='result';g.last_outcome='HIT'
         g._reaction_start_mono=time.monotonic()-10;g.update(0)
         self.assertNotEqual(g.phase,'finished')
         g.used[0]=5;g.phase='result';g._reaction_start_mono=time.monotonic()-10;g.update(0)
         self.assertEqual(g.phase,'finished')
-    def test_distinct_items_complete_an_achievable_goal_once(self):
-        g=self.game;g.shots_per_player=5;self.room('kitchen');goal=g._goal_target
-        self.assertEqual(goal,4)
-        for hit in range(goal):
-            obj=next(o for o in g.manager.objects if o.hittable and o.entity_id not in g._variety_entities and sum(float(layer.current) for layer in o.damage_model.layers)<=1 and self.point(o))
-            self.shoot(obj)
-            self.assertEqual(len(g._variety_entities),hit+1)
-            self.assertEqual(g._clear_bonus,500 if hit==goal-1 else 0)
-            g.art.effects.flush();g.art._refresh_meshes()
-        self.assertEqual(g.used[0],goal);self.assertTrue(g._goal_awarded)
-        self.assertIn('UTMANING KLAR',g.feedback)
-        g._sync_destruction_goal();self.assertEqual(g._clear_bonus,500)
-        self.assertEqual(len(g._variety_entities),goal)
+    def test_score_is_damage_cost_in_kronor_bulb_then_fixture(self):
+        from content.games.pang_damage import part_values
+        g=self.game;self.room('kitchen')
+        lamp=[o for o in g.manager.objects if o.metadata.get('prop_kind','').startswith('home_ceiling') and self.point(o)]
+        bulb=next((o for o in lamp if o.part_id=='bulb'),None)
+        if bulb is None:self.skipTest('no visible bulb in this layout')
+        self.shoot(bulb)
+        self.assertEqual(g.scores[0],25);self.assertIn('25 kr',g.feedback);self.assertTrue(g._popups)
+        g.art.effects.flush();g.art._refresh_meshes()
+        mount=next(o for o in g.manager.objects if o.entity_id==bulb.entity_id and o.part_id=='mount')
+        values=part_values(mount.metadata['prop_kind'],list(g.art.objects[mount.metadata['prop_kind']]['parts']))
+        before=g.scores[0];self.shoot(mount)
+        self.assertGreater(g.scores[0]-before,0);self.assertEqual(g.scores[0],g.ledgers[0].total)
+        self.assertLessEqual(g.ledgers[0].total,sum(values.values())+1)
+    def test_chain_damage_is_charged_once(self):
+        from types import SimpleNamespace as N
+        g=self.game;self.room('kitchen');ledger=g.ledgers[0]
+        obj=next(o for o in g.manager.objects if o.damage_model and not o.damage_model.depleted and o.metadata.get('prop_kind'))
+        g.manager.apply_environment_damage(obj.object_id,1000.,cause='test')
+        g.phase='result';g._sync_destruction_goal();first=ledger.total
+        self.assertGreater(first,0);self.assertIn('KEDJEREAKTION',g.feedback);self.assertEqual(g.scores[0],first)
+        g._sync_destruction_goal();self.assertEqual(ledger.total,first)
     def test_nonterminal_metal_hit_is_not_called_smashed(self):
         self.room('kitchen');g=self.game
         obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_fridge' and o.part_id=='case')
         self.shoot(obj);self.assertFalse(obj.damage_model.depleted)
         self.assertIn('BULA',g.feedback);self.assertNotIn('KROSSAT',g.feedback)
         self.assertEqual(g.entity_states()[obj.entity_id],'hit')
-        first=g.scores[0];g.art.effects.flush();g.art._refresh_meshes()
+        first=g.scores[0];self.assertGreater(first,0);self.assertEqual(g.ledgers[0].lines[-1].action,'Reparation')
+        g.art.effects.flush();g.art._refresh_meshes()
         self.shoot(obj);self.assertEqual(len(g._variety_entities),0)
-        self.assertEqual(g.scores[0]-first,125);self.assertNotIn('NY PRYL',g.feedback)
+        self.assertGreater(g.scores[0]-first,0);self.assertEqual(g.ledgers[0].lines[-1].action,'Reparation')
     def test_camera_animation_is_not_quantized_to_twenty_fps(self):
         self.room('kitchen');g=self.game
         obj=next(o for o in g.manager.objects if o.metadata.get('prop_kind')=='home_window' and o.part_id=='glass')

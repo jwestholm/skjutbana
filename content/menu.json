@@ -474,7 +474,7 @@
             "id": "light_targets",
             "title": "PANG!",
             "type": "game",
-            "description": "Skjut sönder så många saker du kan. Välj bland rummets prylar och möbler – ett trasigt stöd kan starta en kedjereaktion.",
+            "description": "5 skott: gör så dyr skada som möjligt. Allt räknas i kronor – trasigt ersätts, skadat lagas, och kedjereaktioner kostar extra. Fakturan kommer på slutet.",
             "preview": "assets/props/home_furniture/pang_preview.png",
             "script": "content/games/light_targets_game.py",
             "path": "",

@@ -21,6 +21,7 @@ from src.engine.settings import load_range_projection_settings
 from content.games.light_room_art import LightRoomArt
 from content.games.home_room_art import room_art
 from content.games.light_room_audio import build_sounds
+from content.games.pang_damage import DamageLedger, fmt_sek, invoice_rows
 
 BACKGROUND = (255, 255, 192)
 PALETTE = ((160, 240, 205), (150, 240, 245), (220, 245, 150))
@@ -52,17 +53,6 @@ def _log_event(tag,data,summary=None):
     elif summary:print('[PANG] '+summary,flush=True)
 
 
-def goal_target(shots,items):
-    """Distinct destroyed entities for the round bonus.
-
-    About 50-75 % of the visible target area breaks on one hit, so 5 of 5 was
-    nearly unreachable, while 3 of 5 was reached in 6/7 offline play-tests
-    (2026-12-02). Three quarters of the shots, rounded up, capped at five:
-    5 shots -> 4, 10 shots -> 5. The goal is a bonus; every shot is played.
-    """
-    return max(1,min(5,-(-3*int(shots)//4),int(items)))
-
-
 class LightTargetsGame:
     owns_hit_presentation = True
     shot_critical_updates_required = True  # timers run, but pending render is immutable
@@ -81,7 +71,7 @@ class LightTargetsGame:
         self.rng = random.Random()
         self.owner = 'light_targets:' + uuid.uuid4().hex
         self.players = 1
-        self.shots_per_player = 10
+        self.shots_per_player = 5
         self.scores = [0, 0]
         self.used = [0, 0]
         self.streak = 0
@@ -106,7 +96,9 @@ class LightTargetsGame:
         self.art = None
         self.items = []
         self._challenge=None
-        self._variety_entities=set();self._goal_target=5;self._goal_awarded=False
+        self._variety_entities=set()
+        # Score = what the damage costs, in kronor (game rule, see pang_damage.py).
+        self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[]
         self.broken_ids = set()
         self.reaction_at = None
         self.reaction_wall_ts = None
@@ -157,6 +149,7 @@ class LightTargetsGame:
         self.owner = 'light_targets:' + uuid.uuid4().hex
         self._seen.clear()
         self.scores = [0, 0]; self.used = [0, 0];self.last_outcome=None
+        self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[]
         self.player = 0; self.streak = 0; self._slots = []
         self._challenge=None
         self._next_target()
@@ -350,7 +343,7 @@ class LightTargetsGame:
             self.phase='unsupported';self.feedback='För liten säker spelyta – välj minst 640 × 480.';return
         if self.players==2 and self.player==0 and self._challenge is None:
             self._challenge=deepcopy((self.art.room_spec,self.items))
-        self._variety_entities=set();self._goal_target=goal_target(self.shots_per_player,len(self.items));self._goal_awarded=False
+        self._variety_entities=set()
         self.layout_id+=1;self.manager=ObjectManager();self.broken_ids=set();self.effect_sides={}
         w=self.viewport.w
         width_cm=max(1,float(load_range_projection_settings().get('viewport_physical_width_cm',90)))
@@ -482,15 +475,20 @@ class LightTargetsGame:
         if outcome in ('MISS','UNKNOWN'):self._cue='miss' if outcome=='MISS' else 'unknown'
         new_item=bool(outcome=='HIT' and obj is not None and obj.damage_model.depleted and obj.entity_id not in self._variety_entities)
         if new_item:self._variety_entities.add(obj.entity_id)
-        self._clear_bonus=500 if new_item and not self._goal_awarded and len(self._variety_entities)>=self._goal_target else 0
-        if self._clear_bonus:self._goal_awarded=True
         if self._frozen is None and self._last_frame is not None:
             self._frozen = self._last_frame.copy()
         object_hit_registry_v2223.cancel_object_queries(self.owner, 'light_targets_decision_complete')
         if outcome!='UNKNOWN':self.used[self.player] += 1
         if outcome == 'HIT':
-            self.streak += 1;points=int(obj.metadata.get('points',100) if obj else 100)+25*min(self.streak-1,4)+self._clear_bonus+(50 if new_item else 0)
-            self.scores[self.player]+=points
+            self.streak += 1;damage=[]
+            if obj is not None and getattr(self.art,'shared_props',False):
+                ledger=self.ledgers[self.player];shot=self.used[self.player];spec=self.art.objects[obj.metadata['sprite_kind']]
+                damage=ledger.charge_hit(obj,spec,shot)+ledger.sync(self.manager.objects,self.art.objects,shot,'Följdskada')
+                points=sum(line.sek for line in damage);self.scores[self.player]=ledger.total
+                self._add_popups(damage,xy)
+            else:
+                points=int(obj.metadata.get('points',100) if obj else 100)+25*min(self.streak-1,4)+(50 if new_item else 0)
+                self.scores[self.player]+=points
             part_label={'body':'KROSSAT!','base':'KROSSAT!','neck':'HALSEN!','flower':'BLOMMAN!','lid':'LOCKET!','rim':'KANTEN!','shade':'LAMPSKÄRMEN!','screen':'SKÄRMEN SPRACK!','face':'GLASET SPRACK!','stand':'TV-FOTEN!','foliage':'BLADEN!','left':'BOKEN FÖLL!','middle':'BOKEN FÖLL!','right':'BOKEN FÖLL!','handle':'HANDTAGET!'}.get(obj.part_id if obj else '', 'TRÄFF!')
             if obj is not None and getattr(self.art,'shared_props',False):
                 material=self.art.objects[obj.metadata['sprite_kind']]['parts'][obj.part_id]['material']
@@ -503,9 +501,13 @@ class LightTargetsGame:
                 if obj and obj.metadata.get('sprite_kind')=='bowl' and obj.part_id=='rim':part_label='LOCKET!'
                 if obj and obj.metadata.get('sprite_kind')=='mug' and obj.part_id=='handle':part_label='HANDTAG/FÄSTE!'
             label=part_label if part_label=='TRÄFF!' else 'TRÄFF! '+part_label
-            self.feedback=f'{label} +{points}  KOMBO ×{self.streak}'
-            if new_item:self.feedback+=' • NY PRYL'
-            if self._clear_bonus:self.feedback+=' • UTMANING KLAR!'
+            if damage:
+                top=max(damage,key=lambda line:line.sek);self._last_damage=top
+                self.feedback=f'{label} {top.item} +{fmt_sek(points)}'+(f' (+{len(damage)-1} till)' if len(damage)>1 else '')
+            elif getattr(self.art,'shared_props',False):self.feedback=f'{label} +0 kr'
+            else:
+                self.feedback=f'{label} +{points}  KOMBO ×{self.streak}'
+                if new_item:self.feedback+=' • NY PRYL'
         elif outcome == 'MISS':
             self.streak = 0; points = 0; self.feedback = 'MISS – ingen verifierad målträff'
             distance=(result or {}).get('object_decision',{}).get('distance_mm')
@@ -517,7 +519,7 @@ class LightTargetsGame:
             shots_used=self.used[self.player], source='SIMULATED' if simulated else 'OBJECT',
             hypothesis_xy=(hypothesis or {}).get('camera_xy'), miss_distance_mm=(result or {}).get('object_decision',{}).get('distance_mm') if outcome=='MISS' else None, reason=(result or {}).get('reason'),
             game_version='shared-home-rooms-1' if getattr(self.art,'shared_props',False) else 'polyhaven-object-glow-8' if self.art.natural else 'polyhaven-rooms-7',room_id=self.art.room_id,object_id=oid,entity_id=obj.entity_id if obj else None,
-            part_id=obj.part_id if obj else None,impact_game_xy=xy,effect_side=side,clear_bonus=self._clear_bonus,
+            part_id=obj.part_id if obj else None,impact_game_xy=xy,effect_side=side,damage_sek=self.scores[self.player] if getattr(self.art,'shared_props',False) else None,
             broken_object_ids=sorted(self.broken_ids), reaction_not_before_wall_ts=self.reaction_wall_ts,
             wall_ts=time.time()),summary=f'P{self.player+1}: {self.feedback} ({self.used[self.player]}/{self.shots_per_player} skott)')
 
@@ -532,7 +534,7 @@ class LightTargetsGame:
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
         elif self.phase == 'result' and self._reaction_start_mono is not None and now-self._reaction_start_mono >= self._result_dwell() and getattr(self.art,'reaction_complete',lambda:True)():
-            # The goal is a bonus: a player always gets to fire every shot they have.
+            # A player always gets to fire every shot they have.
             if self.used[self.player] >= self.shots_per_player:
                 if self.player+1 < self.players:
                     self.player += 1; self.streak = 0; self._next_target()
@@ -549,14 +551,16 @@ class LightTargetsGame:
     def _sync_destruction_goal(self):
         """Score explicit post-decision physics consequences, never extra shots."""
         destroyed={o.entity_id for o in self.manager.objects if o.damage_model and o.damage_model.depleted}
-        new=destroyed-self._variety_entities
+        self._variety_entities.update(destroyed)
+        if not getattr(self.art,'shared_props',False):return
+        ledger=self.ledgers[self.player]
+        new=ledger.sync(self.manager.objects,self.art.objects,self.used[self.player],'Kedjereaktion')
         if not new:return
-        self._variety_entities.update(new);points=75*len(new)
-        if not self._goal_awarded and len(self._variety_entities)>=self._goal_target:
-            self._goal_awarded=True;points+=500
-        self.scores[self.player]+=points
-        self.feedback=f'KEDJEREAKTION! +{points} • {min(len(self._variety_entities),self._goal_target)}/{self._goal_target} förstörda'
-        _log_event('CHAIN',dict(owner=self.owner,token=self.token,source='GAME_RULE',entities=sorted(new),points=points),summary=self.feedback)
+        points=sum(line.sek for line in new);self.scores[self.player]=ledger.total
+        self._add_popups(new,None)
+        top=max(new,key=lambda line:line.sek);self._last_damage=top
+        self.feedback=f'KEDJEREAKTION! {top.item} +{fmt_sek(points)}'
+        _log_event('CHAIN',dict(owner=self.owner,token=self.token,source='GAME_RULE',damage=[dict(item=l.item,action=l.action,sek=l.sek) for l in new],damage_sek=points,total_sek=ledger.total),summary=self.feedback)
 
     @property
     def voice_commands(self):
@@ -599,6 +603,53 @@ class LightTargetsGame:
             elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE): self.start()
         return None
 
+    POPUP_S=1.4
+
+    def _add_popups(self,lines,impact_xy):
+        """Price tags rise from what broke and fade after ~1.4 s (shown once the reaction plays)."""
+        now=time.monotonic()
+        for i,line in enumerate(sorted(lines,key=lambda l:-l.sek)[:4]):
+            xy=line.xy or impact_xy or (self.viewport.w/2,self.viewport.h/2)
+            if i==0 and impact_xy is not None:xy=impact_xy
+            self._popups.append(dict(text=f'+{fmt_sek(line.sek)}',item=line.item,xy=(float(xy[0]),float(xy[1])),t0=now+.12*i,big=line.sek>=1000))
+
+    def _draw_popups(self,surf,now):
+        alive=[]
+        for pop in self._popups:
+            age=now-pop['t0']
+            if age>self.POPUP_S:continue
+            alive.append(pop)
+            if age<0:continue
+            u=age/self.POPUP_S;alpha=int(255*min(1.,(1-u)/.35));scale=1.+.25*max(0.,1-age/.12)
+            font=self._popup_fonts[1 if pop['big'] else 0]
+            price=font.render(pop['text'],True,(255,226,90));name=self.font.render(pop['item'],True,(255,255,255))
+            if scale!=1.:price=pygame.transform.smoothscale(price,(round(price.get_width()*scale),round(price.get_height()*scale)))
+            x,y=pop['xy'];y-=24+60*u
+            w=max(price.get_width(),name.get_width())+16;h=price.get_height()+name.get_height()+6
+            box=pygame.Surface((w,h),pygame.SRCALPHA);box.fill((20,20,24,int(170*alpha/255)))
+            box.blit(price,price.get_rect(midtop=(w//2,2)));box.blit(name,name.get_rect(midtop=(w//2,price.get_height()+3)))
+            box.set_alpha(alpha)
+            rect=box.get_rect(center=(round(x),round(y)));rect.clamp_ip(pygame.Rect(0,66,self.viewport.w,self.viewport.h-66))
+            surf.blit(box,rect)
+        self._popups=alive
+
+    @property
+    def _popup_fonts(self):
+        fonts=getattr(self,'_popup_font_cache',None)
+        if fonts is None:fonts=self._popup_font_cache=(_invoice_font(26,True),_invoice_font(34,True))
+        return fonts
+
+    def _render_invoices(self,surf):
+        totals=[self.ledgers[i].total for i in range(self.players)];best=max(totals)
+        margin=24;top=70;count=self.players;width=(self.viewport.w-margin*(count+1))//count
+        title=self.big.render('KLART! Här är räkningen' if count==1 else f'KLART! Dyrast: Spelare {totals.index(best)+1}',True,(245,245,245))
+        surf.blit(title,title.get_rect(center=(self.viewport.w//2,36)))
+        for i in range(count):
+            rect=pygame.Rect(margin+i*(width+margin),top,width,self.viewport.h-top-56)
+            render_invoice(surf,rect,self.ledgers[i],f'Spelare {i+1}',f'{self.token or 0:04d}-{i+1}' if isinstance(self.token,int) else f'{i+1:04d}',winner=count>1 and totals[i]==best and best>0)
+        hint=self.font.render('ENTER eller klick för ny runda · 1 / 2 spelare · ESC tillbaka',True,(210,215,215))
+        surf.blit(hint,hint.get_rect(center=(self.viewport.w//2,self.viewport.h-26)))
+
     def render(self, screen):
         now = time.monotonic()
         hold_result = self.phase == 'result' and self.reaction_at is not None and now < self.reaction_at
@@ -631,8 +682,11 @@ class LightTargetsGame:
                     self._intro_preview=preview
                 surf.blit(preview,(0,0))
             shade=pygame.Surface(self.viewport.size,pygame.SRCALPHA);shade.fill((0,0,0,125));surf.blit(shade,(0,0))
+            if self.phase=='finished' and getattr(self.art,'shared_props',False) and any(l.lines for l in self.ledgers[:self.players]):
+                self._render_invoices(surf)
+                self._last_frame=surf;self._render_key=key;screen.blit(surf,self.viewport.topleft);return
             lines=[('PANG!' if self.phase=='intro' else title,self.big,(245,245,245)),
-                   ('Skjut sönder 5 saker',self.font,(245,245,245)),
+                   (f'{self.shots_per_player} skott – gör så dyr skada som möjligt',self.font,(245,245,245)),
                    (f'{self.players} spelare · ENTER eller klick för att starta',self.font,(80,205,225))]
             cy=self.viewport.h//2-65
             for i,(text,font,color) in enumerate(lines):
@@ -642,12 +696,18 @@ class LightTargetsGame:
         else:
             self.art.render(surf,self.items,self.broken_ids,self._effect_ids if self.phase=='result' else (),effect_frame,self.effect_sides)
             if self.phase=='result' and effect_frame is not None:self._sync_destruction_goal()
+            if self._popups and effect_frame is not None:
+                if self._reaction_start_mono is not None:
+                    for pop in self._popups:pop['t0']=max(pop['t0'],self._reaction_start_mono) if pop.get('wait',True) else pop['t0']
+                    for pop in self._popups:pop['wait']=False
+                self._draw_popups(surf,now)
             if self.phase=='result' and self._impact_xy is not None and effect_frame is not None and effect_frame<4:
                 pygame.draw.circle(surf,(255,234,154),tuple(round(v) for v in self._impact_xy),10+5*effect_frame,3)
             status = 'REDO' if self.phase == 'live' else ('VÄNTA' if self.phase in ('ambient','settling') else self.feedback)
             states=self.entity_states()
-            remaining=max(0,self._goal_target-len(self._variety_entities))
-            header=f'PANG! P{self.player+1} • {self.used[self.player]}/{self.shots_per_player} • {self.scores[self.player]} p • {remaining} kvar'
+            money=getattr(self.art,'shared_props',False)
+            score=f'Skada: {fmt_sek(self.scores[self.player])}' if money else f'{self.scores[self.player]} p'
+            header=f'PANG! P{self.player+1} • skott {self.used[self.player]}/{self.shots_per_player} • {score}'
             colors={'HIT':((35,140,80),(255,255,245)),'MISS':((235,165,45),INK),'UNKNOWN':((40,90,160),(255,255,245))}
             banner,text=colors.get(self.last_outcome,((192,196,190),INK)) if self.phase=='result' else ((192,196,190),INK)
             pygame.draw.rect(surf,banner,(0,0,self.viewport.w,64))
@@ -660,11 +720,46 @@ class LightTargetsGame:
             counts=f'{len(self.items)} saker i rummet'
             if self.phase!='result':surf.blit(self.font.render(counts,True,text),(self.viewport.w-310,44))
             sound_label='M: ljud på' if self.sound_enabled else 'M: tyst'
-            surf.blit(self.font.render(f'Förstörda: {min(len(self._variety_entities),self._goal_target)}/{self._goal_target}',True,text),(18,44))
+            if self._last_damage is not None:surf.blit(self.font.render(f'Senast: {self._last_damage.item} {fmt_sek(self._last_damage.sek)}',True,text),(18,44))
             surf.blit(self.font.render(sound_label,True,text),(self.viewport.w-116,4))
         self._last_frame = surf
         self._render_key = key
         screen.blit(surf,self.viewport.topleft)
+
+
+def _invoice_font(size,bold=False):
+    try:return pygame.font.SysFont('dejavusans,liberationsans,arial',size,bold=bold)
+    except Exception:return pygame.font.Font(None,size+6)
+
+
+def render_invoice(surf,rect,ledger,customer,number,winner=False):
+    """A paper 'fakturaspecifikation' for one player's damage (game presentation only)."""
+    paper=(250,248,240);ink=(30,32,34);soft=(110,112,110);red=(170,30,30)
+    small=_invoice_font(max(12,rect.w//42));body=_invoice_font(max(14,rect.w//34));big=_invoice_font(max(18,rect.w//22),True)
+    line_h=body.get_height()+3;head_h=big.get_height()+2*small.get_height()+30;foot_h=small.get_height()+big.get_height()+24
+    rows=invoice_rows(ledger,limit=max(4,(rect.h-head_h-foot_h-30)//line_h))
+    rect=pygame.Rect(rect.x,rect.y,rect.w,min(rect.h,head_h+len(rows)*line_h+foot_h+30))  # paper fits its rows
+    pygame.draw.rect(surf,(0,0,0),rect.move(6,6),border_radius=6);pygame.draw.rect(surf,paper,rect,border_radius=6)
+    x=rect.x+rect.w//18;w=rect.w-2*(rect.w//18);y=rect.y+14
+    surf.blit(big.render('FAKTURA',True,ink),(x,y))
+    right=small.render(f'Nr {number}  ·  Förfallodag: 30 dagar',True,soft);surf.blit(right,(x+w-right.get_width(),y+6))
+    y+=big.get_height()+2;surf.blit(small.render(f'Skadespecifikation · Kund: {customer} · PANG! Skadeservice AB',True,soft),(x,y))
+    y+=small.get_height()+8;pygame.draw.line(surf,ink,(x,y),(x+w,y),2);y+=6
+    cols=(x,x+int(w*.58),x+int(w*.78));surf.blit(small.render('Benämning',True,soft),(cols[0],y));surf.blit(small.render('Åtgärd',True,soft),(cols[1],y))
+    amount=small.render('Belopp',True,soft);surf.blit(amount,(x+w-amount.get_width(),y));y+=small.get_height()+4
+    for item,action,count,sek in rows:
+        name=item if count==1 else f'{item} ×{count}'
+        while body.size(name)[0]>cols[1]-cols[0]-8 and len(name)>4:name=name[:-2]
+        surf.blit(body.render(name,True,ink),(cols[0],y));surf.blit(small.render(action,True,soft),(cols[1],y+2))
+        value=body.render(fmt_sek(sek),True,ink);surf.blit(value,(x+w-value.get_width(),y));y+=line_h
+    y+=4;pygame.draw.line(surf,ink,(x,y),(x+w,y),1);y+=6
+    total=ledger.total;vat=round(total*.2)
+    for label,value,font,color in (('varav moms 25 %',fmt_sek(vat),small,soft),('ATT BETALA',fmt_sek(total),big,red if winner else ink)):
+        a=font.render(label,True,color);b=font.render(value,True,color);surf.blit(a,(x,y));surf.blit(b,(x+w-b.get_width(),y));y+=font.get_height()+2
+    if winner:
+        # Rubber stamp between the label and the amount, clear of the rows above.
+        stamp=pygame.transform.rotate(big.render('DYRAST!',True,red),10)
+        surf.blit(stamp,stamp.get_rect(center=(x+w//2,y-big.get_height()//2-2)))
 
 
 def create_game(game_root, viewport):
