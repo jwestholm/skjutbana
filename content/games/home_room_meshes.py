@@ -30,6 +30,12 @@ float shadow_at(vec3 p,vec3 n){
  return shadow_strength*hit/24.*exp(-gap/.55);}
 '''
 
+DETAIL_ROOT=Path('/data/skjutbana/assets/polyhaven_textures')  # CC0 Poly Haven, see SOURCES.md there
+DETAIL_SETS=('ash_veneer','rough_linen','metal_plate')
+# material -> (layer, tile metres, albedo grain, normal strength, roughness mix)
+DETAIL={'wood':(0,1.4,1.,.55,.5),'fabric':(1,.45,.8,1.,.6),'metal':(2,.35,0.,.15,.4),
+        'plastic':(2,.25,0.,.06,.2),'paper':(1,.08,.12,.15,.3)}
+
 class RoomMeshes:
     def __init__(self,size):
         import moderngl
@@ -41,6 +47,7 @@ class RoomMeshes:
 uniform sampler2D albedo,scene_depth;uniform vec4 color;
 uniform vec3 emission,eye,forward;uniform int id_mode;uniform float object_id,camera_floor;
 uniform vec2 surface_material;
+uniform sampler2DArray detail_diff,detail_nor,detail_rough;uniform int detail_layer;uniform vec4 detail;uniform float detail_mean;uniform mat4 model,model_inv;
 uniform int lamp_count;uniform vec3 lamp_positions[8];
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
 '''+SHADOW_GLSL+'''
@@ -52,6 +59,22 @@ vec3 n=normalize(wn);if(!gl_FrontFacing)n=-n;
 if(c.a<.999){float rim=pow(1.-abs(dot(n,normalize(eye-wp))),5.);frag=vec4(mix(c.rgb,vec3(.95),rim*.35),min(1.,c.a+rim*.15));return;}
 // Target materials: light enough that even the side facing away from the key light
 // (light ~.62) stays camera-visible. Hue first (dark wood -> light ash), then whiten.
+float rough_mod=1.;
+if(detail_layer>=0){
+ // Triplanar real-texture detail in the piece's own space: it travels with falling debris.
+ vec3 op=(model_inv*vec4(wp,1.)).xyz/detail.x;vec3 on=normalize(transpose(mat3(model))*n);
+ vec3 w=pow(abs(on),vec3(4.));w/=w.x+w.y+w.z;float L=float(detail_layer);
+ vec3 dx=texture(detail_diff,vec3(op.zy,L)).rgb,dy=texture(detail_diff,vec3(op.xz,L)).rgb,dz=texture(detail_diff,vec3(op.xy,L)).rgb;
+ // Painted (unsaturated) surfaces show no grain colour, only bare wood/fabric does.
+ float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));float grain=detail.y*(detail_layer==0?smoothstep(.06,.25,chroma):1.);
+ float lum=dot(dx*w.x+dy*w.y+dz*w.z,vec3(.299,.587,.114));c.rgb*=mix(1.,clamp(lum/detail_mean,.45,1.7),grain);
+ vec2 tx=texture(detail_nor,vec3(op.zy,L)).xy*2.-1.,ty=texture(detail_nor,vec3(op.xz,L)).xy*2.-1.,tz=texture(detail_nor,vec3(op.xy,L)).xy*2.-1.;
+ vec3 on2=normalize(on+detail.z*(vec3(0.,tx.y,tx.x)*w.x+vec3(ty.x,0.,ty.y)*w.y+vec3(tz.x,tz.y,0.)*w.z));
+ n=normalize(mat3(model)*on2);
+ float r=texture(detail_rough,vec3(op.zy,L)).r*w.x+texture(detail_rough,vec3(op.xz,L)).r*w.y+texture(detail_rough,vec3(op.xy,L)).r*w.z;
+ rough_mod=mix(1.,.5+r,detail.w);}
+// Lifted wood turns orange: real light oak/ash is less saturated.
+if(detail_layer==0)c.rgb=mix(vec3(dot(c.rgb,vec3(.299,.587,.114))),c.rgb,.7);
 const vec3 W=vec3(16.,115.,35.);
 if(object_id>.5&&camera_floor>0.){
  float need=(camera_floor-37.)/.62;float have=dot(c.rgb,W);
@@ -64,7 +87,7 @@ float key=max(dot(n,normalize(vec3(-.8,1.,.35))),0.);
 // Rooms are full of bounce light: generous ambient, softer key.
 vec3 light=vec3(.58+.40*key+.10*max(n.y,0.));
 for(int i=0;i<lamp_count;i++){vec3 d=lamp_positions[i]-wp;float r=length(d);light+=vec3(1.,.72,.43)*max(dot(n,normalize(d)),.1)*.35/(1.+r*r);}
-float roughness=clamp(surface_material.x,.15,1.);float metal=surface_material.y;
+float roughness=clamp(surface_material.x*rough_mod,.15,1.);float metal=surface_material.y;
 vec3 half_dir=normalize(normalize(vec3(-.8,1.,.35))+normalize(eye-wp));
 float highlight=pow(max(dot(n,half_dir),0.),mix(100.,4.,roughness));
 vec3 sheen=mix(vec3(.035),c.rgb,metal)*highlight*.35;
@@ -86,6 +109,7 @@ frag=vec4(pow(lin,vec3(1./2.2)),c.a);}
 '''
         self.program=self.ctx.program(vertex_shader=VERT,fragment_shader=fragment)
         self.program['albedo']=0;self.program['scene_depth']=1;self.program['shadow_map']=2
+        self._load_detail()
         # Depth-only shadow casters; transparent/cut-out texels do not cast.
         self.shadow_program=self.ctx.program(vertex_shader=VERT,fragment_shader='''#version 330
 uniform sampler2D albedo;uniform vec4 color;in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
@@ -165,6 +189,24 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
                 orientation=[1.,0.,0.,0.],rest_matrix=rest.tolist(),support_points=support_points(xyz-center).tolist()))
         return parts
 
+    def _load_detail(self):
+        """Tileable photographed material detail; missing files simply disable it."""
+        from PIL import Image
+        self.detail_textures=None;self.detail_means=[1.]*len(DETAIL_SETS)
+        try:
+            maps={}
+            for kind,mode in (('diff','RGB'),('nor_gl','RGB'),('rough','L')):
+                layers=[np.asarray(Image.open(DETAIL_ROOT/f'{name}_{kind}_1k.jpg').convert(mode).resize((1024,1024)),np.uint8) for name in DETAIL_SETS]
+                maps[kind]=layers
+        except OSError:return
+        self.detail_means=[float((np.asarray(d,np.float32)@np.array((.299,.587,.114),np.float32)).mean()/255.) for d in maps['diff']]
+        textures=[]
+        for unit,(kind,comps) in zip((3,4,5),(('diff',3),('nor_gl',3),('rough',1))):
+            tex=self.ctx.texture_array((1024,1024,len(DETAIL_SETS)),comps,np.stack(maps[kind]).tobytes())
+            tex.build_mipmaps();tex.anisotropy=8.;tex.use(unit);textures.append(tex)
+        self.detail_textures=textures
+        self.program['detail_diff']=3;self.program['detail_nor']=4;self.program['detail_rough']=5
+
     def _light_frame(self,vp,eye,forward,background_depth):
         """Orthographic light covering the room's actual plate surfaces."""
         key=(id(background_depth),np.asarray(vp).tobytes())
@@ -216,7 +258,7 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
                     offset,flip=_swim_pose(nodes.index(name) if name in nodes else 0,obj.metadata.get('prop_animation_frame',0))
                     local[:3,3]+=offset
                     if flip:local[:3,0]*=-1
-                records.append((root@local,vao,tex,tuple(tint) if tint else color,emission,code,model.surface_materials[vao.glo]))
+                records.append((root@local,vao,tex,tuple(tint) if tint else color,emission,code,model.surface_materials[vao.glo],spec['parts'][part].get('material')))
         for body in physics.bodies.values():
             kind=body.metadata.get('prop_kind')
             if not kind:continue
@@ -230,7 +272,7 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
                         # Broken electrical parts cannot keep glowing, and an
                         # instance-coloured shade keeps its colour as it falls.
                         if self.definition(kind).get('light'):emission=(0.,0.,0.)
-                        records.append((matrix,vao,tex,tuple(tints.get(part,color)),emission,0,model.surface_materials[vao.glo]))
+                        records.append((matrix,vao,tex,tuple(tints.get(part,color)),emission,0,model.surface_materials[vao.glo],self.definition(kind)['parts'].get(part,{}).get('material')))
         light_vp,light_range,light_span,inverse_vp,receivers=self._light_frame(vp,eye,forward,background_depth)
         strength=float(self.shadow_strength) if receivers else 0.
         self.program['camera_floor'].value=self.camera_floor
@@ -241,13 +283,18 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
             # Presentation only: shadows never enter the exact ID pass below.
             self.shadow_fbo.use();self.shadow_fbo.clear(depth=1.);self.ctx.enable(moderngl.DEPTH_TEST);self.ctx.disable(moderngl.BLEND)
             self.shadow_program['vp'].write(np.asarray(light_vp,'f4').T.tobytes())
-            for matrix,vao,tex,color,_,_,_ in records:
+            for matrix,vao,tex,color,*_ in records:
                 if color[3]<.999 or vao.glo in self._flat_vaos:continue
                 self.shadow_program['model'].write(np.asarray(matrix,'f4').T.tobytes());self.shadow_program['color'].value=color
                 tex.use(0);self._shadow_vaos[vao.glo].render()
         self.shadow_depth.use(2)
         def draw(record):
-            matrix,vao,tex,color,emission,identity,material=record
+            matrix,vao,tex,color,emission,identity,material,kind=record
+            detail=DETAIL.get(kind) if self.detail_textures else None
+            self.program['detail_layer'].value=detail[0] if detail else -1
+            if detail:
+                self.program['detail'].value=detail[1:];self.program['detail_mean'].value=self.detail_means[detail[0]]
+                self.program['model_inv'].write(np.linalg.inv(np.asarray(matrix,float)).astype('f4').T.tobytes())
             self.program['model'].write(np.asarray(matrix,'f4').T.tobytes());self.program['color'].value=color
             self.program['emission'].value=emission;self.program['object_id'].value=identity
             self.program['surface_material'].value=material
@@ -300,6 +347,7 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
 
     def close(self):
         for vao in self._shadow_vaos.values():vao.release()
+        for tex in self.detail_textures or ():tex.release()
         for model in self.models.values():model.release()
         for obj in (self.shadow_fbo,self.shadow_depth,self.shadow_program,self.ground_vao,self.ground_quad,self.ground_program):obj.release()
         for obj in (self.fbo,self.smooth_fbo,self.id_fbo,self.color,self.smooth_color,self.smooth_depth,self.ids,self.depth,self.fixed,self.program):obj.release()
