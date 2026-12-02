@@ -184,7 +184,7 @@ class PropEffects:
             impact=body.metadata.get('impact_break') and body.metadata.get('contact_impact_speed',0.)>=1.2
             if not impact and not body.sleeping:
                 points=body.corners();ceiling=float(points[:,1].max())+.004
-                gap=min(float(p[1])-self.physics._height(body,float(p[0]),float(p[2]),ceiling) for p in points)
+                gap=float((points[:,1]-self.physics.heights(body,points,ceiling)).min())
                 if not (-.003<=gap<=.008 and np.linalg.norm(body.velocity)<.05 and np.linalg.norm(body.angular_velocity)<.35):continue
             rot=rotation_matrix(body.orientation);scale=body.metadata['scale'];root=np.eye(4)
             root[:3,:3]=rot*scale;root[:3,3]=body.position-rot@(np.asarray(body.metadata['root_center'])*scale)

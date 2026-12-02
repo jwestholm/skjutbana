@@ -1,3 +1,15 @@
+## PANG performance, contact shadows, hanging supports, goal — 2026-12-02 (Claude)
+
+Handoff items 1-4. Aquarium reaction (60-frame benchmark, isolated) 61.3/111.2 ms mean/p95
+-> 34.9/47.3 ms: support heights are now batched and vectorized per physics step, with
+bit-identical trajectories (fuzz 140k points 0 mismatches; 90-frame reaction diff 0.0).
+Furniture gets presentation-only contact shadows (shadow map, gap-dependent softness;
+ID pass unchanged; ~1-3 ms). Fabric hanging below a destructible prop links to it (study
+curtains fall with the rail; plate-architecture rods keep theirs); seat cushions link to
+the sofa. Goal = half the shots rounded up, max five (5 shots -> 3), since 50-75 % of
+target area breaks per hit. 62 PANG/prop tests pass. Evidence:
+/data/skjutbana/evaluation_runs/pang_perf_20261202/NOTES.md. No physical validation.
+
 ## PANG furniture migration and handoff — 2026-12-02
 
 PANG now has a short menu title, bounded menu description and a dark start overlay

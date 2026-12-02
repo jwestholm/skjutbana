@@ -212,8 +212,30 @@ class HomeRoomArt:
                 level=plane[0]*x+plane[1]*z+plane[2]
                 if level<=ceiling and level>=height and all(a*x+b*z+c>=-.0001 for a,b,c in edges):height=level
             return height
-        self._support_height=support_height
-        self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85,surface_height=support_height if self.room_spec.get('camera') else None))
+        def support_heights(xs,zs,ceiling=float('inf')):
+            # Same values as support_height per point: the sequential rule
+            # 'take level if valid and >= running height' is max(0, valid levels).
+            xs=np.asarray(xs,dtype=float);zs=np.asarray(zs,dtype=float);ceilings=np.broadcast_to(np.asarray(ceiling,dtype=float),xs.shape)
+            if legacy:return np.array([support_height(float(x),float(z),float(c)) for x,z,c in zip(xs,zs,ceilings)])
+            heights=np.zeros(len(xs))
+            if not len(xs):return heights
+            cells=np.floor(xs*4).astype(np.int64)*1000003+np.floor(zs*4).astype(np.int64)
+            order=np.argsort(cells,kind='stable');keys,first=np.unique(cells[order],return_index=True)
+            for key,index in zip(keys.tolist(),np.split(order,first[1:])):
+                cell=self._support_cells_np.get(key)
+                if cell is None:continue
+                sources,bounds,planes,edges=cell
+                live=np.array([not(o.damage_model.depleted or o.metadata.get('prop_released')) for o in sources])
+                if not live.any():continue
+                x=xs[index][:,None];z=zs[index][:,None]
+                level=planes[:,0]*x+planes[:,1]*z+planes[:,2]
+                ok=live&(bounds[:,0]<=x)&(x<=bounds[:,1])&(bounds[:,2]<=z)&(z<=bounds[:,3])&(level<=ceilings[index][:,None])
+                ok&=((edges[:,:,0]*x[:,:,None]+edges[:,:,1]*z[:,:,None]+edges[:,:,2])>=-.0001).all(2)
+                heights[index]=np.maximum(0.,np.where(ok,level,-np.inf).max(1))
+            return heights
+        self._support_height=support_height;self._support_heights=support_heights;self._support_cells_np={}
+        camera=self.room_spec.get('camera')
+        self.effects=PropEffects(manager,DebrisPhysics(ground_height=support_height,gravity=6.5,time_scale=.85,surface_height=support_height if camera else None,surface_heights=support_heights if camera else None))
         self.effects.supports_enabled=bool(self.room_spec.get('furniture'))
         self._effect_time=None
         for item in items:
@@ -259,16 +281,43 @@ class HomeRoomArt:
             if item['anchor']['support'] in ('wall','ceiling','window'):continue
             xyz=self._meshes.vertices(item['kind']);matrix=self._object_matrix(obj);xyz=xyz@matrix[:3,:3].T+matrix[:3,3]
             x,z=np.mean(xyz[:,(0,2)],axis=0);foot=float(xyz[:,1].min());candidates=[]
+            # Soft fabric (seat cushions) rests a few cm into its seat deck.
+            sink=.05 if all(p.get('material')=='fabric' for p in self.objects[item['kind']]['parts'].values()) else .015
             for source,bounds,plane,edges in self._support_grid.get((math.floor(x*4),math.floor(z*4)),()):
                 if source.entity_id==obj.entity_id:continue
                 height=plane[0]*x+plane[1]*z+plane[2]
-                if height>.035 and -.015<=foot-height<=.28 and all(a*x+b*z+c>=-.0001 for a,b,c in edges):candidates.append((height,source.object_id))
+                if height>.035 and -sink<=foot-height<=.28 and all(a*x+b*z+c>=-.0001 for a,b,c in edges):candidates.append((height,source.object_id))
             if candidates:
                 height,source=max(candidates);self.effects.link_support(obj.entity_id,[source])
                 if not self.objects[item['kind']].get('furniture') and foot-height>.02:
                     delta=foot-height;item['anchor']['world'][2]-=delta;item['geometry']=self.geometry(item['kind'],item['anchor'])
                     for oid in item['parts'].values():
                         child=self.manager.get(oid);child.world=__import__('dataclasses').replace(child.world,world_y_m=child.world.world_y_m-delta);child.geometry=item['geometry']
+        self._bind_hanging(items)
+
+    def _bind_hanging(self,items):
+        """Fabric that does not reach the floor hangs from the prop just above it.
+
+        A curtain under a destructible rail falls when the rail breaks. Curtains
+        whose rod is part of the photographic architecture have no prop above
+        them and stay. Geometry only; never shot XY.
+        """
+        boxes=[]
+        for item in items:
+            obj=self.manager.get(next(iter(item['parts'].values())));matrix=self._object_matrix(obj)
+            xyz=self._meshes.vertices(item['kind'])@matrix[:3,:3].T+matrix[:3,3];boxes.append((xyz.min(0),xyz.max(0),item,obj))
+        for lo,hi,item,obj in boxes:
+            spec=self.objects[item['kind']]
+            if obj.entity_id in self.effects.support_links or lo[1]<.1:continue
+            if not all(part.get('material')=='fabric' for part in spec['parts'].values()):continue
+            cx=(lo[0]+hi[0])/2;cz=(lo[2]+hi[2])/2;best=None
+            for lo2,hi2,other,_ in boxes:
+                if other is item or not(-.01<=lo2[1]-hi[1]<=.06 and lo2[0]<=cx<=hi2[0] and lo2[2]-.05<=cz<=hi2[2]+.05):continue
+                if not self.objects[other['kind']].get('collapse_on'):continue
+                if best is None or lo2[1]<best[0]:best=(lo2[1],other)
+            if best:
+                other=best[1];collapse=self.objects[other['kind']]['collapse_on']
+                self.effects.link_support(obj.entity_id,[oid for part,oid in other['parts'].items() if part in collapse])
 
     def _rebuild_supports(self):
         key=tuple((source.object_id,tuple(np.asarray(source.metadata.get('prop_transform',())).ravel())) for source,_ in self._support_sources)
@@ -286,6 +335,13 @@ class HomeRoomArt:
             for x in range(math.floor(lo[0]*4),math.floor(hi[0]*4)+1):
                 for z in range(math.floor(lo[1]*4),math.floor(hi[1]*4)+1):grid.setdefault((x,z),[]).append(record)
         self._support_grid=grid
+        cells={}
+        for (cx,cz),records in grid.items():
+            count=max(len(r[3]) for r in records);edges=np.tile(np.array((0.,0.,1.)),(len(records),count,1))
+            for i,r in enumerate(records):
+                if r[3]:edges[i,:len(r[3])]=r[3]
+            cells[cx*1000003+cz]=([r[0] for r in records],np.array([r[1] for r in records],dtype=float),np.array([r[2] for r in records],dtype=float),edges)
+        self._support_cells_np=cells
 
     def _refresh_settled_geometry(self):
         poses={}
@@ -320,7 +376,7 @@ class HomeRoomArt:
         for body in physics.bodies.values():
             if body.sleeping:continue
             points=body.corners();ceiling=float(points[:,1].max())+.004
-            gap=min(float(p[1])-physics._height(body,float(p[0]),float(p[2]),ceiling) for p in points)
+            gap=float((points[:,1]-physics.heights(body,points,ceiling)).min())
             # Fish can pause between ground flops; do not hold the next shot
             # for their full eight-second decorative motion schedule.
             grounded=-.003<=gap<=.008

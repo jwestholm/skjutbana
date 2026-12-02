@@ -52,6 +52,16 @@ def _log_event(tag,data,summary=None):
     elif summary:print('[PANG] '+summary,flush=True)
 
 
+def goal_target(shots,items):
+    """Distinct destroyed entities for the round bonus.
+
+    About 50-75 % of the visible target area breaks on one hit (2026-12-02
+    measurement), so 5 of 5 shots was nearly unreachable. Half the shots,
+    rounded up, capped at five: 5 shots -> 3, 10 shots -> 5.
+    """
+    return max(1,min(5,(int(shots)+1)//2,int(items)))
+
+
 class LightTargetsGame:
     owns_hit_presentation = True
     shot_critical_updates_required = True  # timers run, but pending render is immutable
@@ -339,7 +349,7 @@ class LightTargetsGame:
             self.phase='unsupported';self.feedback='För liten säker spelyta – välj minst 640 × 480.';return
         if self.players==2 and self.player==0 and self._challenge is None:
             self._challenge=deepcopy((self.art.room_spec,self.items))
-        self._variety_entities=set();self._goal_target=min(5,self.shots_per_player,len(self.items));self._goal_awarded=False
+        self._variety_entities=set();self._goal_target=goal_target(self.shots_per_player,len(self.items));self._goal_awarded=False
         self.layout_id+=1;self.manager=ObjectManager();self.broken_ids=set();self.effect_sides={}
         w=self.viewport.w
         width_cm=max(1,float(load_range_projection_settings().get('viewport_physical_width_cm',90)))

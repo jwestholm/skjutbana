@@ -10,6 +10,26 @@ import pygame
 from src.engine.game_objects.props import ASSET_ROOT,prop_definition,fragment_transforms,_mask_shape,active_prop_lights,_swim_pose
 from src.engine.game_objects.physics import rotation_matrix
 
+SHADOW_LIGHT=np.array((-.28,1.,.22))/np.linalg.norm((-.28,1.,.22))  # soft, mostly overhead room light
+SHADOW_GLSL='''
+uniform sampler2D shadow_map;uniform mat4 light_vp;uniform vec3 light_dir;uniform float light_range,light_span,shadow_strength;
+const vec2 taps[12]=vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),
+vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
+// Contact shadow: dark and tight where an object touches, soft and faint as the gap grows.
+float shadow_at(vec3 p,vec3 n){
+ if(shadow_strength<=0.)return 0.;
+ float ndl=dot(n,light_dir);if(ndl<=0.)return 0.;float bias=.015+.035*(1.-ndl);
+ vec4 l=light_vp*vec4(p+n*.02,1.);vec3 c=l.xyz*.5+.5;
+ if(any(lessThan(c,vec3(0.)))||any(greaterThan(c,vec3(1.))))return 0.;
+ float receiver=c.z*light_range;float search=.06/light_span;float blockers=0.,count=0.;
+ for(int i=0;i<12;i++){float d=texture(shadow_map,c.xy+taps[i]*search).r*light_range;if(d<receiver-bias){blockers+=d;count+=1.;}}
+ if(count<1.)return 0.;
+ float gap=receiver-blockers/count;float radius=clamp(.012+gap*.30,.012,.30)/light_span;float hit=0.;
+ for(int i=0;i<12;i++){vec2 o=taps[i]*radius;float d1=texture(shadow_map,c.xy+o).r*light_range;float d2=texture(shadow_map,c.xy-o.yx*.7).r*light_range;
+  hit+=(d1<receiver-bias?1.:0.)+(d2<receiver-bias?1.:0.);}
+ return shadow_strength*hit/24.*exp(-gap/.55);}
+'''
+
 class RoomMeshes:
     def __init__(self,size):
         import moderngl
@@ -23,6 +43,7 @@ uniform vec3 emission,eye,forward;uniform int id_mode;uniform float object_id;
 uniform vec2 surface_material;
 uniform int lamp_count;uniform vec3 lamp_positions[8];
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
+'''+SHADOW_GLSL+'''
 void main(){vec4 c=texture(albedo,texcoord)*color;if(c.a<.005)discard;
 float depth=dot(wp-eye,forward);float fixed_depth=texelFetch(scene_depth,ivec2(gl_FragCoord.xy),0).r;
 if(depth>fixed_depth+.012)discard;
@@ -36,10 +57,35 @@ float roughness=clamp(surface_material.x,.15,1.);float metal=surface_material.y;
 vec3 half_dir=normalize(normalize(vec3(-.8,1.,.35))+normalize(eye-wp));
 float highlight=pow(max(dot(n,half_dir),0.),mix(100.,4.,roughness));
 vec3 sheen=mix(vec3(.035),c.rgb,metal)*highlight*.35;
+light*=1.-.6*shadow_at(wp,n)*smoothstep(.2,.55,dot(n,light_dir));
 frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
 '''
         self.program=self.ctx.program(vertex_shader=VERT,fragment_shader=fragment)
-        self.program['albedo']=0;self.program['scene_depth']=1
+        self.program['albedo']=0;self.program['scene_depth']=1;self.program['shadow_map']=2
+        # Depth-only shadow casters; transparent/cut-out texels do not cast.
+        self.shadow_program=self.ctx.program(vertex_shader=VERT,fragment_shader='''#version 330
+uniform sampler2D albedo;uniform vec4 color;in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
+void main(){if(texture(albedo,texcoord).a*color.a<.5)discard;frag=vec4(wp+wn,1);}''')
+        self.shadow_program['albedo']=0
+        self.shadow_size=2048
+        self.shadow_depth=self.ctx.depth_texture((self.shadow_size,self.shadow_size))
+        self.shadow_depth.compare_func='';self.shadow_depth.filter=(moderngl.NEAREST,moderngl.NEAREST)
+        self.shadow_depth.repeat_x=False;self.shadow_depth.repeat_y=False
+        self.shadow_fbo=self.ctx.framebuffer(depth_attachment=self.shadow_depth)
+        # Background receivers: premultiplied black over the plate, colour only.
+        self.ground_program=self.ctx.program(vertex_shader='''#version 330
+in vec2 corner;void main(){gl_Position=vec4(corner,0,1);}''',fragment_shader='''#version 330
+uniform sampler2D scene_depth;uniform mat4 inverse_vp;uniform vec3 eye,forward;uniform vec2 viewport;out vec4 frag;
+'''+SHADOW_GLSL+'''
+void main(){float d=texelFetch(scene_depth,ivec2(gl_FragCoord.xy),0).r;if(!(d<1.e5))discard;
+vec2 ndc=gl_FragCoord.xy/viewport*2.-1.;vec4 a=inverse_vp*vec4(ndc,-1,1);vec4 b=inverse_vp*vec4(ndc,1,1);
+vec3 ray=b.xyz/b.w-a.xyz/a.w;vec3 p=eye+ray*(d/dot(ray,forward));
+vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,eye-p)<0.)n=-n;
+float s=shadow_at(p,n)*.55;if(s<.004)discard;frag=vec4(0,0,0,s);}''')
+        self.ground_program['scene_depth']=1;self.ground_program['shadow_map']=2
+        self.ground_quad=self.ctx.buffer(np.array([-1,-1,3,-1,-1,3],'f4').tobytes())
+        self.ground_vao=self.ctx.vertex_array(self.ground_program,[(self.ground_quad,'2f','corner')])
+        self.shadow_strength=1.;self._shadow_frame=None;self._shadow_vaos={};self._flat_vaos=set()
         self.color=self.ctx.texture(size,4);self.depth=self.ctx.depth_renderbuffer(size)
         self.fbo=self.ctx.framebuffer([self.color],self.depth)
         # Smooth colour coverage only. Part IDs stay single-sampled at the
@@ -63,7 +109,15 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
         key=(kind,damaged)
         if key not in self.models:
             spec=self.definition(kind);path=spec['damaged_model_3d'] if damaged else spec['model_3d']
-            self.models[key]=self.PropModel(self.ctx,self.program,ASSET_ROOT/path)
+            model=self.models[key]=self.PropModel(self.ctx,self.program,ASSET_ROOT/path)
+            draw_vaos={vao.glo for _,_,vao,_,_,_ in model.draws}
+            # Floor coverings (rugs, mats) lie flat: they must not outline themselves.
+            rest=np.concatenate([tri.reshape(-1,3)@model.rest[name][:3,:3].T+model.rest[name][:3,3] for name,tri in model.triangles.items()])
+            if float(np.ptp(rest[:,1]))<.03:self._flat_vaos.update(draw_vaos)
+            for i,resource in enumerate(model.resources):
+                if getattr(resource,'glo',None) in draw_vaos and isinstance(resource,self.gl.VertexArray):
+                    vb,ib=model.resources[i-2],model.resources[i-1]
+                    self._shadow_vaos[resource.glo]=self.ctx.vertex_array(self.shadow_program,[(vb,'3f 3f 2f','position','normal','uv')],ib)
         return self.models[key]
 
     def vertices(self,kind):
@@ -83,6 +137,26 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
                 position=center.tolist(),center_local=center.tolist(),half_extents=np.maximum((hi-lo)/2,.001).tolist(),
                 orientation=[1.,0.,0.,0.],rest_matrix=rest.tolist(),support_points=support_points(xyz-center).tolist()))
         return parts
+
+    def _light_frame(self,vp,eye,forward,background_depth):
+        """Orthographic light covering the room's actual plate surfaces."""
+        key=(id(background_depth),np.asarray(vp).tobytes())
+        if self._shadow_frame and self._shadow_frame[0]==key:return self._shadow_frame[1]
+        h,w=background_depth.shape;ys,xs=np.mgrid[0:h:6,0:w:6];d=background_depth[ys,xs]
+        ok=np.isfinite(d)&(d<30.);xs,ys,d=xs[ok]+.5,ys[ok]+.5,d[ok]
+        inverse=np.linalg.inv(np.asarray(vp,float));ndc=np.column_stack((xs/w*2-1,1-ys/h*2))
+        a=np.column_stack((ndc,-np.ones(len(d)),np.ones(len(d))))@inverse.T;b=np.column_stack((ndc,np.ones(len(d)),np.ones(len(d))))@inverse.T
+        ray=b[:,:3]/b[:,3:]-a[:,:3]/a[:,3:];points=np.asarray(eye)+ray*(d/(ray@np.asarray(forward)))[:,None]
+        if not len(points):
+            # No plate depth (synthetic scenes): no receivers, so no shadows.
+            frame=(np.eye(4),1.,1.,inverse,False);self._shadow_frame=(key,frame);return frame
+        z=-SHADOW_LIGHT;x=np.cross((0.,0.,1.),z);x/=np.linalg.norm(x);y=np.cross(z,x)
+        view=np.eye(4);view[:3,:3]=np.stack((x,y,-z));local=points@view[:3,:3].T
+        lo=local.min(0)-(.3,.3,.3);hi=local.max(0)+(.3,.3,3.)  # casters above the plate (lamps) stay inside
+        span=float(max(hi[0]-lo[0],hi[1]-lo[1]));center=(lo+hi)/2;near,far=-hi[2],-lo[2]
+        proj=np.eye(4);proj[0,0]=proj[1,1]=2/span;proj[0,3]=-2*center[0]/span;proj[1,3]=-2*center[1]/span
+        proj[2,2]=-2/(far-near);proj[2,3]=-(far+near)/(far-near)
+        frame=(proj@view,float(far-near),span,inverse,True);self._shadow_frame=(key,frame);return frame
 
     def render(self,objects,physics,vp,eye,forward,background_depth,*,update_hit_shapes=True):
         import moderngl
@@ -130,6 +204,20 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
                         # instance-coloured shade keeps its colour as it falls.
                         if self.definition(kind).get('light'):emission=(0.,0.,0.)
                         records.append((matrix,vao,tex,tuple(tints.get(part,color)),emission,0,model.surface_materials[vao.glo]))
+        light_vp,light_range,light_span,inverse_vp,receivers=self._light_frame(vp,eye,forward,background_depth)
+        strength=float(self.shadow_strength) if receivers else 0.
+        for program in (self.program,self.ground_program):
+            program['light_vp'].write(np.asarray(light_vp,'f4').T.tobytes());program['light_range'].value=light_range
+            program['light_span'].value=light_span;program['light_dir'].value=tuple(map(float,SHADOW_LIGHT));program['shadow_strength'].value=strength
+        if strength>0:
+            # Presentation only: shadows never enter the exact ID pass below.
+            self.shadow_fbo.use();self.shadow_fbo.clear(depth=1.);self.ctx.enable(moderngl.DEPTH_TEST);self.ctx.disable(moderngl.BLEND)
+            self.shadow_program['vp'].write(np.asarray(light_vp,'f4').T.tobytes())
+            for matrix,vao,tex,color,_,_,_ in records:
+                if color[3]<.999 or vao.glo in self._flat_vaos:continue
+                self.shadow_program['model'].write(np.asarray(matrix,'f4').T.tobytes());self.shadow_program['color'].value=color
+                tex.use(0);self._shadow_vaos[vao.glo].render()
+        self.shadow_depth.use(2)
         def draw(record):
             matrix,vao,tex,color,emission,identity,material=record
             self.program['model'].write(np.asarray(matrix,'f4').T.tobytes());self.program['color'].value=color
@@ -139,6 +227,12 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
         self.ctx.enable(moderngl.DEPTH_TEST)
         self.smooth_fbo.use();self.smooth_fbo.depth_mask=True;self.smooth_fbo.clear(0,0,0,0,depth=1)
         self.program['id_mode'].value=0;self.ctx.disable(moderngl.BLEND)
+        if strength>0:
+            self.ctx.disable(moderngl.DEPTH_TEST);self.smooth_fbo.depth_mask=False
+            self.ground_program['inverse_vp'].write(np.asarray(inverse_vp,'f4').T.tobytes())
+            self.ground_program['eye'].value=tuple(eye);self.ground_program['forward'].value=tuple(forward)
+            self.ground_program['viewport'].value=tuple(map(float,self.size));self.ground_vao.render(moderngl.TRIANGLES)
+            self.smooth_fbo.depth_mask=True;self.ctx.enable(moderngl.DEPTH_TEST)
         opaque=[r for r in records if r[3][3]>=.999];transparent=[r for r in records if r[3][3]<.999]
         for record in opaque:draw(record)
         self.ctx.enable(moderngl.BLEND);self.ctx.blend_func=(moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA,moderngl.ONE,moderngl.ONE_MINUS_SRC_ALPHA)
@@ -177,6 +271,8 @@ frag=vec4(pow(max(c.rgb*light+sheen+emission,vec3(0)),vec3(1./2.2)),c.a);}
         return self.image
 
     def close(self):
+        for vao in self._shadow_vaos.values():vao.release()
         for model in self.models.values():model.release()
+        for obj in (self.shadow_fbo,self.shadow_depth,self.shadow_program,self.ground_vao,self.ground_quad,self.ground_program):obj.release()
         for obj in (self.fbo,self.smooth_fbo,self.id_fbo,self.color,self.smooth_color,self.smooth_depth,self.ids,self.depth,self.fixed,self.program):obj.release()
         self.ctx.release()

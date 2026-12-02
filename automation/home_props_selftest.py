@@ -267,6 +267,32 @@ class HomePropsTests(unittest.TestCase):
                     self.assertIsNotNone(art.placement_anchor(kind,next(a for a in art.manifest['anchors'] if a['id']==ids[0])),(room['id'],kind))
         finally:art.close()
 
+    def test_curtains_hang_from_a_destructible_rail_only(self):
+        from content.games.light_targets_game import LightTargetsGame
+        pygame.init();screen=pygame.display.set_mode((800,600))
+        game=LightTargetsGame(None,screen.get_rect());game.on_enter();game.sound_enabled=False
+        try:
+            for template in ('living','study'):
+                room=json.loads(json.dumps(next(r for r in game.art.rooms if r['template']==template)))
+                game.art.select_room(room);game._choose_room_layout=lambda:game._choose_layout();game._next_target()
+                curtains=[i for i in game.items if 'curtain' in i['kind'] and 'rail' not in i['kind']]
+                self.assertEqual(len(curtains),2,template)
+                links=game.art.effects.support_links
+                if template=='living':
+                    # The rod is photographic architecture: nothing can drop these.
+                    self.assertTrue(all(c['entity_id'] not in links for c in curtains));continue
+                rail=next(i for i in game.items if i['kind']=='furn_study_curtain_rail')
+                for c in curtains:self.assertEqual(links[c['entity_id']],(rail['parts']['frame'],))
+                lost=[];game.manager.events.subscribe(lambda e:lost.append(e.payload.get('entity_id')) if e.event_type=='prop.support_lost' else None)
+                before=[(o.object_id,o.active) for o in game.manager.objects if o.entity_id not in {rail['entity_id']}|{c['entity_id'] for c in curtains}]
+                game.manager.apply_environment_damage(rail['parts']['frame'],1000.,cause='test')
+                game.art.effects.flush()
+                self.assertEqual(sorted(set(lost)&{c['entity_id'] for c in curtains}),sorted(c['entity_id'] for c in curtains))
+                for c in curtains:self.assertTrue(game.manager.get(c['parts']['fabric']).metadata.get('prop_released'))
+                # Other room entities are untouched by the rail collapse.
+                self.assertEqual(before,[(o.object_id,o.active) for o in game.manager.objects if any(o.object_id==b for b,_ in before)])
+        finally:game.on_exit()
+
     def test_debris_is_hidden_by_fixed_scenery_without_changing_bodies(self):
         from content.games.home_room_art import HomeRoomArt
         from src.engine.game_objects.props import draw_prop_debris

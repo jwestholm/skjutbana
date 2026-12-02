@@ -94,11 +94,14 @@ class DebrisBody:
 
 class DebrisPhysics:
     """Bounded fixed-step ground/contact simulation; one world per game scene."""
-    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.,surface_height=None):
+    def __init__(self,ground_height:Callable[[float,float],float]|None=None,*,step=1/120,max_bodies=512,gravity=9.81,time_scale=1.,surface_height=None,surface_heights=None):
         if not math.isfinite(step) or step<=0:raise ValueError('positive step required')
         if not math.isfinite(gravity) or gravity<0 or not math.isfinite(time_scale) or time_scale<=0:raise ValueError('finite gravity and positive time scale required')
         self.ground_height=ground_height or (lambda x,z:0.)
         self.surface_height=surface_height
+        # Optional batch form of surface_height(x,z,ceiling) -> heights for arrays;
+        # it must return exactly the same values, it only removes per-point overhead.
+        self.surface_heights=surface_heights if surface_height else None
         self.gravity=float(gravity);self.time_scale=float(time_scale)
         self.step=float(step);self.max_bodies=int(max_bodies);self.bodies={}
         self._accumulator=0.;self.elapsed=0.;self.dropped_time=0.
@@ -118,14 +121,21 @@ class DebrisPhysics:
         # A stalled renderer must not schedule unbounded physics on recovery.
         accepted=min(dt,.25);self.dropped_time+=dt-accepted;self._accumulator+=accepted*self.time_scale
         while self._accumulator+1.e-12>=self.step:
-            for b in tuple(self.bodies.values()):
-                self._motion(b)
-                if not b.sleeping:self._advance(b,self.step)
+            if self.surface_heights:self._step_batched(self.step)
+            else:
+                for b in tuple(self.bodies.values()):
+                    self._motion(b)
+                    if not b.sleeping:self._advance(b,self.step)
             self._accumulator-=self.step;self.elapsed+=self.step
 
     def _height(self,b,x,z,ceiling):
         if self.surface_height:return self.surface_height(x,z,min(ceiling,b._support_ceiling))
         return self.ground_height(x,z)
+
+    def heights(self,b,points,ceiling):
+        """Support heights below several world points of one body."""
+        if self.surface_heights:return np.asarray(self.surface_heights(points[:,0],points[:,2],min(ceiling,b._support_ceiling)),dtype=float)
+        return np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in points])
 
     def _motion(self,b):
         """Optional prop reactions; ground contacts still use the same solver."""
@@ -134,7 +144,7 @@ class DebrisPhysics:
         age=self.elapsed-b.metadata.get('motion_started',0.)
         if motion=='fish_flop' and age>=8.:return
         if motion=='water_drop' and b.metadata.get('deformation_scale'):return
-        points=b.corners();ceiling=float(points[:,1].max())+.004;gap=min(float(p[1])-self._height(b,float(p[0]),float(p[2]),ceiling) for p in points)
+        points=b.corners();ceiling=float(points[:,1].max())+.004;gap=float((points[:,1]-self.heights(b,points,ceiling)).min())
         if gap>.012:return
         seed=sum(ord(c) for c in b.body_id)
         if motion=='fish_flop' and age<8. and self.elapsed>=b.metadata.get('next_flop',0.):
@@ -148,7 +158,30 @@ class DebrisPhysics:
             b.set_contact_points(b._local_corners*stretch)
             b.velocity*=.25;b.angular_velocity[:]=0.;b.restitution=0.
 
+    def _step_batched(self,dt):
+        """Same step as motion+advance per body, with ONE support query.
+
+        Bodies do not touch each other and surfaces only change in flush(), so
+        integrating every awake body first and querying all their contact
+        points at once gives bit-identical results to the per-body loop.
+        """
+        awake=[]
+        for b in tuple(self.bodies.values()):
+            self._motion(b)
+            if not b.sleeping:awake.append(b)
+        if not awake:return
+        states=[self._integrate(b,dt) for b in awake]
+        points=np.concatenate([s[2] for s in states])
+        ceilings=np.concatenate([np.full(len(s[2]),min(s[3],b._support_ceiling)) for s,b in zip(states,awake)])
+        heights=np.asarray(self.surface_heights(points[:,0],points[:,2],ceilings),dtype=float);start=0
+        for b,(rot,inv_i,corners,_) in zip(awake,states):
+            end=start+len(corners);self._contact(b,dt,rot,inv_i,corners,heights[start:end]);start=end
+
     def _advance(self,b,dt):
+        rot,inv_i,corners,ceiling=self._integrate(b,dt)
+        self._contact(b,dt,rot,inv_i,corners,np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in corners]))
+
+    def _integrate(self,b,dt):
         ceiling=float(b.corners()[:,1].max())+.004
         b.velocity[1]-=self.gravity*dt;b.velocity*=math.exp(-.12*dt)
         b.angular_velocity*=math.exp(-.6*dt)
@@ -159,7 +192,9 @@ class DebrisPhysics:
         rot=rotation_matrix(b.orientation)
         inv_i=(rot*b._inverse_inertia)@rot.T
         corners=b._local_corners@rot.T+b.position
-        heights=np.array([self._height(b,float(p[0]),float(p[2]),ceiling) for p in corners])
+        return rot,inv_i,corners,ceiling
+
+    def _contact(self,b,dt,rot,inv_i,corners,heights):
         gaps=corners[:,1]-heights;touch=float(gaps.min())<.002
         if touch:
             # Correct the actual rotated support, never just the body's origin.

@@ -474,7 +474,7 @@
             "id": "light_targets",
             "title": "PANG!",
             "type": "game",
-            "description": "Skjut sönder fem saker. Välj bland rummets prylar och möbler – ett trasigt stöd kan starta en kedjereaktion.",
+            "description": "Skjut sönder så många saker du kan. Välj bland rummets prylar och möbler – ett trasigt stöd kan starta en kedjereaktion.",
             "preview": "assets/props/home_furniture/pang_preview.png",
             "script": "content/games/light_targets_game.py",
             "path": "",
