@@ -1,3 +1,19 @@
+## PANG live play-test, chain reactions, scan robustness — 2026-12-02 evening (Claude)
+
+Claude restarted the app itself (Jimmy allowed it) and played 4 live sessions with synthetic
+projected dots (not paper holes): 9 rounds, ~50 shots, kitchen/bathroom/bedroom/hall.
+Found and fixed: wall hit UNKNOWN because the scan landed 50 ms after the game deadline
+(illum_assist.working_on, PANG waits max +6 s); after skipped object hits the capped scan
+list held only old holes (illum_assist remembers skipped shots' holes, decided_dropped);
+an invalid pass (2 lit frames) was written into the reference (now only valid passes) and
+was called MISS by PANG (now UNKNOWN); selftests wrote to the player's pang.log; chain
+feedback text. New chain reactions: falling whole props damage props they pass through
+(PropEffects.enable_strikes), pendant lamps fall whole when the mount is shot through.
+Final live run (0c70efc9): 15/15 shots correct (object hits, shelf chains, knock-downs,
+ceiling holes via scan, 3 no-hole controls abstained), every scan exactly 1 new hole.
+Evidence /data/skjutbana/evaluation_runs/pang_live_play3_20261202 (+ play/play2/lamp2).
+No real shots.
+
 ## PANG kronor, surfaces, scan, crash sounds, falls — 2026-12-02 (Claude)
 
 Score is the damage cost in kronor (content/games/pang_damage.py): repair vs replace per

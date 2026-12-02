@@ -7,17 +7,20 @@ Status: **undersökt** = researched, nothing built; **idé** = only written down
 
 Poängen är skadekostnad i kronor (byggt 466ff82b, `content/games/pang_damage.py`). Kedjereaktioner ska
 räknas in (t.ex. lampan ramlar på akvariet och förstör det). Utforska och bygg fler, i ungefärlig ordning:
-- [ ] **Fallande föremål skadar det de landar på.** Förutsättning: fysiken saknar kropp-mot-kropp- och
-      väggkollision; idag skadas bara det sköra föremålet som faller (fall_impact). Lägg en enkel
-      landningsträff: fallande kropp (massa × hastighet) mot synlig prop under → miljöskada på den
-      (aldrig shot.hit/uppmätt XY). Ex: taklampa → akvarium/glasbord, hylla → TV, tavla → vas.
-- [ ] **Upphängt faller:** skjuts takpendelns sladd/fäste faller lampan; tavlor, väggklockor och speglar
-      faller om spiken/väggen träffas; vägghylla som rasar tar med allt (stödlänkar finns).
+- [x] **Fallande föremål skadar det de landar på** (2ca09757). `PropEffects.enable_strikes`: en hel
+      fallande pryl (≥ 1 m/s nedåt) som passerar genom en annan prylls del ger miljöskada (massa × fart ×
+      materialhårdhet, max 3 skott), en gång per kropp och pryl; går den sönder blir det Kedjereaktion.
+      Live: plafonden föll på hårfönen (500 kr). Kvar: lätt AABB-test (ingen riktig kropp-mot-kropp-
+      kollision, saker faller igenom det de inte förstör); tavla → vas när tavlor kan falla.
+- [~] **Upphängt faller:** taklampor faller hela när fästet skjuts sönder (2 skott) och krossas där de
+      landar (2ca09757); vägghyllor tar med allt (stödlänkar, "nedfallen" 35 %). Kvar: tavlor,
+      väggklockor och speglar som faller om spiken/väggen bakom träffas.
 - [ ] **Välta:** bokhylla/golvlampa som träffas högt upp tippar och river ned grannar.
 - [ ] **Följdskador:** vatten från akvarium/tvättmaskin når el (TV, router, golvhögtalare) → kortslutning,
       gnistor, extra kostnad; fönster som krossas → "glas på golvet"-sanering.
-- [ ] **"ALLT" ska gå att skjuta sönder:** väggar, tapet, kakel, golv, tak, lister, element, eluttag,
-      fönsterkarmar — skottmärken/sprickor/bitar som kostar reparation (malning, tapetsering, kakelbyte).
+- [~] **"ALLT" ska gå att skjuta sönder:** väggar, golv och tak är mål via skanningen (24128421, t.ex.
+      tapethål 150 kr, kakel 350 kr, innertak 200 kr). Kvar: lister, element, eluttag, fönsterkarmar och
+      synliga sprickor/bitar per material.
 - [ ] Alla props ska ha både 3D (GLB) och 2D-vyer/masker (gäller nya fotoskannade modeller också).
 - [ ] Prova prisnivåer efter spelkväll; ev. bonus för "dyraste enskilda skott" och rekord per rum.
 
