@@ -96,7 +96,7 @@ class LightTargetsGame:
         self.art = None
         self.items = []
         self._challenge=None
-        self._variety_entities=set()
+        self._variety_entities=set();self._live_mono=None
         # Score = what the damage costs, in kronor (game rule, see pang_damage.py).
         self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[]
         self.broken_ids = set()
@@ -529,7 +529,7 @@ class LightTargetsGame:
             self.phase='settling';self.phase_at=now;self.presented_ts=None;self.presented_mono=None
             self._render_key=None
         if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready):
-            self.phase = 'live';self.ready_wall_ts=time.time()
+            self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
         elif self.phase == 'waiting' and now-self.phase_at > (8.5 if self._uses_glow() else 4):
             # Engine result lost/cancelled: explicitly UNKNOWN, never an invented miss.
             self._finish('UNKNOWN', self.active_shot, dict(reason='game_wait_timeout'), None)
@@ -604,6 +604,7 @@ class LightTargetsGame:
         return None
 
     POPUP_S=1.4
+    READY_FLASH_S=1.5
 
     def _add_popups(self,lines,impact_xy):
         """Price tags rise from what broke and fade after ~1.4 s (shown once the reaction plays)."""
@@ -664,7 +665,9 @@ class LightTargetsGame:
         # Mesh physics follows actual presentation time. The 20fps integer is
         # only a legacy sprite/impact-animation index, not a 3D frame-rate cap.
         animation_key=now if effect_frame is not None and getattr(self.art,'room_spec',{}).get('camera') else effect_frame
-        key = (self.phase, self.token, self.players, self.shots_per_player, self.player, tuple(self.scores), tuple(self.used), self.feedback, animation_key,self.sound_enabled)
+        ready_age=now-self._live_mono if self.phase=='live' and self._live_mono is not None else None
+        ready_frame=int(ready_age*30) if ready_age is not None and ready_age<self.READY_FLASH_S else -1
+        key = (self.phase, self.token, self.players, self.shots_per_player, self.player, tuple(self.scores), tuple(self.used), self.feedback, animation_key,self.sound_enabled,ready_frame)
         if key == self._render_key and self._last_frame is not None:
             screen.blit(self._last_frame, self.viewport.topleft); return
         surf = pygame.Surface(self.viewport.size); surf.fill(BACKGROUND)
@@ -703,14 +706,21 @@ class LightTargetsGame:
                 self._draw_popups(surf,now)
             if self.phase=='result' and self._impact_xy is not None and effect_frame is not None and effect_frame<4:
                 pygame.draw.circle(surf,(255,234,154),tuple(round(v) for v in self._impact_xy),10+5*effect_frame,3)
-            status = 'REDO' if self.phase == 'live' else ('VÄNTA' if self.phase in ('ambient','settling') else self.feedback)
+            status = 'SKJUT!' if self.phase == 'live' else ('SCANNAR…' if self.phase in ('ambient','settling') else self.feedback)
             states=self.entity_states()
             money=getattr(self.art,'shared_props',False)
             score=f'Skada: {fmt_sek(self.scores[self.player])}' if money else f'{self.scores[self.player]} p'
             header=f'PANG! P{self.player+1} • skott {self.used[self.player]}/{self.shots_per_player} • {score}'
             colors={'HIT':((35,140,80),(255,255,245)),'MISS':((235,165,45),INK),'UNKNOWN':((40,90,160),(255,255,245))}
             banner,text=colors.get(self.last_outcome,((192,196,190),INK)) if self.phase=='result' else ((192,196,190),INK)
+            if ready_frame>=0:
+                # "SKJUT!" flash, only in the HUD banner (never over targets while shots are accepted).
+                u=min(1.,ready_age/self.READY_FLASH_S);k=max(0.,1.-u)**.7
+                banner=tuple(round(a*k+b*(1-k)) for a,b in zip((40,175,75),banner));text=(255,255,255) if k>.35 else text
             pygame.draw.rect(surf,banner,(0,0,self.viewport.w,64))
+            if ready_frame>=0 and k>.02:
+                big=self._popup_fonts[1];label=big.render('SKJUT!',True,(255,255,255));label.set_alpha(round(255*min(1.,k*1.6)))
+                surf.blit(label,label.get_rect(center=(self.viewport.w//2,32)))
             if self._uses_glow() and self.phase=='settling':status='VISA MÅLEN – '+{'show_targets':'titta på målen','ready':'referens klar','measuring':'mäter','no_frames':'kamerabilder saknas'}.get(self._glow_state,'väntar på stabil mätbild')
             if self.art.rooms and self.phase!='result':status+=' • '+{'living':'Vardagsrum','kitchen':'Kök','study':'Arbetsrum','bathroom':'Badrum','bedroom':'Sovrum','hall':'Hall','utility':'Tvättstuga'}.get(self.art.room_template,self.art.room_template)
             if getattr(self.art,'shared_props',False) and self.phase!='result':status+=f' • {"skala " if self.art.room_spec.get("camera") else ""}{self.art.distance_m:g} m'
