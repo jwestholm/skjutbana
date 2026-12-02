@@ -24,6 +24,7 @@ class GameTests(unittest.TestCase):
         pygame.init()
         self.cancel=patch.object(object_hit_registry_v2223,'cancel_object_queries');self.cancel.start();self.addCleanup(self.cancel.stop)
         self.g=LightTargetsGame('',pygame.Rect(20,10,760,580));self.g.on_enter();self.addCleanup(self.g.on_exit)
+        self.g._scan_ready=lambda:True   # no engine scan in unit tests (PANG waits for its reference live)
         self.screen=pygame.Surface((900,700))
     def live(self):
         self.g.start();self.g.render(self.screen);self.g.on_frame_presented(10.)
