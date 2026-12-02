@@ -37,8 +37,11 @@ def hit_context_snapshot_for_shot(shot_id: int):
 
 def object_query_regions(regions, *, top_k=3, margin_camera_px=36., owner=None,
                          surface_after_ts=None, require_presented_surface=False,
-                         result_semantics=None, evidence_method=None):
+                         result_semantics=None, evidence_method=None, pair_s=None):
     """Request OBJECT over these shot-frozen regions. Margin never expands collision.
+
+    pair_s: a game may ask that later audio peaks within this many seconds belong to the same shot (dense
+    queries; engine default 0.15 s, capped at 0.6 s) - for games that take one shot per turn.
 
     Results arrive as EventBus ``physical.object_result`` and remain available
     through object_physical_result(shot_id). No HitInput event is fabricated.
@@ -54,6 +57,7 @@ def object_query_regions(regions, *, top_k=3, margin_camera_px=36., owner=None,
         if result_semantics != 'OBJECT_HIT': raise ValueError('Unknown object result semantics')
         config['result_semantics']=result_semantics
     if require_presented_surface: config['surface_after_ts']=surface_after_ts
+    if pair_s is not None: config['pair_s']=max(0.,min(0.6,float(pair_s)))
     return tuple(replace(r,metadata={**r.metadata,'physical_query':dict(config)}) for r in regions)
 
 

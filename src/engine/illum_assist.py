@@ -327,6 +327,9 @@ class IllumAssist:
         info["scan_s"] = float(scan_s) if scan_s else SCAN_S
         band = getattr(g, "illum_scan_band", None)         # ... or faster with a wider band (same lit time per pixel)
         info["band"] = float(band) if band else SCAN_BAND
+        edge = getattr(g, "illum_edge_margin_px", None)    # camera px kept clear inside the lit edge (default 15)
+        if edge is not None:
+            info["edge_margin_px"] = int(edge)
         info["duration"] = info["scan_s"] + 0.1 if info["mode"] == "scan" else 2 * CIRCLE_FADE_S + CIRCLE_HOLD_S
 
     # ------------------------------------------------------------------ drawing
@@ -500,7 +503,11 @@ class IllumAssist:
                             import cv2
                             cv2.circle(mask, (int(round(c[0] - x0)), int(round(c[1] - y0))), int(r), 1, -1)
                 scope = lit if mask is None else (lit & mask)
-                holes, diag = find_new_holes(self.ref, comp, FlashConfig(), max_holes=8, valid_mask=scope)
+                cfg = FlashConfig()
+                edge = os.environ.get("SKJUTBANA_ILLUM_EDGE_MARGIN_PX") or info.get("edge_margin_px")
+                if edge is not None:
+                    cfg = FlashConfig(edge_margin_px=int(edge))
+                holes, diag = find_new_holes(self.ref, comp, cfg, max_holes=8, valid_mask=scope)
                 if os.environ.get("SKJUTBANA_ILLUM_SAVE_DIR"):          # diagnostics only
                     _save(comp, info["kind"])
                     _save(self.ref, info["kind"] + "_ref")

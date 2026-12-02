@@ -161,6 +161,32 @@ class Tests(unittest.TestCase):
         self.assertEqual(g.art.room_id,first);self.assertTrue(g.items)
         g.used[0]=1;g.phase='live';key(pygame.K_RIGHT)                        # after a shot: stays
         self.assertEqual(g.art.room_id,first);self.assertIn('före första skottet',g.feedback)
+    def test_scan_takes_the_darkest_new_spot(self):
+        from unittest.mock import patch
+        from src.engine.illum_assist import illum_assist
+        g=self.game;self.room('living');wx,wy=self.free_surface_point('wall')
+        g.phase='waiting';g.active_shot=31;g.active_peak=800.
+        g._scan_wait=dict(sid=31,peak=800.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+        faint=dict(game_xy=[wx,wy],mass=3.3,peak=.072);hole=dict(game_xy=[wx+40,wy],mass=3.1,peak=.10)
+        with patch.object(illum_assist,'results_since',return_value=(10,[dict(kind='measure',peak_ts=800.,valid=True,holes=[faint,hole])])):
+            g._poll_scan()
+        self.assertEqual(g._known_holes[-1],(wx+40,wy))
+    def test_scan_blind_edge_uses_the_object_path_hole(self):
+        # Live 2026-12-02: the scan does not see holes within ~15-25 px of the viewport edge; a table-leg hit at
+        # y 566 (object path PHYSICAL_HIT, two objects -> UNKNOWN) became MISS.
+        from unittest.mock import patch
+        from src.engine.illum_assist import illum_assist
+        g=self.game;self.room('kitchen');ids=g.art._meshes.id_buffer;h,w=ids.shape
+        codes={v:k for k,v in g.art._meshes.object_codes.items()}
+        edge=next(((x+.5,y+.5) for y in range(h-6,h-20,-1) for x in range(40,w-40,3) if ids[y,x] and len(g.manager._current_hits(x+.5,y+.5))>=1),None)
+        if edge is None:self.skipTest('no object at the bottom edge in this layout')
+        for xy,expect in ((edge,'HIT'),((w/2,h/2),'MISS')):
+            g.phase='waiting';g.active_shot=30;g.active_peak=700.
+            res=dict(status='PHYSICAL_HIT',hypotheses=[dict(game_xy=list(xy))])
+            g._scan_wait=dict(sid=30,peak=700.,result=res,hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+            with patch.object(illum_assist,'results_since',return_value=(9,[dict(kind='measure',peak_ts=700.,valid=True,holes=[])])):
+                g._poll_scan()
+            self.assertEqual(g.last_outcome,expect,(xy,expect))       # interior: the scan's "no hole" stands
     def test_invalid_scan_is_not_a_miss(self):
         # Live 2026-12-02: a pass with 2 lit frames (invalid) but the right hole -> the rug hit was called MISS.
         from unittest.mock import patch

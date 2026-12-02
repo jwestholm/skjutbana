@@ -9,6 +9,7 @@ Nothing happens unless the automation API asks for it:
     send_command('testShot', {"mode": "region"})          # inside a random enabled hit region (exact shape)
     send_command('testShot', {"mode": "random"})          # anywhere inside the game viewport
     send_command('testShot', {"mode": "xy", "x": gx, "y": gy})   # game-local point
+    send_command('testShot', {"mode": "region", "echo_s": 0.25})  # + a second audio peak 0.25 s later (echo)
     send_command('testShot', {"mode": "peak_only"})       # audio peak WITHOUT a hole (clap/rattle control):
                                                           # any engine award is a false award
     send_command('testShotResults', {})                   # finished records (and clears them)
@@ -64,7 +65,8 @@ class TestShots:
         self.n += 1
         self.pending = dict(n=self.n, mode=mode, truth_region=truth, game_xy=[round(gx, 2), round(gy, 2)],
                             screen_xy=[vp[0] + gx, vp[1] + gy], scene=type(_inner(scene)).__name__,
-                            game=type(getattr(_inner(scene), "game", None)).__name__, requested=time.time())
+                            game=type(getattr(_inner(scene), "game", None)).__name__, requested=time.time(),
+                            echo_s=float(spec["echo_s"]) if spec.get("echo_s") else None)
         return dict(self.pending)
 
     def results(self, clear: bool = True) -> list[dict]:
@@ -83,11 +85,18 @@ class TestShots:
 
     # ------------------------------------------------------------------ render (last step before flip)
     def render(self, screen) -> None:
+        now = time.time()
+        echo = getattr(self, "_echo_at", None)
+        if echo is not None and now >= echo:
+            # a second audio peak of the same "shot" (real shots give 2-4: echo/second report, 0.06-0.4 s)
+            from src.engine.audio.audio_peak_detector import audio_peak_detector
+            if audio_peak_detector.inject_synthetic_event(now) is not None:
+                self._echo_at = None
+                print(f"[TEST-SHOT] echo peak {now:.3f}", flush=True)
         if not self.holes and self.pending is None:
             return
         import pygame
         p = self.pending
-        now = time.time()
         if p is not None and "drawn" not in p:
             p["drawn"] = now                                     # dot appears with this flip
             if p.get("mode") != "peak_only":                     # control: peak without any hole
@@ -98,6 +107,8 @@ class TestShots:
                 self.pending = None
                 p.update(peak_ts=now, align_s=round(now - p["drawn"], 3), hits=[], object_results=[])
                 self.open.append(p)
+                if p.get("echo_s"):
+                    self._echo_at = now + float(p["echo_s"])
                 print("[TEST-SHOT] " + json.dumps({k: p[k] for k in ("n", "mode", "game", "truth_region", "game_xy")}),
                       flush=True)
         for x, y in self.holes:

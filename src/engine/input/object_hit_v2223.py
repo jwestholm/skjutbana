@@ -917,6 +917,11 @@ class ObjectHitRegistryV2223:
             # CO2 double report; measured live 65-80 ms) belongs to the same shot and must not cut this query.
             from src.engine.camera.object_physical_query import _dense_enabled, _denv
             pair_s=_denv("SKJUTBANA_OBJECT_DENSE_PAIR_S",0.15) if getattr(query, "dense_enabled", _dense_enabled()) else 0.0  # followers 64-97 ms; AR15 doubles >=228 ms
+            if pair_s:
+                # A one-shot-per-turn game may ask for a longer window (PANG real round 2026-12-02: echo peaks
+                # 0.28/0.40 s cut the first query to 0-1 POST frames).
+                pair_s=max(pair_s,min(0.6,max((float((r.metadata.get('physical_query') or {}).get('pair_s') or 0.)
+                                              for r in getattr(snap,'game_regions',()) or ()),default=0.)))
             deadline_s = getattr(query, "deadline_s", DEADLINE_S)
             next_peak=min((s.peak_ts for s in self._snapshots.values() if s.peak_ts>snap.peak_ts+pair_s),default=math.inf)
             frames=sorted((f for f in ring if f.timestamp>query.last_frame_ts and query.peak_ts<=f.timestamp<next_peak

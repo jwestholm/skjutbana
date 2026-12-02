@@ -295,14 +295,28 @@ class HomeRoomArt:
         # Height in the room decides (normals are too noisy at grazing angles): floor ~0 m, ceiling ~top.
         height=p[:,:,1];known=np.isfinite(d)&(depth.reshape(h,w)>0)
         floor=float(np.percentile(height[known],1));ceiling=float(np.percentile(height[known],99.5))
-        q=cv2.GaussianBlur(p.astype('f4'),(0,0),2.);n=np.cross(np.gradient(q,axis=1),np.gradient(q,axis=0))
+        pn=p
+        if (~known).any() and known.any():
+            # normals from a gap-filled surface: depth-less rows (striped near the camera) made them garbage
+            _,lab=cv2.distanceTransformWithLabels((~known).astype('u1'),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)
+            ky,kx=np.nonzero(known);lut=np.zeros((lab.max()+1,3),'f4');lut[lab[ky,kx]]=p[ky,kx];pn=lut[lab]
+        q=cv2.GaussianBlur(pn.astype('f4'),(0,0),2.);n=np.cross(np.gradient(q,axis=1),np.gradient(q,axis=0))
         ny=np.abs(n[:,:,1])/np.maximum(np.linalg.norm(n,axis=2),1e-9);upper=height>(floor+ceiling)/2
         top=(height>ceiling-.03)|(upper&(ny>.85))  # flat overhead surface (normals are clean up there)
-        out=np.where(height<floor+.03,1,np.where(top,2,3)).astype('u1')
+        # Floor: at floor height, or a flat surface low in the room (near the camera the plate depth is coarse and
+        # the 3 cm rule left the bedroom's nearest floor as "wall": a floor hit was charged as wallpaper).
+        low=(height<floor+.03)|((~upper)&(ny>.8)&(height<floor+.25))
+        out=np.where(low,1,np.where(top,2,3)).astype('u1')
         if (~known).any() and known.any():
             # Plate pixels without depth (edges): the nearest classified surface.
             _,labels=cv2.distanceTransformWithLabels((~known).astype('u1'),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)
             ky,kx=np.nonzero(known);lut=np.zeros(labels.max()+1,'u1');lut[labels[ky,kx]]=out[ky,kx];out=lut[labels]
+        # Seen from inside a room nothing but floor lies below the floor in the same image column. The plate depth
+        # is striped and wrong right in front of the camera (bedroom/hall: "4-18 cm high"), so a floor hit there was
+        # charged as wallpaper (live 2026-12-02). Everything below the first floor row in the lower half is floor.
+        rows=np.arange(h)[:,None];fl=(out==1)&(rows>h//2)
+        first=np.where(fl.any(0),np.argmax(fl,axis=0),h)
+        out[rows>=first[None,:]]=1
         return cv2.medianBlur(out,5)
 
     def _object_matrix(self,obj):

@@ -62,11 +62,16 @@ class LightTargetsGame:
     # per pixel as the engine default (1.5 s, band 0.40).
     illum_scan_s = float(os.environ.get('SKJUTBANA_PANG_SCAN_S', '.9'))
     illum_scan_band = float(os.environ.get('SKJUTBANA_PANG_SCAN_BAND', '.75'))
+    # The band lights the whole viewport, so its outer edge does not sway: 6 camera px instead of 15 keeps the scan
+    # seeing holes near the edges (live 2026-12-02: 15 px missed y 566/574, y 8, x 5; 6 px found them, 0/3 controls false).
+    illum_edge_margin_px = 6
     SCAN_EXTRA_S = 6.0     # extra wait while the engine scan still works on the shot (bounded)
     # One physical shot gives 2-4 audio peaks (echo/second report, 0.06-0.4 s apart in the first real round
     # 2026-12-02). A later peak truncates the first query (0-1 POST frames -> UNKNOWN) while its own query sees
     # the hole: a sure object hit from a peak within FOLLOW_S of the active one decides this shot.
     FOLLOW_S = .6
+    # ... and the engine keeps measuring the first peak through echoes within PAIR_S (one shot per turn here).
+    PAIR_S = float(os.environ.get('SKJUTBANA_PANG_PAIR_S', '.45'))
     # The reaction may show once the object path has decided, but never before peak + REACTION_HOLD_S.
     REACTION_HOLD_S = float(os.environ.get('SKJUTBANA_PANG_REACTION_HOLD_S', '.4'))
     # Whole-frame brightness (engine display gamma). The engine default 0.5 lifts dark tones for every game, but
@@ -445,7 +450,7 @@ class LightTargetsGame:
         if self.phase not in ('live', 'waiting'): return ()
         regions = tuple(replace(r, metadata={**r.metadata, 'lamp_owner':self.owner,
                            'lamp_token':self.token}) for r in self.manager.get_hit_regions())
-        return object_hit_regions(regions, owner=self.owner, evidence_method='object_glow' if self.art.natural else 'dense', top_k=3,
+        return object_hit_regions(regions, owner=self.owner, evidence_method='object_glow' if self.art.natural else 'dense', top_k=3, pair_s=self.PAIR_S,
             margin_camera_px=36, surface_after_ts=self.presented_ts, require_presented_surface=True)
 
     def on_frame_presented(self, timestamp):
@@ -533,16 +538,36 @@ class LightTargetsGame:
             if busy and now<wait['deadline']+self.SCAN_EXTRA_S:return
         self._scan_wait=None
         valid=bool(found and found.get('valid') and not found.get('error'))
-        holes=[h['game_xy'] for h in (found or {}).get('holes') or [] if h.get('game_xy')] if valid else []
-        holes=[h for h in holes if all((h[0]-k[0])**2+(h[1]-k[1])**2>36 for k in self._known_holes)]
+        cands=[h for h in (found or {}).get('holes') or [] if h.get('game_xy')] if valid else []
+        cands=[h for h in cands if all((h['game_xy'][0]-k[0])**2+(h['game_xy'][1]-k[1])**2>36 for k in self._known_holes)]
+        # A hole (or a pellet through paper) is nearly black under the band: take the darkest new spot, not the
+        # largest (live 2026-12-02: a faint noise blob, darkening 0.072, beat the real hole at 0.10 on size).
+        cands.sort(key=lambda h:-float(h.get('peak') or 0.))
+        holes=[h['game_xy'] for h in cands]
         result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=valid))
         if not holes:
+            # The scan is blind ~15-25 px inside the viewport edge (lit-edge margin, live 2026-12-02: holes at
+            # y 566/574, y 8, x 5 not found). There the object path's own physical XY decides, if it saw a hole.
+            edge=self._edge_object_xy(wait['result']) if valid else None
+            if edge is not None:
+                self._resolve_point(edge[0],edge[1],wait['sid'],dict(result,evidence_method='object_edge'),simulated=False);return
             # Only a valid pass that saw no new hole is a miss; a missing or invalid pass proves nothing
             # (live 2026-12-02: 2 lit frames under load -> a rug hit was called MISS).
             outcome='MISS' if valid else wait['outcome']
             self._finish(outcome,wait['sid'],result,wait['hypothesis']);return
         x,y=holes[0]
         self._resolve_point(x,y,wait['sid'],result,simulated=False)
+
+    SCAN_EDGE_BLIND = 28.
+
+    def _edge_object_xy(self,result):
+        """The object path's physical hole XY when it lies where the scan cannot see (near the viewport edge)."""
+        if (result or {}).get('status')!='PHYSICAL_HIT':return None
+        xy=((result.get('hypotheses') or [{}])[0] or {}).get('game_xy')
+        if not xy:return None
+        x,y=float(xy[0]),float(xy[1]);w,h=self.viewport.size
+        if not(0<=x<w and 0<=y<h) or min(x,y,w-x,h-y)>=self.SCAN_EDGE_BLIND:return None
+        return x,y
 
     def _resolve_point(self,x,y,sid,result,simulated):
         """One exact game point -> a single prop part, a room surface, or a miss."""
