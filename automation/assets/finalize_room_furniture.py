@@ -22,12 +22,18 @@ def image(surface):
     rgb=np.clip(a.astype('f4')/np.maximum(alpha[:,:,None]/255.,1e-8),0,255).astype('uint8')
     return np.dstack((rgb,alpha))
 
-def main():
+def main(root=None,kinds=None):
+    global ROOT
+    if root is not None:ROOT=Path(root).resolve()
     os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
-    pygame.init();pygame.display.set_mode((320,320));renderer=RoomMeshes((320,320))
-    specs=json.loads((ROOT/'authoring_specs.json').read_text());catalog=dict(schema='shared-props-1',units='metres, Y up',props={})
+    pygame.init();pygame.display.set_mode((320,320));renderer=RoomMeshes((320,320));renderer.shadow_strength=0.
+    specs=json.loads((ROOT/'authoring_specs.json').read_text())
+    catalog=(json.loads((ROOT/'catalog.json').read_text()) if kinds is not None else dict(schema='shared-props-1',units='metres, Y up',props={}))
+    if kinds is not None:specs={k:v for k,v in specs.items() if k in kinds}
     local=copy.deepcopy(specs)
-    for spec in local.values():spec['model_3d']=str(ROOT/spec['model_3d'])
+    for spec in local.values():
+        for key in ('model_3d','damaged_model_3d'):
+            if key in spec:spec[key]=str(ROOT/spec[key])
     renderer.definitions=local
     try:
         with patch('content.games.home_room_meshes.active_prop_lights',return_value=[]):
@@ -70,14 +76,33 @@ def main():
                         return image(renderer.render(objects,S(bodies={}),vp,eye,forward,np.full((320,320),np.inf,dtype='f4'),update_hit_shapes=False))
                     Image.fromarray(render(original)).save(target/'preview.png')
                     raw={p:render([r for r in original if r[1]==p]) for p in parts}
+                    damaged_raw={}
+                    if base.get('damaged_model_3d'):
+                        damaged=renderer.model(kind,True)
+                        renderer.models[(kind,False)]=damaged
+                        try:
+                            for obj in objects:obj.damage_model.depleted=True
+                            for part in base.get('damaged_parts',parts):
+                                saved=damaged.draws
+                                try:
+                                    damaged.draws=[r for r in saved if r[1]==part]
+                                    damaged_raw[part]=render(original)
+                                finally:damaged.draws=saved
+                        finally:
+                            renderer.models[(kind,False)]=model
+                            for obj in objects:obj.damage_model.depleted=False
                     union=np.maximum.reduce([im[:,:,3] for im in raw.values()]);yy,xx=np.where(union>8)
                     x0=max(0,int(xx.min())-2);y0=max(0,int(yy.min())-2);x1=min(320,int(xx.max())+3);y1=min(320,int(yy.max())+3)
                     spec['crop']=[x0,y0,x1-x0,y1-y0]
                     for p,names in parts.items():
                         value=spec['parts'][p];im=raw[p][y0:y1,x0:x1];Image.fromarray(im).save(target/(p+'.png'))
-                        polys=mask_polygons((im[:,:,3]>=128).astype('uint8'));assert polys,(kind,view,p,'empty shape')
+                        if p in damaged_raw:
+                            Image.fromarray(damaged_raw[p][y0:y1,x0:x1]).save(target/(p+'_damaged.png'))
+                            value['damaged_sprite']=str((target/(p+'_damaged.png')).relative_to(ROOT))
+                        alpha_limit=8 if value['material']=='glass' else 128
+                        polys=mask_polygons((im[:,:,3]>=alpha_limit).astype('uint8'));assert polys,(kind,view,p,'empty shape')
                         value.update(sprite=str((target/(p+'.png')).relative_to(ROOT)),layer=list(parts).index(p),
-                            polygons=[[[float(x/im.shape[1]),float(y/im.shape[0])] for x,y in poly] for poly in polys],fragments=[])
+                            polygons=[[[float(x/im.shape[1]),float(y/im.shape[0])] for x,y in poly] for poly in polys],fragments=[],intact_fragments=[])
                         for i,name in enumerate(names):
                             frag=copy.deepcopy(records[name]);pos=np.array(frag['position'])-root_center
                             px=160+pos@right*320/span;py=160-pos@up*320/span
@@ -87,16 +112,37 @@ def main():
                             tile=np.zeros((radius*2+1,radius*2+1,4),'uint8');a,b=max(0,cx-radius),max(0,cy-radius);c,d=min(320,cx+radius+1),min(320,cy+radius+1)
                             tile[b-cy+radius:d-cy+radius,a-cx+radius:c-cx+radius]=node_image[b:d,a:c]
                             path=target/(p+'_piece_'+str(i).zfill(3)+'.png');Image.fromarray(tile).save(path)
-                            frag.update(sprite=str(path.relative_to(ROOT)),pixel_center=[px/320,py/320]);value['fragments'].append(frag)
+                            frag.update(sprite=str(path.relative_to(ROOT)),pixel_center=[px/320,py/320])
+                            intact=copy.deepcopy(frag)
+                            if base.get('broken_use_damaged_materials'):
+                                intact_path=target/(p+'_intact_piece_'+str(i).zfill(3)+'.png')
+                                Image.fromarray(tile).save(intact_path);intact['sprite']=str(intact_path.relative_to(ROOT))
+                                dm=renderer.model(kind,True);saved=dm.draws
+                                renderer.models[(kind,False)]=dm
+                                try:
+                                    dm.draws=[r for r in saved if r[0]==name]
+                                    for obj in objects:obj.damage_model.depleted=True
+                                    broken=render(original)
+                                finally:
+                                    dm.draws=saved;renderer.models[(kind,False)]=model
+                                    for obj in objects:obj.damage_model.depleted=False
+                                tile[:]=0
+                                tile[b-cy+radius:d-cy+radius,a-cx+radius:c-cx+radius]=broken[b:d,a:c]
+                                Image.fromarray(tile).save(path)
+                            value['fragments'].append(frag);value['intact_fragments'].append(intact)
                         value['shard_cluster_size']=len(value['fragments']) if value['material']=='fabric' else 1
                         value['mass_kg']=.25 if value['material']=='fabric' else 1.
                         if 'rug' in kind:value['settle_on_damage']=True
-                        value['intact_fragments']=copy.deepcopy(value['fragments'])
+
                     (target/'definition.json').write_text(json.dumps(spec,indent=2));variants[view]=spec
                 model.draws=original;spec=copy.deepcopy(variants['iso_left']);spec['views']=variants;catalog['props'][kind]=spec
                 print('Baked furnishing',kind,len(parts),'parts',flush=True)
         (ROOT/'catalog.json').write_text(json.dumps(catalog,separators=(',',':'),ensure_ascii=False))
-        bake(ROOT)
+        bake(ROOT,kinds=kinds)
     finally:renderer.close();pygame.quit()
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root',type=Path);parser.add_argument('--kinds',nargs='+')
+    args=parser.parse_args();main(args.root,args.kinds)

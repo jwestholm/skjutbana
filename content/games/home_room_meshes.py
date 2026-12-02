@@ -47,15 +47,32 @@ class RoomMeshes:
 uniform sampler2D albedo,scene_depth;uniform vec4 color;
 uniform vec3 emission,eye,forward;uniform int id_mode;uniform float object_id,camera_floor;
 uniform vec2 surface_material;
+uniform sampler2D pbr_normal,pbr_mr,pbr_ao,pbr_emissive;
+uniform vec4 pbr_flags;uniform float pbr_normal_scale,pbr_ao_strength;uniform int pbr_emissive_on;uniform float pbr_alpha_cutoff;uniform int pbr_alpha_mode;
 uniform sampler2DArray detail_diff,detail_nor,detail_rough;uniform int detail_layer;uniform vec4 detail;uniform float detail_mean;uniform mat4 model,model_inv;
 uniform int lamp_count;uniform vec3 lamp_positions[8];
 in vec3 wp,wn;in vec2 texcoord;out vec4 frag;
 '''+SHADOW_GLSL+'''
-void main(){vec4 c=texture(albedo,texcoord)*color;if(c.a<.005)discard;
+vec3 mapped_normal(vec3 n){
+ vec2 a=dFdx(texcoord),b=dFdy(texcoord);float det=a.x*b.y-a.y*b.x;
+ if(abs(det)<1.e-8)return n;
+ vec3 dx=dFdx(wp),dy=dFdy(wp);
+ vec3 t=(dx*b.y-dy*a.y)/det;t-=n*dot(n,t);
+ if(dot(t,t)<1.e-10)return n;t=normalize(t);
+ vec3 raw_b=(-dx*b.x+dy*a.x)/det;
+ vec3 bt=cross(n,t)*(dot(cross(n,t),raw_b)<0.?-1.:1.);
+ vec3 local=texture(pbr_normal,texcoord).xyz*2.-1.;local.xy*=pbr_normal_scale;
+ return normalize(mat3(t,bt,n)*local);}
+void main(){vec4 texel=texture(albedo,texcoord);
+vec4 c=texel*color;if(pbr_alpha_mode==0)c.a=1.;
+if(c.a<pbr_alpha_cutoff)discard;
+if(pbr_alpha_mode==1)c.a=1.;
 float depth=dot(wp-eye,forward);float fixed_depth=texelFetch(scene_depth,ivec2(gl_FragCoord.xy),0).r;
 if(depth>fixed_depth+.012)discard;
 if(id_mode!=0){frag=vec4(object_id,0,0,1);return;}
+if(pbr_flags.w>.5)c.rgb=pow(max(texel.rgb,vec3(0.)),vec3(2.2))*color.rgb;
 vec3 n=normalize(wn);if(!gl_FrontFacing)n=-n;
+if(pbr_flags.x>.5)n=mapped_normal(n);
 if(c.a<.999){float rim=pow(1.-abs(dot(n,normalize(eye-wp))),5.);frag=vec4(mix(c.rgb,vec3(.95),rim*.35),min(1.,c.a+rim*.15));return;}
 // Target materials: light enough that even the side facing away from the key light
 // (light ~.62) stays camera-visible. Hue first (dark wood -> light ash), then whiten.
@@ -85,14 +102,17 @@ if(object_id>.5&&camera_floor>0.){
   if(have<need)c.rgb=mix(c.rgb,pastel,clamp((need-have)/max(top-have,1.),0.,1.));}}
 float key=max(dot(n,normalize(vec3(-.8,1.,.35))),0.);
 // Rooms are full of bounce light: generous ambient, softer key.
-vec3 light=vec3(.58+.40*key+.10*max(n.y,0.));
+float ao=pbr_flags.z>.5?mix(1.,texture(pbr_ao,texcoord).r,pbr_ao_strength):1.;
+vec3 light=vec3(.58*ao+.40*key+.10*max(n.y,0.));
 for(int i=0;i<lamp_count;i++){vec3 d=lamp_positions[i]-wp;float r=length(d);light+=vec3(1.,.72,.43)*max(dot(n,normalize(d)),.1)*.35/(1.+r*r);}
-float roughness=clamp(surface_material.x*rough_mod,.15,1.);float metal=surface_material.y;
+vec2 rm=pbr_flags.y>.5?texture(pbr_mr,texcoord).gb:vec2(1.);
+float roughness=clamp(surface_material.x*rough_mod*rm.x,.15,1.);float metal=surface_material.y*rm.y;
 vec3 half_dir=normalize(normalize(vec3(-.8,1.,.35))+normalize(eye-wp));
 float highlight=pow(max(dot(n,half_dir),0.),mix(100.,4.,roughness));
 vec3 sheen=mix(vec3(.035),c.rgb,metal)*highlight*.35;
 light*=1.-.6*shadow_at(wp,n)*smoothstep(.2,.55,dot(n,light_dir));
-vec3 lin=clamp(c.rgb*light+sheen+emission,0.,1.);
+vec3 glow=pbr_emissive_on!=0?pow(texture(pbr_emissive,texcoord).rgb,vec3(2.2)):vec3(1.);
+vec3 lin=clamp(c.rgb*light+sheen+emission*glow,0.,1.);
 // Camera floor: a hole only shows where enough light is projected behind it, and the
 // camera sees mostly green (colorsafe.camera_level = 16R+115G+35B+37 in linear light).
 // Lift too-dark TARGET surfaces toward white until that level is reached.
@@ -109,6 +129,9 @@ frag=vec4(pow(lin,vec3(1./2.2)),c.a);}
 '''
         self.program=self.ctx.program(vertex_shader=VERT,fragment_shader=fragment)
         self.program['albedo']=0;self.program['scene_depth']=1;self.program['shadow_map']=2
+        for unit,name in enumerate(('pbr_normal','pbr_mr','pbr_ao','pbr_emissive'),6):self.program[name]=unit
+        # Keep sampler targets on distinct units even without the optional /data cache.
+        self.program['detail_diff']=3;self.program['detail_nor']=4;self.program['detail_rough']=5
         self._load_detail()
         # Depth-only shadow casters; transparent/cut-out texels do not cast.
         self.shadow_program=self.ctx.program(vertex_shader=VERT,fragment_shader='''#version 330
@@ -148,7 +171,7 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
         self.smooth_fbo=self.ctx.framebuffer([self.smooth_color],self.smooth_depth)
         self.ids=self.ctx.texture(size,1,dtype='f4');self.id_fbo=self.ctx.framebuffer([self.ids],self.depth)
         self.fixed=self.ctx.texture(size,1,dtype='f4');self.fixed.filter=(moderngl.NEAREST,moderngl.NEAREST)
-        self.models={};self.triangles={};self.definitions={};self.last_key=None;self.image=None
+        self._pbr_maps={};self.models={};self.triangles={};self.definitions={};self.last_key=None;self.image=None
 
     def definition(self,kind):
         # prop_definition deliberately returns a deep caller-owned copy. Keep
@@ -160,7 +183,8 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
         key=(kind,damaged)
         if key not in self.models:
             spec=self.definition(kind);path=spec['damaged_model_3d'] if damaged else spec['model_3d']
-            model=self.models[key]=self.PropModel(self.ctx,self.program,ASSET_ROOT/path)
+            model=self.models[key]=self.PropModel(self.ctx,self.program,ASSET_ROOT/path,load_pbr=True)
+            self._pbr_maps.update(model.surface_maps)
             draw_vaos={vao.glo for _,_,vao,_,_,_ in model.draws}
             # Floor coverings (rugs, mats) lie flat: they must not outline themselves.
             rest=np.concatenate([tri.reshape(-1,3)@model.rest[name][:3,:3].T+model.rest[name][:3,3] for name,tri in model.triangles.items()])
@@ -265,7 +289,7 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
             source=object_sources.get(body.metadata.get('object_id'))
             tints=source.metadata.get('room_part_tints',{}) if source else {}
             for name,matrix in fragment_transforms(body):
-                model=self.model(kind)
+                model=self.model(kind,bool(self.definition(kind).get('broken_use_damaged_materials')))
                 if name not in model.node_part:model=self.model(kind,True)
                 for node,part,vao,tex,color,emission in model.draws:
                     if node==name:
@@ -290,7 +314,18 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
         self.shadow_depth.use(2)
         def draw(record):
             matrix,vao,tex,color,emission,identity,material,kind=record
-            detail=DETAIL.get(kind) if self.detail_textures else None
+            maps=self._pbr_maps.get(vao.glo,{})
+            # UV-authored PBR replaces triplanar fallback, rather than double-texturing.
+            detail=DETAIL.get(kind) if self.detail_textures and not maps.get('albedo_srgb') else None
+            flags=tuple(float(maps.get(k) is not None) for k in ('normal','mr','ao'))+(float(maps.get('albedo_srgb',False)),)
+            self.program['pbr_flags'].value=flags
+            self.program['pbr_normal_scale'].value=maps.get('normal_scale',1.)
+            self.program['pbr_ao_strength'].value=maps.get('ao_strength',1.)
+            self.program['pbr_emissive_on'].value=int(maps.get('emissive') is not None)
+            self.program['pbr_alpha_cutoff'].value=maps.get('alpha_cutoff',.005)
+            self.program['pbr_alpha_mode'].value=maps.get('alpha_mode',2)
+            for unit,key in enumerate(('normal','mr','ao','emissive'),6):
+                (maps.get(key) or tex).use(unit)
             self.program['detail_layer'].value=detail[0] if detail else -1
             if detail:
                 self.program['detail'].value=detail[1:];self.program['detail_mean'].value=self.detail_means[detail[0]]
@@ -298,6 +333,7 @@ float s=shadow_at(p,n)*.55*smoothstep(.3,.75,dot(n,light_dir));if(s<.004)discard
             self.program['model'].write(np.asarray(matrix,'f4').T.tobytes());self.program['color'].value=color
             self.program['emission'].value=emission;self.program['object_id'].value=identity
             self.program['surface_material'].value=material
+            self.program['camera_floor'].value=(self.camera_floor if identity and not code_to_obj[identity].damage_model.depleted else 0.)
             tex.use(0);vao.render()
         self.ctx.enable(moderngl.DEPTH_TEST)
         self.smooth_fbo.use();self.smooth_fbo.depth_mask=True;self.smooth_fbo.clear(0,0,0,0,depth=1)

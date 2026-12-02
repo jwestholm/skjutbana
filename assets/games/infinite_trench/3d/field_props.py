@@ -94,7 +94,7 @@ class FrozenPropPart:
 
 class PropModel:
     """GPU geometry and immutable exact triangles, shared by all instances."""
-    def __init__(self,ctx,program,path):
+    def __init__(self,ctx,program,path,*,load_pbr=False):
         doc=GLBDocument(path);gl=doc.json;nodes=gl['nodes'];parents={}
         for i,n in enumerate(nodes):
             for child in n.get('children',[]):parents[child]=i
@@ -105,7 +105,16 @@ class PropModel:
                     _compose(n.get('translation',(0,0,0)),n.get('rotation',(0,0,0,1)),n.get('scale',(1,1,1))))
                 matrices[i]=matrix(parents[i])@local if i in parents else local
             return matrices[i]
-        textures={};self.draws=[];self.triangles={};self.node_part={};self.rest={};self.resources=[];self.surface_materials={}
+        textures={};self.draws=[];self.triangles={};self.node_part={};self.rest={};self.resources=[];self.surface_materials={};self.surface_maps={}
+        def texture(info):
+            if not info or info.get('texCoord',0)!=0:
+                return None  # Geometry currently supplies TEXCOORD_0 only.
+            index=info['index']
+            if index not in textures:
+                im=Image.open(io.BytesIO(doc.image_bytes(gl['textures'][index]['source']))).convert('RGBA')
+                tex=ctx.texture(im.size,4,im.tobytes());tex.build_mipmaps()
+                textures[index]=tex;self.resources.append(tex)
+            return textures[index]
         for ni,n in enumerate(nodes):
             if 'mesh' not in n:continue
             name=n['name'];part=n.get('extras',{}).get('prop_part')
@@ -127,6 +136,17 @@ class PropModel:
                 vb=ctx.buffer(np.column_stack((pos,normal,uv)).astype('f4').tobytes());ib=ctx.buffer(indices.tobytes())
                 vao=ctx.vertex_array(program,[(vb,'3f 3f 2f','position','normal','uv')],ib)
                 self.surface_materials[vao.glo]=(float(pbr.get('roughnessFactor',1.)),float(pbr.get('metallicFactor',1.)))
+                if load_pbr:
+                    self.surface_maps[vao.glo]=dict(
+                        normal=texture(material.get('normalTexture')),
+                        normal_scale=float(material.get('normalTexture',{}).get('scale',1.)),
+                        mr=texture(pbr.get('metallicRoughnessTexture')),
+                        ao=texture(material.get('occlusionTexture')),
+                        ao_strength=float(material.get('occlusionTexture',{}).get('strength',1.)),
+                        emissive=texture(material.get('emissiveTexture')),
+                        albedo_srgb=image_index is not None,
+                        alpha_mode={'OPAQUE':0,'MASK':1,'BLEND':2}.get(material.get('alphaMode','OPAQUE'),2),
+                        alpha_cutoff=float(material.get('alphaCutoff',.5)) if material.get('alphaMode')=='MASK' else .005)
                 self.resources.extend((vb,ib,vao));self.draws.append((name,part,vao,textures[image_index],color,tuple(emission)))
                 self.triangles.setdefault(name,[]).append(pos[indices].reshape(-1,3,3))
         self.triangles={k:np.concatenate(v) for k,v in self.triangles.items()}
