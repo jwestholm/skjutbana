@@ -231,6 +231,43 @@ def main():
         assert wm[(150.0, 150.0)]["peak"] < 0.1 <= wm[(250.0, 150.0)]["peak"], wm
         nul = {tuple(w["game_xy"]): w for w in a.results[-2]["watch"]}          # the null control (no shot)
         assert all(w["peak"] < 0.1 for w in nul.values()), nul
+        # Shots a game decided without a pass (illum_wants_measure False) leave their holes out of the reference.
+        # Live 2026-12-02: four skipped object hits + one new hole -> the capped list (3) held only old holes and
+        # a real hit became MISS. Their object-path positions are remembered and dropped until a full pass.
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        run(a, "reference", 300.0)
+        run(a, "reference_check", 310.0)
+        old = [(60, 60), (120, 220), (300, 60), (340, 240)]
+        game = S(illum_wants_measure=lambda peak: False, illum_settle_s=0.01)
+        with patch.object(ia, "_game", return_value=game), patch("src.engine.board_audit._unresolved_shot", return_value=False):
+            for k, (x, y) in enumerate(old):
+                peak = 320.0 + k
+                a.objects[round(peak, 3)] = dict(shapes=[], status="PHYSICAL_HIT", object_id="o", shot_id=k, hole=[x + 0.4, y - 0.3])
+                a.pending.append(dict(peak_ts=peak))
+                a._maybe_start("scan", VP, peak + 1.0)
+                assert a.results[-1]["kind"] == "skipped" and a.state == "idle", a.results[-1]
+        assert len(a.decided_holes) == 4, a.decided_holes
+        r = run(a, "measure", 330.0, dots=old + [(250, 180)])
+        assert r["decided_dropped"] == 4 and r["n_holes"] == 1, r
+        assert abs(r["holes"][0]["x"] - 250) < 1 and abs(r["holes"][0]["y"] - 180) < 1, r
+        assert not a.decided_holes, a.decided_holes                           # absorbed by the full pass
+        r = run(a, "measure", 340.0, dots=old + [(250, 180)])
+        assert r["n_holes"] == 0 and "decided_dropped" not in r, r
+        # An invalid pass (too few lit frames, e.g. camera frames dropped under load) must not overwrite the
+        # reference: live 2026-12-02 the next pass then reported 7 false holes.
+        a = ia.IllumAssist()
+        a.ref_crop = (0, 0, W, H)
+        run(a, "reference", 400.0)
+        run(a, "reference_check", 410.0)
+        ref_before = a.ref.copy()
+        a._process(dict(kind="measure", mode="scan", vp=VP, t0=420.0, peak_ts=420.0),
+                   scan_frames(np.random.default_rng(420), 420.0, dots=[(250, 180)])[::5])
+        r = a.results[-1]
+        assert not r["valid"] and r["min_lit_frames"] < ia.MIN_LIT_FRAMES, r
+        assert np.array_equal(a.ref, ref_before), "invalid pass changed the reference"
+        r = run(a, "measure", 430.0, dots=[(250, 180)])
+        assert r["valid"] and r["n_holes"] == 1 and abs(r["holes"][0]["x"] - 250) < 1, r   # still new, still found
         # too few frames -> error, never a hole
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)

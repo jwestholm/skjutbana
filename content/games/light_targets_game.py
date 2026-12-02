@@ -494,11 +494,14 @@ class LightTargetsGame:
             except Exception:busy=False
             if busy and now<wait['deadline']+self.SCAN_EXTRA_S:return
         self._scan_wait=None
-        holes=[h['game_xy'] for h in (found or {}).get('holes') or [] if h.get('game_xy')] if found and found.get('valid') and not found.get('error') else []
+        valid=bool(found and found.get('valid') and not found.get('error'))
+        holes=[h['game_xy'] for h in (found or {}).get('holes') or [] if h.get('game_xy')] if valid else []
         holes=[h for h in holes if all((h[0]-k[0])**2+(h[1]-k[1])**2>36 for k in self._known_holes)]
-        result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=bool(found and found.get('valid'))))
+        result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=valid))
         if not holes:
-            outcome=wait['outcome'] if found is None else 'MISS'
+            # Only a valid pass that saw no new hole is a miss; a missing or invalid pass proves nothing
+            # (live 2026-12-02: 2 lit frames under load -> a rug hit was called MISS).
+            outcome='MISS' if valid else wait['outcome']
             self._finish(outcome,wait['sid'],result,wait['hypothesis']);return
         x,y=holes[0]
         self._resolve_point(x,y,wait['sid'],result,simulated=False)

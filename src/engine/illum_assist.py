@@ -39,6 +39,7 @@ SETTLE_AFTER_PEAK_S = 0.8
 QUIET_FOR_REFERENCE_S = 2.0
 RECOVERY_S = 0.4
 DECISION_WAIT_S = 4.0     # max wait for a game's illum_wants_measure decision
+DECIDED_R = 14.0          # camera px: a scan hole this close to a hole decided without a pass is that hole
 TOP_K = 3
 # Minimum blob mass (sum of relative darkening).  2026-11-26 live run scan2: projected test holes 3.7-9.7 (p10-p90),
 # residue at earlier holes after a reference update <= 0.7 (area 2-6 px) -> 15/20 audio-only controls "found" a hole
@@ -107,6 +108,7 @@ class IllumAssist:
         self.pending: list[dict] = []     # shots waiting for a measurement
         self.candidates: dict = {}        # peak_ts -> camera xy list
         self.objects: dict = {}           # peak_ts -> {shapes, status, object_id} from physical.object_result
+        self.decided_holes: list = []     # camera xy of holes a game decided without a pass (not in the reference yet)
         self.results: list[dict] = []
         self.last_peak = 0.0
         self.seq = 0                      # number of results recorded so far (results_since)
@@ -152,6 +154,7 @@ class IllumAssist:
             with self._lock:
                 self.candidates.setdefault(round(float(peak), 3), pts)
         if ev == "physical.object_result" and peak and not d.get("paired_follower_of"):
+            hyp = (d.get("hypotheses") or [{}])[0] or {}
             shapes = []
             for o in d.get("per_object") or []:
                 oid = o.get("object_id")
@@ -160,7 +163,8 @@ class IllumAssist:
                 shapes.append(dict(object_id=oid, aabb=list(o["game_aabb"]), shape=o.get("shape")))
             with self._lock:
                 self.objects[round(float(peak), 3)] = dict(shapes=shapes, status=d.get("status"),
-                                                            object_id=d.get("object_id"), shot_id=d.get("shot_id"))
+                                                            object_id=d.get("object_id"), shot_id=d.get("shot_id"),
+                                                            hole=hyp.get("camera_xy") if d.get("status") == "PHYSICAL_HIT" else None)
 
     # ------------------------------------------------------------------ main-thread driver (last step before flip)
     def results_since(self, seq: int) -> tuple[int, list[dict]]:
@@ -186,6 +190,7 @@ class IllumAssist:
         self.gen += 1
         self.ref, self.ref_crop, self.ref_checked = None, None, False
         self.pending.clear()
+        self.decided_holes = []
         if self.state == "pass":
             self.state, self.frames = "idle", []
         _GY.clear()          # camera->game maps are rebuilt from the current calibration
@@ -230,8 +235,9 @@ class IllumAssist:
             return
         # Optional game hook: a shot the game already decided needs no pass (the band only shows when it
         # decides something). None = not decided yet: wait, bounded. The opaque band makes the lit
-        # composite independent of game content, so a skipped pass leaves the reference valid; the hole
-        # reappears as "new" in the next pass and the game drops it as already decided.
+        # composite independent of game content, so a skipped pass leaves the reference valid; the skipped
+        # shot's hole (object-path position) is remembered and dropped from later passes until a full pass
+        # has put it into the reference.
         wants = getattr(_game(self._scene), "illum_wants_measure", None)
         if callable(wants):
             try:
@@ -242,7 +248,14 @@ class IllumAssist:
                 return
             if want is False:
                 with self._lock:
-                    self.results.append(dict(kind="skipped", mode=m, peak_ts=self.pending[0]["peak_ts"], ts=now))
+                    # Its hole is not in the reference: later passes must not report it as new (and, with
+                    # several skipped shots, must not push the real new hole out of the capped list).
+                    peak = self.pending[0]["peak_ts"]
+                    key = min(self.objects, key=lambda k: abs(k - peak), default=None)
+                    hole = (self.objects.get(key) or {}).get("hole") if key is not None and abs(key - peak) < 0.5 else None
+                    if hole:
+                        self.decided_holes.append((float(hole[0]), float(hole[1])))
+                    self.results.append(dict(kind="skipped", mode=m, peak_ts=peak, ts=now, hole=hole))
                     del self.results[:-500]
                     self.seq += 1
                 self.pending.clear()
@@ -432,6 +445,8 @@ class IllumAssist:
             out["min_lit_frames"] = n_used
             if info["kind"] == "reference":
                 self.ref, self.ref_crop = comp, crop
+                with self._lock:
+                    self.decided_holes = []                      # a fresh reference contains every hole
                 if getattr(self, "quick_ref", False) and n_used >= MIN_LIT_FRAMES:
                     self.ref_checked = True
                     out["quick"] = True
@@ -465,6 +480,13 @@ class IllumAssist:
                     _save(np.where(scope > 0, 128 + 400 * (1 - comp / np.maximum(self.ref, 1)), 0), info["kind"] + "_dark")
                 out["weak_blobs"] = sum(1 for hh in holes if hh["mass"] < MIN_MASS)
                 holes = [hh for hh in holes if hh["mass"] >= MIN_MASS]
+                with self._lock:
+                    decided = list(self.decided_holes)
+                if decided:
+                    keep = [hh for hh in holes if all((hh["x"] + x0 - a) ** 2 + (hh["y"] + y0 - b) ** 2 > DECIDED_R ** 2
+                                                      for a, b in decided)]
+                    out["decided_dropped"] = len(holes) - len(keep)
+                    holes = keep
                 out["n_holes"] = len(holes)                      # complete count (the list below is capped)
                 out["valid"] = bool(n_used >= MIN_LIT_FRAMES and diag.get("noise_mad", 0) <= MAX_NOISE_MAD)
                 holes = holes[:3]
@@ -496,7 +518,13 @@ class IllumAssist:
                     # the null control (no shot) must find nothing with enough light, otherwise check again
                     self.ref_checked = bool(out["valid"] and not out["n_holes"])
                 upd = lit if mask is None else (lit & mask)
-                self.ref = np.where(upd > 0, comp, self.ref).astype(np.float32)
+                if out["valid"]:
+                    # Live 2026-12-02: an invalid pass (2 lit frames under load) written into the reference made
+                    # the next pass report 7 false holes and the game awarded the wrong one.
+                    self.ref = np.where(upd > 0, comp, self.ref).astype(np.float32)
+                if decided and out.get("valid") and mask is None:
+                    with self._lock:                             # now in the reference (a full-area pass)
+                        self.decided_holes = [h for h in self.decided_holes if h not in decided]
         except Exception as exc:
             out["error"] = f"{type(exc).__name__}: {exc}"
         out["ms"] = round((time.perf_counter() - t) * 1000, 1)

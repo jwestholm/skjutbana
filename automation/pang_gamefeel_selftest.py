@@ -112,6 +112,16 @@ class Tests(unittest.TestCase):
         with patch.object(illum_assist,'results_since',return_value=(5,[])),patch.object(illum_assist,'working_on',return_value=True):
             g._poll_scan()
         self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'UNKNOWN')
+    def test_invalid_scan_is_not_a_miss(self):
+        # Live 2026-12-02: a pass with 2 lit frames (invalid) but the right hole -> the rug hit was called MISS.
+        from unittest.mock import patch
+        from src.engine.illum_assist import illum_assist
+        g=self.game;self.room('living');x,y=self.free_surface_point('wall')
+        g.phase='waiting';g.active_shot=11;g.active_peak=500.;g.used[0]=1
+        g._scan_wait=dict(sid=11,peak=500.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+        bad=dict(kind='measure',peak_ts=500.,valid=False,min_lit_frames=2,holes=[dict(game_xy=[x,y],mass=6.)])
+        with patch.object(illum_assist,'results_since',return_value=(6,[bad])):g._poll_scan()
+        self.assertEqual(g.last_outcome,'UNKNOWN');self.assertEqual(g.used[0],1)      # not counted, not a miss
     def test_scan_point_on_a_part_seam_goes_to_the_visible_part(self):
         g=self.game;self.room('bathroom');ids=g.art._meshes.id_buffer;h,w=ids.shape;found=None
         import numpy as np
