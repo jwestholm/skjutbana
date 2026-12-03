@@ -52,7 +52,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 kväll (dev c993b121). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 sen kväll (dev 22a3e321). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
@@ -209,6 +209,33 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Kedjereaktioner</td><td class="n">fallande saker skadar det de passerar (taklampa → hårfön 500 kr), taklampor faller hela, hyllor och bord tar med allt</td></tr>
   </table></div>
   <p class="note">Kvar: spelytans vänstra kant hamnar utanför papperet (hål vid x &lt; ~30 syns inte för kameran), ekotopp-följaren och den nya skanningen behöver riktiga skott. <code>evaluation_runs/pang_live_play3_20261202</code>, <code>pang_light_exp*_20261202</code>, <code>pang_color_exp*_20261202</code></p>
+</section>
+
+<section>
+  <h2>Hack och skanning, mätt utan att skjuta <small>2026-12-03 sen kväll, samma frö i alla körningar, granskat med Codex</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Körning</th><th>Kod</th><th>Ogiltiga skanningar</th><th>Hack under svepet (median)</th><th>Hack &gt; 150 ms</th><th>Smäll utan hål blir BOM</th></tr>
+    <tr><td class="name">S1</td><td>som i kväll</td><td class="n">13 av 19</td><td class="n">267 ms</td><td class="n">72</td><td class="n">0</td></tr>
+    <tr><td class="name">N1 / N2</td><td>PANG deklarerar: ingen gammal detektor, inga skuggmodeller</td><td class="n">6 av 16 / 7 av 18</td><td class="n">45 / 43 ms</td><td class="n">34 / 31</td><td class="n">1 / 1</td></tr>
+    <tr><td class="name">P1 / P2</td><td>+ färsk referens efter ogiltigt pass, randen pausar vid hack</td><td class="n"><b>1 av 16 / 1 av 19</b></td><td class="n">36 / 24 ms</td><td class="n">36 / 25</td><td class="n"><b>5 / 3</b></td></tr>
+  </table></div>
+  <ul>
+    <li><b>Nytt i motorn:</b> spelen deklarerar vilka detektorer de behöver, <code>detectors = {"legacy": …, "shadows": …}</code>, bredvid <code>hit_precision</code> och <code>illum_assist</code>. Spel som inte deklarerar något kör allt som förut.</li>
+    <li><b>Snabbare beräkning med identiskt resultat:</b> medianen av tre bilder (100 ms blir 6 ms) och formtester (10 gånger snabbare, 0 skillnader i 441 664 fall).</li>
+    <li><b>Frön:</b> med <code>SKJUTBANA_SEED</code> blir rum och mål desamma i varje körning, så att jämförelser går att upprepa.</li>
+    <li><b>CO2 över hela tavlan</b> (diagnostik, 18 nov): 4 av 15 rätt och 0 av 7 falska.
+      <ul>
+        <li>Av förlusterna var 5 snabbskott utan bilder efter skottet och 3 svaga hål som låg först men under kärngränsen.</li>
+        <li>Nattens omspelning saknar ljusgolvet som finns live. Det läggs till.</li>
+      </ul>
+    </li>
+    <li><b>Kvar:</b>
+      <ul>
+        <li>Hängningen före SKJUT! är inte återskapad. Spelet loggar nu alla spärrar om det står still i över 15 s.</li>
+        <li>Ett skott inom cirka 6 px från spelytans kant, där objektvägen inte ser något, blir BOM.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section>
