@@ -167,6 +167,15 @@ class ObjectPhysicalQuery:
             self._model_prepare(pre_frames[-3:])
         self.prepare_ms = (time.perf_counter() - started) * 1000
 
+    def _inside(self, shape, x, y):
+        """shape_contains with the shape's test prepared once per query (shapes are frozen for its lifetime)."""
+        from src.engine.game_objects.geometry import _contains_fn
+        cache = self.__dict__.setdefault('_shape_tests', {})
+        fn = cache.get(id(shape))
+        if fn is None or fn[0] is not shape:
+            fn = cache[id(shape)] = (shape, _contains_fn(shape))
+        return fn[1](float(x), float(y))
+
     def _model_prepare(self, pre_frames):
         """SHADOW only (SKJUTBANA_OBJECT_DENSE_MODEL): per-region PRE crops for the candidate-peak model."""
         self.model_tiles = []
@@ -590,7 +599,7 @@ class ObjectPhysicalQuery:
                     original=next((r for r in self.game_regions if r.object_id==region.object_id),None)
                     shape=(original.metadata.get('v250_object_snapshot',{}).get('shape') if original else None)
                     if game_xy is not None and shape:
-                        exact=shape_contains(shape,*game_xy)
+                        exact=self._inside(shape,*game_xy)
                     elif self.object_hit_requested and game_xy is not None and original is not None:
                         # Plain HitRegion has rectangular semantics. Context
                         # margin never enters this exact game-space membership.
@@ -671,7 +680,7 @@ class ObjectPhysicalQuery:
                 for region in self.regions:
                     original = next((r for r in self.game_regions if r.object_id == region.object_id), None)
                     shape = (original.metadata.get('v250_object_snapshot', {}).get('shape') if original else None)
-                    if g is not None and shape and shape_contains(shape, *g):
+                    if g is not None and shape and self._inside(shape, *g):
                         inside.append(region.object_id)
                 cands.append(dict(p=float(p), s=float(s), cx=float(cx), cy=float(cy),
                                   game_xy=None if g is None else [float(g[0]), float(g[1])], inside=inside))
@@ -739,7 +748,7 @@ class ObjectPhysicalQuery:
                 continue
             shape = original.metadata.get('v250_object_snapshot', {}).get('shape')
             if shape:
-                ok = shape_contains(shape, *game_xy)
+                ok = self._inside(shape, *game_xy)
             else:
                 gx, gy = game_xy
                 ok = original.x <= gx < original.x + original.width and original.y <= gy < original.y + original.height
@@ -942,7 +951,7 @@ class ObjectPhysicalQuery:
             shape = (original.metadata.get('v250_object_snapshot', {}).get('shape') if original else None)
             exact = None
             if game_xy is not None and shape:
-                exact = shape_contains(shape, *game_xy)
+                exact = self._inside(shape, *game_xy)
             elif game_xy is not None and original is not None:
                 gx, gy = game_xy
                 exact = (original.x <= gx < original.x + original.width and original.y <= gy < original.y + original.height)

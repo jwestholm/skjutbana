@@ -244,26 +244,41 @@ def shape_contains(snapshot: Mapping[str, Any], x: float, y: float) -> bool:
     With ``touch_radius`` > 0 in the snapshot (opt-in edge rule) the test is "does a disc of that radius
     around (x, y) touch the shape": the centre or any of 24 points on its rim inside.
     """
+    return _contains_fn(snapshot)(float(x), float(y))
+
+
+def _contains_fn(snapshot: Mapping[str, Any]):
+    """The membership test of a snapshot, prepared once per call: polygon points are converted once (not once per
+    touch-rim point and union part) and a bounding box rejects far points before the Python edge walk. Results are
+    identical to the edge walk alone (live 2026-12-03: these tests stalled the main loop ~0.5 s per shot in PANG)."""
     r = _finite(snapshot.get("touch_radius")) if snapshot.get("touch_radius") is not None else 0.0
     if r > 0.0:
-        base = {k: v for k, v in snapshot.items() if k != "touch_radius"}
-        px, py = float(x), float(y)
-        return shape_contains(base, px, py) or any(shape_contains(base, px + r * c, py + r * s)
-                                                    for c, s in _TOUCH_DIRS)
+        base = _contains_fn({k: v for k, v in snapshot.items() if k != "touch_radius"})
+        return lambda px, py: base(px, py) or any(base(px + r * c, py + r * s) for c, s in _TOUCH_DIRS)
     kind = str(snapshot.get("kind", "rect")).lower()
-    px = float(x)
-    py = float(y)
-
     if kind == 'union':
-        return any(shape_contains(p,px,py) for p in snapshot.get('parts',())[:MAX_UNION_PARTS] if p.get('kind')!='union')
-
+        parts = [_contains_fn(p) for p in snapshot.get('parts', ())[:MAX_UNION_PARTS] if p.get('kind') != 'union']
+        return lambda px, py: any(f(px, py) for f in parts)
     if kind == "polygon":
         try:
             pts = tuple((float(p[0]), float(p[1])) for p in snapshot.get("points", ()))
         except Exception:
-            return False
-        return _point_in_polygon(px, py, pts)
+            return lambda px, py: False
+        if len(pts) < 3:
+            return lambda px, py: False
+        # _point_in_polygon is True on an edge within its 1e-7 tolerances: a point that far from the polygon can
+        # be at most 1.5e-7/L from an edge of length L (and 1e-7 from a vertex), so pad the box by that reach.
+        lmin = min((math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) for i in range(len(pts))
+                    if (pts[i][0] - pts[i - 1][0]) ** 2 + (pts[i][1] - pts[i - 1][1]) ** 2 > 1e-20), default=1.0)
+        m = max(1e-7, 1.5e-7 / max(lmin, 1e-12)) + 1e-9
+        xs = [q[0] for q in pts]
+        ys = [q[1] for q in pts]
+        x0, x1, y0, y1 = min(xs) - m, max(xs) + m, min(ys) - m, max(ys) + m
+        return lambda px, py: x0 <= px <= x1 and y0 <= py <= y1 and _point_in_polygon(px, py, pts)
+    return lambda px, py: _contains_basic(snapshot, kind, px, py)
 
+
+def _contains_basic(snapshot: Mapping[str, Any], kind: str, px: float, py: float) -> bool:
     bounds = shape_bounds(snapshot)
     if bounds is None:
         return False
