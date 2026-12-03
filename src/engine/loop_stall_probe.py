@@ -138,7 +138,18 @@ class _Probe:
                 with self._lock:
                     if self.iter_no == it and self.cpu_start is None:
                         self.cpu_start = cpu
-            frames = sys._current_frames()
+            stack, other = self._sample_stacks()
+            with self._lock:
+                if self.iter_no == it and self.t0 is not None and len(self.samples) < 200:
+                    self.samples.append(dict(t=age, t_ms=round(age * 1000, 1), main=stack, other=other))
+
+
+    def _sample_stacks(self):
+        """Stack strings of every thread. Frame objects never outlive this call: a frame kept by the sampler keeps
+        its locals alive - e.g. display_floor's screen buffer, leaving the display surface locked ("Surfaces must
+        not be locked during blit" crashed two measurement runs on 2026-12-03)."""
+        frames = sys._current_frames()
+        try:
             names = {t.ident: t.name for t in threading.enumerate()}
             main = frames.get(self.main_ident)
             other = {}
@@ -152,10 +163,10 @@ class _Probe:
             stack = ([f"{os.path.relpath(f.filename) if 'skjutbana' in f.filename else os.path.basename(f.filename)}"
                       f":{f.lineno}:{f.name}" for f in traceback.extract_stack(main, limit=40)][-14:]
                      if main is not None else [])
-            with self._lock:
-                if self.iter_no == it and self.t0 is not None and len(self.samples) < 200:
-                    self.samples.append(dict(t=age, t_ms=round(age * 1000, 1), main=stack, other=other))
-
+            return stack, other
+        finally:
+            frames = main = fr = None
+            del frames, main, fr
 
 _PROBE: _Probe | None = None
 
