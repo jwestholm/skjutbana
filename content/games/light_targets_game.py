@@ -801,7 +801,7 @@ class LightTargetsGame:
         try:
             from src.engine.illum_assist import illum_assist
             return illum_assist.ref is not None and bool(illum_assist.ref_checked)
-        except Exception:return True
+        except Exception:return False      # fail closed (Codex 2026-12-03); SCAN_READY_MAX_S still bounds SKJUT!
 
     def _sound_holdoff_active(self):
         """Never show SKJUT! while our own crash sound still blocks shot input (a real shot would be dropped)."""

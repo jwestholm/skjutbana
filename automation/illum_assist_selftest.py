@@ -309,7 +309,7 @@ def main():
         a._process(dict(kind="measure", mode="scan", vp=VP, t0=620.0, peak_ts=620.0, _draws=draws), fr)
         r = a.results[-1]
         assert r["n_holes"] == 0 and r["max_draw_gap_ms"] < 100, r     # no false holes (rows the band skipped
-        assert not r["valid"] and a._fresh_ref_needed, r                 # invalid -> fresh reference before SKJUT!
+        assert not r["valid"] and a._fresh_ref_needed == a.gen, r        # invalid -> fresh reference before SKJUT!
         #                                                                after the stall make it invalid -> UNKNOWN)
         b = ia.IllumAssist()
         b.ref_crop = (0, 0, W, H)
@@ -371,10 +371,40 @@ def main():
         c.ref_crop = (0, 0, W, H)
         run(c, "reference", 700.0)
         run(c, "reference_check", 710.0)
-        assert not getattr(c, "_fresh_ref_needed", False)
+        assert getattr(c, "_fresh_ref_needed", None) is None
         c._process(dict(kind="measure", mode="scan", vp=VP, t0=720.0, peak_ts=720.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=720.0)] * 2)       # too few frames -> error
-        assert "error" in c.results[-1] and c._fresh_ref_needed, c.results[-1]
+        assert "error" in c.results[-1] and c._fresh_ref_needed == c.gen, c.results[-1]
+        # coverage (Codex 2026-12-03): upper half well lit, lower half never lit -> NOT valid (no MISS from it)
+        d = ia.IllumAssist()
+        d.ref_crop = (0, 0, W, H)
+        run(d, "reference", 800.0)
+        run(d, "reference_check", 810.0)
+        half = paused_frames(np.random.default_rng(820), 820.0)[0][:int(0.5 * ia.SCAN_S * 25)]
+        hd = [(820.0 + k / 25, min(0.5, (k / 25) / ia.SCAN_S)) for k in range(len(half))]
+        d._process(dict(kind="measure", mode="scan", vp=VP, t0=820.0, peak_ts=820.0, _draws=hd), half * 2)
+        r = d.results[-1]
+        assert not r.get("valid") and r.get("min_lit_frames", 0) < 3, r
+        # a capped (incomplete) band is never valid
+        fr, draws = paused_frames(np.random.default_rng(830), 830.0)
+        d._process(dict(kind="measure", mode="scan", vp=VP, t0=830.0, peak_ts=830.0, _draws=draws, span_s=ia.SCAN_S + 0.5,
+                        band_incomplete=True), fr)
+        assert not d.results[-1]["valid"], d.results[-1]
+        # generation race (Codex 2026-12-03): a reset while a pass is analysed -> nothing from the old pass is kept
+        e = ia.IllumAssist()
+        e.ref_crop = (0, 0, W, H)
+        run(e, "reference", 900.0)
+        run(e, "reference_check", 910.0)
+        old_gen = e.gen
+        real = ia._composite
+        def reset_midway(*args, **kw):
+            out = real(*args, **kw)
+            e.reset()                                    # the main thread resets during the analysis
+            return out
+        with patch.object(ia, "_composite", side_effect=reset_midway):
+            e._process(dict(kind="reference_check", mode="scan", vp=VP, t0=920.0, peak_ts=920.0, gen=old_gen),
+                       scan_frames(np.random.default_rng(920), 920.0))
+        assert e.ref is None and not e.ref_checked and "discarded" in e.results[-1].get("error", ""), e.results[-1]
     a = ia.IllumAssist()
     a.state, a.t0 = "pass", 100.0
     assert a.blocks(100.5) and not a.blocks(99.0)

@@ -525,6 +525,8 @@ class HitScanner:
             self.frame_history.clear()
             self._active_tracks.clear()
             self.pre_shot_snapshot = None
+            self.scene_reference_gray = None              # the legacy PRE source must be re-captured if needed
+            self.surface_reference_gray = None
         if self.state == self.STATE_ARMING and now >= self.arm_until_ts:
             self.state = self.STATE_ACTIVE
         for ev in self.audio_events:

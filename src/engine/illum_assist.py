@@ -54,6 +54,7 @@ OBJECT_MARGIN = 3          # game px lit around each object outline (holes on th
 # skipping rows (live 2026-12-03: every UNKNOWN came from a 280-700 ms stall during the sweep). The pass then lasts
 # longer by the stall, bounded; coverage (MIN_LIT_FRAMES per pixel) still decides validity.
 MAX_DRAW_STEP_S = 0.05
+COVER_MARGIN = 4.0           # game px: the scan's coverage domain is the viewport minus this edge
 MAX_SCAN_EXTEND_S = 1.5
 MIN_LIT_FRAMES = 3          # a pass with fewer fully lit frames for some pixel is not a valid measurement
 
@@ -123,7 +124,7 @@ class IllumAssist:
         self.quick_ref = False
         self._scene = None
         self._subscribed = False
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()   # reset() and result commits share it (generation-checked)
 
     # ------------------------------------------------------------------ gating
     def blocks(self, peak_ts: float) -> bool:
@@ -188,18 +189,23 @@ class IllumAssist:
             info = getattr(self, "pass_info", None) or {}
             return self.state != "idle" and info.get("peak_ts") is not None and abs(info["peak_ts"] - peak_ts) <= tol
 
+    def _check_gen(self, info) -> None:
+        if info.get("gen", self.gen) != self.gen:
+            raise RuntimeError("discarded: reset during processing")
+
     def reset(self, quick: bool = False) -> None:
         """Forget the reference (a game moved its board / started a new leg): next pass is a fresh reference."""
         # also while a pass is running: that pass belongs to the old board and is discarded (generation check)
         # quick=True: a game moved its own static board between darts (no hands on the paper) - one reference pass,
         # no null-control pass.  The game still needs both witnesses to agree for an automatic score.
-        self.quick_ref = bool(quick)
-        self.gen += 1
-        self.ref, self.ref_crop, self.ref_checked = None, None, False
-        self.pending.clear()
-        self.decided_holes = []
-        if self.state == "pass":
-            self.state, self.frames = "idle", []
+        with self._lock:
+            self.quick_ref = bool(quick)
+            self.gen += 1
+            self.ref, self.ref_crop, self.ref_checked = None, None, False
+            self.pending.clear()
+            self.decided_holes = []
+            if self.state == "pass":
+                self.state, self.frames = "idle", []
         _GY.clear()          # camera->game maps are rebuilt from the current calibration
 
     def render(self, screen, scene=None) -> None:
@@ -221,11 +227,11 @@ class IllumAssist:
             self.last_peak = peak
             if self.ref is not None and self.ref_checked and not self.blocks(peak):
                 self.pending.append(dict(peak_ts=peak))
-        if self.state == "idle" and getattr(self, "_fresh_ref_needed", False):
+        if self.state == "idle" and getattr(self, "_fresh_ref_needed", None) == self.gen:
             # A shot whose measurement was invalid left a hole the reference does not contain: a later pass would
             # report it as new for the NEXT shot (live 2026-12-03, hall). Fresh reference + null control first;
             # games wait for ref/ref_checked before SKJUT!, and peaks are not measured until then.
-            self._fresh_ref_needed = False
+            self._fresh_ref_needed = None
             print("[ILLUM-ASSIST] fresh reference after an invalid measurement", flush=True)
             self.reset(quick=False)
         if self.state == "idle":
@@ -518,17 +524,22 @@ class IllumAssist:
                     # Live 2026-12-02: a reference with 1 lit frame (frames dropped while the game loaded) made every
                     # later check invalid (noise vs a bad reference) and the scan never became ready.
                     raise RuntimeError(f"reference with only {n_used} lit frames")
-                self.ref, self.ref_crop = comp, crop
-                with self._lock:
+                with self._lock:                                 # commit atomically, only for the current board
+                    self._check_gen(info)
+                    self.ref, self.ref_crop = comp, crop
                     self.decided_holes = []                      # a fresh reference contains every hole
-                if getattr(self, "quick_ref", False) and n_used >= MIN_LIT_FRAMES:
-                    self.ref_checked = True
-                    out["quick"] = True
+                    if getattr(self, "quick_ref", False) and n_used >= MIN_LIT_FRAMES:
+                        self.ref_checked = True
+                        out["quick"] = True
                 out["holes"] = []
                 _save(comp, "reference")
             else:
                 from src.engine.precision_flash import FlashConfig, find_new_holes
-                lit = ((comp > 0) & (self.ref > 25)).astype(np.uint8)     # lit in this pass (0 = never fully lit) and in the reference
+                ref0 = self.ref                                  # immutable input: a reset during the analysis cannot
+                if ref0 is None:                                 # change what this pass is compared with
+                    self._check_gen(info)
+                    raise RuntimeError("no reference")
+                lit = ((comp > 0) & (ref0 > 25)).astype(np.uint8)     # lit in this pass (0 = never fully lit) and in the reference
                 mask = None
                 if info.get("shapes"):
                     gxm, gym = _game_x_map(crop), _game_y_map(crop)
@@ -551,11 +562,11 @@ class IllumAssist:
                 edge = os.environ.get("SKJUTBANA_ILLUM_EDGE_MARGIN_PX") or info.get("edge_margin_px")
                 if edge is not None:
                     cfg = FlashConfig(edge_margin_px=int(edge))
-                holes, diag = find_new_holes(self.ref, comp, cfg, max_holes=8, valid_mask=scope)
+                holes, diag = find_new_holes(ref0, comp, cfg, max_holes=8, valid_mask=scope)
                 if os.environ.get("SKJUTBANA_ILLUM_SAVE_DIR"):          # diagnostics only
                     _save(comp, info["kind"])
-                    _save(self.ref, info["kind"] + "_ref")
-                    _save(np.where(scope > 0, 128 + 400 * (1 - comp / np.maximum(self.ref, 1)), 0), info["kind"] + "_dark")
+                    _save(ref0, info["kind"] + "_ref")
+                    _save(np.where(scope > 0, 128 + 400 * (1 - comp / np.maximum(ref0, 1)), 0), info["kind"] + "_dark")
                 out["weak_blobs"] = sum(1 for hh in holes if hh["mass"] < MIN_MASS)
                 holes = [hh for hh in holes if hh["mass"] >= MIN_MASS]
                 with self._lock:
@@ -566,7 +577,8 @@ class IllumAssist:
                     out["decided_dropped"] = len(holes) - len(keep)
                     holes = keep
                 out["n_holes"] = len(holes)                      # complete count (the list below is capped)
-                out["valid"] = bool(n_used >= MIN_LIT_FRAMES and diag.get("noise_mad", 0) <= MAX_NOISE_MAD)
+                out["valid"] = bool(n_used >= MIN_LIT_FRAMES and diag.get("noise_mad", 0) <= MAX_NOISE_MAD
+                                    and not info.get("band_incomplete"))
                 holes = holes[:3]
                 for hh in holes:
                     if hh.get("bipolar_change") and "core_x" in hh:
@@ -581,7 +593,7 @@ class IllumAssist:
                 out.update(holes=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in hh.items()} for hh in holes],
                            threshold=round(diag.get("threshold", 0), 4), noise_mad=round(diag.get("noise_mad", 0), 4))
                 if info.get("watch") and info["kind"] in ("measure", "reference_check"):
-                    out["watch"] = _watch_points(info, comp, self.ref, crop)
+                    out["watch"] = _watch_points(info, comp, ref0, crop)
                 diag_on = info.get("diagnostics", True)
                 if diag_on and info["kind"] == "measure" and info.get("peak_ts") and (
                         out.get("n_holes", 0) >= 2 or any(hh.get("bipolar_change") for hh in out.get("holes") or [])):
@@ -593,24 +605,27 @@ class IllumAssist:
                     out["quiet_change"] = _quiet_changes(info["peak_ts"], crop)
                 if info["kind"] == "measure" and info.get("mode") == "objects":
                     _log_object_light(info, out)
-                if info["kind"] == "reference_check":
-                    # the null control (no shot) must find nothing with enough light, otherwise check again
-                    self.ref_checked = bool(out["valid"] and not out["n_holes"])
-                if info["kind"] == "measure" and not out["valid"]:
-                    self._fresh_ref_needed = True
                 upd = lit if mask is None else (lit & mask)
-                if out["valid"] or (info["kind"] == "reference_check" and n_used >= MIN_LIT_FRAMES):
-                    # a well-lit null control may replace a noisy reference (it is the reference's own repair);
-                    # Live 2026-12-02: an invalid pass (2 lit frames under load) written into the reference made
-                    # the next pass report 7 false holes and the game awarded the wrong one.
-                    self.ref = np.where(upd > 0, comp, self.ref).astype(np.float32)
-                if decided and out.get("valid") and mask is None:
-                    with self._lock:                             # now in the reference (a full-area pass)
+                with self._lock:                                 # commit atomically, only for the current board
+                    self._check_gen(info)
+                    if info["kind"] == "reference_check":
+                        # the null control (no shot) must find nothing with enough light, otherwise check again
+                        self.ref_checked = bool(out["valid"] and not out["n_holes"])
+                    if info["kind"] == "measure" and not out["valid"]:
+                        self._fresh_ref_needed = self.gen
+                    if out["valid"] or (info["kind"] == "reference_check" and n_used >= MIN_LIT_FRAMES):
+                        # a well-lit null control may replace a noisy reference (it is the reference's own repair);
+                        # Live 2026-12-02: an invalid pass (2 lit frames under load) written into the reference made
+                        # the next pass report 7 false holes and the game awarded the wrong one.
+                        self.ref = np.where(upd > 0, comp, ref0).astype(np.float32)
+                    if decided and out.get("valid") and mask is None:     # now in the reference (a full-area pass)
                         self.decided_holes = [h for h in self.decided_holes if h not in decided]
         except Exception as exc:
             out["error"] = f"{type(exc).__name__}: {exc}"
             if info["kind"] == "measure":
-                self._fresh_ref_needed = True              # the shot's hole was never put into the reference
+                with self._lock:                           # the shot's hole was never put into the reference
+                    if info.get("gen", self.gen) == self.gen:
+                        self._fresh_ref_needed = self.gen
             if info["kind"] in ("reference", "reference_check"):
                 # no camera frames (e.g. a second app holds the camera) -> retry slowly, not a band every 2 s
                 self._ref_retry_at = time.time() + (REF_RETRY_NO_FRAMES_S if not frames else REF_RETRY_S)
@@ -752,6 +767,15 @@ def _composite(info, frames, crop):
                 acc[sel] += stack[k][sel]
                 cnt[sel] += 1
         comp = np.where(cnt > 0, acc / np.maximum(cnt, 1), 0).astype(np.float32)
+        if info.get("rect") is None and info.get("focus") is None:
+            # Coverage over the whole decision domain (the viewport minus a thin edge), unlit pixels included: a
+            # pass that never lit a stripe is not "valid" (Codex 2026-12-03: the lit-only percentile let a half
+            # covered board pass and call the other half a MISS).
+            gx = _game_x_map(crop)
+            vw, vh = float(info["vp"][2]), float(info["vp"][3])
+            dom = (gx >= COVER_MARGIN) & (gx <= vw - COVER_MARGIN) & (gy >= COVER_MARGIN) & (gy <= vh - COVER_MARGIN)
+            if dom.any():
+                return comp, int(np.percentile(cnt[dom], 0.1))
         lit = cnt[cnt > 0]
         return comp, int(np.percentile(lit, 1)) if lit.size else 0
     f, hold = CIRCLE_FADE_S, CIRCLE_HOLD_S
