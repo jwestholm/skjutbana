@@ -654,7 +654,7 @@ def _composite(info, frames, crop):
     for find_new_holes).  Returns (composite, minimum lit-frame count over the lit area)."""
     x0, y0, x1, y1 = crop
     t0 = info["t0"]
-    stack = np.stack([f.frame_bgr[y0:y1, x0:x1, 1] for f in frames]).astype(np.float32)
+    stack = np.stack([f.frame_bgr[y0:y1, x0:x1, 1] for f in frames])          # uint8; widened only where summed
     rt = np.array([f.timestamp - LATENCY_S for f in frames]) - t0          # render time of each frame
     if info["mode"] == "scan":
         rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, info["vp"][2], info["vp"][3])
@@ -697,11 +697,13 @@ def _composite(info, frames, crop):
             # The band only moves forward, so each pixel is lit by one contiguous run of frames: prefix sums give
             # the same mean with ~5 numpy calls instead of ~6 per frame. Those many small calls each had to win
             # the GIL back from the legacy detector thread (live 2026-12-03: analysis 0.6 s -> 3.6 s under load).
-            pref = np.zeros((len(use) + 1,) + gy.shape, np.float32)
-            np.cumsum(stack[use], axis=0, out=pref[1:])
+            # uint16 prefix sums of the uint8 frames (exact up to 257 frames): no float copy of the whole stack
+            pref = np.zeros((len(use) + 1,) + gy.shape, np.uint16 if len(use) <= 257 else np.float32)
+            np.cumsum(stack[use], axis=0, out=pref[1:], dtype=pref.dtype)
             k0 = np.searchsorted(c, (coord - flat_half).ravel(), side="left").reshape(gy.shape)
             k1 = np.searchsorted(c, (coord + flat_half).ravel(), side="right").reshape(gy.shape)
-            acc = (np.take_along_axis(pref, k1[None], 0)[0] - np.take_along_axis(pref, k0[None], 0)[0])
+            acc = (np.take_along_axis(pref, k1[None], 0)[0].astype(np.float32)
+                   - np.take_along_axis(pref, k0[None], 0)[0].astype(np.float32))
             cnt = (k1 - k0).astype(np.float32)
             del pref
             if region is not None:
@@ -721,7 +723,7 @@ def _composite(info, frames, crop):
     keep = (rt >= f + 0.03) & (rt <= f + hold - 0.03)
     if keep.sum() < 2:
         raise RuntimeError(f"only {int(keep.sum())} fully lit frames")
-    return stack[keep].mean(axis=0), int(keep.sum())
+    return stack[keep].mean(axis=0, dtype=np.float32), int(keep.sum())
 
 
 _ROW: dict = {}

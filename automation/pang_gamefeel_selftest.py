@@ -167,10 +167,17 @@ class Tests(unittest.TestCase):
         g=self.game;self.room('living');wx,wy=self.free_surface_point('wall')
         g.phase='waiting';g.active_shot=31;g.active_peak=800.
         g._scan_wait=dict(sid=31,peak=800.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
-        faint=dict(game_xy=[wx,wy],mass=3.3,peak=.072);hole=dict(game_xy=[wx+40,wy],mass=3.1,peak=.10)
+        faint=dict(game_xy=[wx,wy],mass=9.9,peak=.16);hole=dict(game_xy=[wx+40,wy],mass=8.1,peak=.33)
         with patch.object(illum_assist,'results_since',return_value=(10,[dict(kind='measure',peak_ts=800.,valid=True,holes=[faint,hole])])):
             g._poll_scan()
         self.assertEqual(g._known_holes[-1],(wx+40,wy))
+        # only faint band-edge spots (0.07-0.09, live 2026-12-03 no-hole control) or a big smear: no hole -> MISS
+        g.phase='waiting';g.active_shot=32;g.active_peak=810.
+        g._scan_wait=dict(sid=32,peak=810.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+        spots=[dict(game_xy=[wx+80,wy],mass=13.5,peak=.086),dict(game_xy=[wx+120,wy],mass=6.4,peak=.072),dict(game_xy=[wx+160,wy],mass=48.,peak=.28)]
+        with patch.object(illum_assist,'results_since',return_value=(11,[dict(kind='measure',peak_ts=810.,valid=True,holes=spots)])):
+            g._poll_scan()
+        self.assertEqual(g.last_outcome,'MISS')
     def test_scan_blind_edge_uses_the_object_path_hole(self):
         # Live 2026-12-02: the scan does not see holes within ~15-25 px of the viewport edge; a table-leg hit at
         # y 566 (object path PHYSICAL_HIT, two objects -> UNKNOWN) became MISS.
@@ -292,6 +299,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(fallen),1);self.assertEqual(fallen[0].action,'Kedjereaktion')
         self.assertLessEqual(g.ledgers[0].total,price+10)   # never more than the thing is worth (rounding)
         before=g.ledgers[0].total;g._sync_destruction_goal();self.assertEqual(g.ledgers[0].total,before)
+    def test_sweep_starts_once_the_object_path_has_decided_no_object(self):
+        from types import SimpleNamespace as NS
+        g=self.game;self.room('kitchen');g.phase='waiting';g.active_shot=40;g.active_peak=900.
+        q=lambda final,state:NS(object_query=NS(final=final,result={'object_decision':{'state':state}}))
+        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=q(False,'UNKNOWN')):
+            self.assertIsNone(g.illum_wants_measure(900.1))            # still measuring: never disturb it
+        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=q(True,'OBJECT_HIT')):
+            self.assertIsNone(g.illum_wants_measure(900.1))            # an object hit is coming: no band
+        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=q(True,'UNKNOWN')):
+            self.assertIs(g.illum_wants_measure(900.1),True)           # decided "no object": sweep now
     def test_scan_runs_only_when_it_decides_something(self):
         g=self.game;self.room('kitchen')
         g._scan_wait=dict(peak=100.);self.assertIs(g.illum_wants_measure(100.2),True);g._scan_wait=None

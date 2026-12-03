@@ -64,16 +64,18 @@ class LightTargetsGame:
     illum_diagnostics = False            # no onset/quiet-change witnesses (dart diagnostics, ~2.5 s of analysis)
     # Faster sweep (Jimmy 2026-12-02: the grey band is slow): 0.9 s with a wider band keeps ~the same lit time
     # per pixel as the engine default (1.5 s, band 0.40).
-    illum_scan_s = float(os.environ.get('SKJUTBANA_PANG_SCAN_S', '.7'))
+    illum_scan_s = float(os.environ.get('SKJUTBANA_PANG_SCAN_S', '.65'))
     # the band's drawn position is logged per frame now, so a smaller guard at its soft edge keeps 4+ lit frames
-    illum_select_margin = float(os.environ.get('SKJUTBANA_PANG_SCAN_MARGIN', '.03'))
+    illum_select_margin = float(os.environ.get('SKJUTBANA_PANG_SCAN_MARGIN', '.045'))
     # a light band instead of dark grey 150 on the pale rooms: a gentle light sweep, more light on the holes
     illum_level = int(os.environ.get('SKJUTBANA_PANG_SCAN_LEVEL', '200'))
-    illum_scan_band = float(os.environ.get('SKJUTBANA_PANG_SCAN_BAND', '.75'))
+    illum_scan_band = float(os.environ.get('SKJUTBANA_PANG_SCAN_BAND', '.85'))
     # The band lights the whole viewport, so its outer edge does not sway: 6 camera px instead of 15 keeps the scan
     # seeing holes near the edges (live 2026-12-02: 15 px missed y 566/574, y 8, x 5; 6 px found them, 0/3 controls false).
     illum_edge_margin_px = 6
     SCAN_EXTRA_S = 6.0     # extra wait while the engine scan still works on the shot (bounded)
+    SCAN_MIN_DARKENING = .15
+    SCAN_MAX_MASS = 30.
     # One physical shot gives 2-4 audio peaks (echo/second report, 0.06-0.4 s apart in the first real round
     # 2026-12-02). A later peak truncates the first query (0-1 POST frames -> UNKNOWN) while its own query sees
     # the hole: a sure object hit from a peak within FOLLOW_S of the active one decides this shot.
@@ -94,12 +96,23 @@ class LightTargetsGame:
     def display_gamma(self):
         return self.LIGHT_LEVELS[self._light % len(self.LIGHT_LEVELS)][0]
 
+    def _object_query_unsure(self):
+        try:
+            snap=hit_context_snapshot_for_shot(int(self.active_shot or 0))
+            q=getattr(snap,'object_query',None)
+            if q is None or not getattr(q,'final',False):return False
+            return ((getattr(q,'result',None) or {}).get('object_decision') or {}).get('state')!='OBJECT_HIT'
+        except Exception:return False
+
     def illum_wants_measure(self,peak_ts):
         """Engine hook: scan only when it decides something. A shot the object path already awarded needs
         no pass; undecided -> wait (None); everything else (a pending wall/miss decision, or a peak this game
         ignored, whose stray hole the reference must absorb) -> scan."""
         if self._scan_wait is not None and abs(self._scan_wait['peak']-peak_ts)<.5:return True
-        if self.phase=='waiting' and self.active_peak is not None and abs(self.active_peak-peak_ts)<.5:return None
+        if self.phase=='waiting' and self.active_peak is not None and abs(self.active_peak-peak_ts)<.5:
+            # The object path has decided "no object" but its result is still queued for publication (worker
+            # readiness, 0-0.2 s): start the sweep now (Jimmy 2026-12-03: a missed shot must be found faster).
+            return True if self._object_query_unsure() else None
         decided=self._object_decided
         if decided is not None and abs(decided-peak_ts)<.5:return False
         return True
@@ -550,6 +563,10 @@ class LightTargetsGame:
         cands=[h for h in cands if all((h['game_xy'][0]-k[0])**2+(h['game_xy'][1]-k[1])**2>36 for k in self._known_holes)]
         # A hole (or a pellet through paper) is nearly black under the band: take the darkest new spot, not the
         # largest (live 2026-12-02: a faint noise blob, darkening 0.072, beat the real hole at 0.10 on size).
+        # A pellet hole is nearly black under the band (real 2026-12-02: darkening 0.30-0.37, mass 8-12; test dots
+        # 0.20-0.26). Faint band-edge rows (0.07-0.13) and big smears (text, mass 40+) are not holes: a no-hole
+        # control was awarded a wall hit from two 0.07-0.09 spots (live 2026-12-03).
+        cands=[h for h in cands if float(h.get('peak',1.) or 0.)>=self.SCAN_MIN_DARKENING and float(h.get('mass',0.) or 0.)<=self.SCAN_MAX_MASS]
         cands.sort(key=lambda h:-float(h.get('peak') or 0.))
         holes=[h['game_xy'] for h in cands]
         result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=valid))
