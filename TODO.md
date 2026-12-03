@@ -3,6 +3,19 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## Salvor: snabba skott och två skyttar (Jimmy 2026-12-04, djupdykning pågår)
+
+Jimmy har CO2 AR15 och två CO2 Glock (dubbelskott, 3-5 snabba skott i följd) och två skyttar kan skjuta
+luftgevär samtidigt. Ljuddetektorn, spelet och evidenserna ska se och höra att t.ex. 3 snabba skott kommer och
+registrera 3 skott:
+- [ ] Salva = ljudtoppar tills tyst i X s (X från mätning/webb). EN före-bild före första skottet, analys en gång
+      när salvan är över; varje nytt skott under analysen = avbrott: lägg till i söklistan (ett hål till).
+- [ ] Leta efter N nya hål (N = antal skott, inte antal ljudtoppar: ekon 0,06-0,4 s ger extra toppar).
+      Ordningen mellan hålen spelar ingen roll, koordinaterna gör det. Färre synliga hål än skott -> de
+      saknade är OSÄKRA, aldrig påhittade; fler hål än skott -> ingen tilldelning (OSÄKERT).
+- [ ] Två skyttar samtidigt: salvans hål är "rätt" som mängd men vem som skött vilket kräver mer (zoner/turordning).
+- [ ] Testa offline: 18 nov CO2-sessionen (riktiga dubbel/trippel med facit) + syntetiska hål i inspelade bilder.
+
 ## PANG: hack som gör skanningen ogiltig (mätt utan att skjuta 2026-12-03, evaluation_runs/pang_stall_20261203)
 
 - [x] Median av 3 bilder i objektvägen: bit-identisk, ~100 ms -> ~6 ms per anrop (87376fbf).
