@@ -8,6 +8,7 @@ from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import random
+from src.engine.seeds import seeded_rng
 import time
 import uuid
 from types import SimpleNamespace as S_hit
@@ -140,7 +141,7 @@ class LightTargetsGame:
             measurement_s=.80,min_interval_s=2.)
         self._glow_ready=False;self._glow_regions=();self._glow_state='show_targets'
         self.manager = ObjectManager()
-        self.rng = random.Random()
+        self.rng = seeded_rng('pang')   # SKJUTBANA_SEED -> same rooms/layouts every run (measurements)
         self.owner = 'light_targets:' + uuid.uuid4().hex
         self.players = 1
         self.shots_per_player = 5
