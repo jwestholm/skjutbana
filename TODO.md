@@ -3,6 +3,17 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## PANG: hack som gör skanningen ogiltig (mätt utan att skjuta 2026-12-03, evaluation_runs/pang_stall_20261203)
+
+- [x] Median av 3 bilder i objektvägen: bit-identisk, ~100 ms -> ~6 ms per anrop (87376fbf).
+- [ ] Gör testkörningen deterministisk (seedat rum/mål) så att A/B går att jämföra; utan det varierar
+      förstörelse/fysik mellan körningar mer än ändringarna.
+- [ ] Gör skanningen tålig: svep om de rader som missades under ett hack (bandets ritade läge loggas redan), eller
+      frys PANG:s mesh-uppdatering (mask_polygons) medan ett pass pågår.
+- [ ] Gamla detektorn av för spel som bara använder objektvägen (behåll skottbokföringen: objektets ögonblicksbild
+      skapas från skannerns ljudhändelser). ~15 % av huvudtrådens hacktid.
+- [ ] Rektangel-förfilter före punkt-i-polygon (Python) i objektvägen (~9 %).
+
 ## LED-listans nyckel ligger i git (2026-12-03)
 
 - [ ] `src/engine/output/led_test.py` har LED-listans (Tuya) enhetsnyckel hårdkodad. Den finns på GitHub sedan
