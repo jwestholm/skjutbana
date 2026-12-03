@@ -33,6 +33,7 @@ class Tests(unittest.TestCase):
         from src.engine.camera.hit_scanner import HitScanner
         s = HitScanner()
         s.enabled = True; s.state = s.STATE_ARMING; s.arm_until_ts = time.time() - 1
+        s.frame_history.append(NS(timestamp=1., gray=None)); s._active_tracks[1] = object()   # stale legacy state
         ev = NS(state='pending', peak_ts=time.time(), lifecycle_state=None, note='')
         s.audio_events.append(ev)
         dn.set_scene(NS(detectors={'legacy': False}))
@@ -40,9 +41,10 @@ class Tests(unittest.TestCase):
         with patch.object(sys.modules['src.engine.camera.hit_scanner'], '_detector_gray', side_effect=AssertionError('no grey conversion')):
             s.update(1 / 60)
         self.assertEqual(s.state, s.STATE_ACTIVE)                      # shot events can be created
-        self.assertEqual((ev.state, ev.lifecycle_state), ('missed', 'DELEGATED'))
+        self.assertEqual((ev.state, ev.lifecycle_state), ('delegated', 'DELEGATED'))   # never a legacy miss
         self.assertIn(ev, list(s.audio_events))                        # still visible to object-path discovery
         self.assertEqual(s.last_status, 'legacy_not_needed')
+        self.assertEqual((len(s.frame_history), len(s._active_tracks)), (0, 0))     # nothing stale kept
 
     def test_pang_declares_object_path_and_scan_only(self):
         from content.games.light_targets_game import LightTargetsGame

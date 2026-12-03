@@ -272,6 +272,7 @@ class HitScanner:
         if not detection_needs.enabled("legacy"):
             self._bookkeeping_only_update()
             return
+        self._bookkeeping_only = False
 
         # Ingest ALL new frames from camera ring buffer into history.
         # The reader thread timestamps each frame at cap.read() time,
@@ -518,11 +519,18 @@ class HitScanner:
         takes its shot ids and frozen regions from them) but run no frame conversion, detection, tracks, CV jobs or
         references. Events are handed over at once, so nothing waits on a legacy decision."""
         now = time.time()
+        if not getattr(self, "_bookkeeping_only", False):
+            # entering: drop legacy history/tracks so nothing stale is used if the legacy path is needed again
+            self._bookkeeping_only = True
+            self.frame_history.clear()
+            self._active_tracks.clear()
+            self.pre_shot_snapshot = None
         if self.state == self.STATE_ARMING and now >= self.arm_until_ts:
             self.state = self.STATE_ACTIVE
         for ev in self.audio_events:
             if ev.state == "pending":
-                ev.state = "missed"
+                # its own terminal state: a hand-over to the object path, never a legacy miss (logs/nightly)
+                ev.state = "delegated"
                 ev.lifecycle_state = "DELEGATED"
                 ev.note = "legacy_detector_not_needed"
         camera_manager.get_new_frames_since_last_pickup()     # drop the pickup backlog (never converted)

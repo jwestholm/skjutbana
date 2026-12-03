@@ -872,7 +872,8 @@ def _install_async_ai_shadow_patch() -> None:
 
     def patched_observe(self, scanner, event=None):
         from src.engine import detection_needs
-        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1" or not detection_needs.enabled("shadows"):
+        # shadows=False only applies while the AI runtime is shadow-only (async modes); authority modes keep it
+        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1" or (not detection_needs.enabled("shadows") and _async_mode(self)):
             # Hypothesis (default off, 2026-11-19): the shadow-only AI observation thread competes
             # with the CV worker for the GIL/CPU (replay never runs it: NullExecutor). Skipping it
             # changes no hit decision in train_only/advisory modes; it stops AI memory training data.
@@ -902,7 +903,7 @@ def _install_async_ai_shadow_patch() -> None:
 
     def patched_mark(self, shot_id: int, state: str = "finished"):
         from src.engine import detection_needs
-        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1" or not detection_needs.enabled("shadows"):
+        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1" or (not detection_needs.enabled("shadows") and _async_mode(self)):
             return None
         if _async_mode(self):
             # Bootstrap calls mark immediately after emission.  Do not race the

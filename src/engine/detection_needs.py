@@ -18,6 +18,7 @@ A missing attribute or key means True: games that declare nothing behave exactly
 """
 from __future__ import annotations
 
+import json
 import os
 
 KEYS = ("legacy", "shadows")
@@ -38,13 +39,21 @@ def _declaration(scene) -> dict:
     return {}
 
 
+_logged = None
+
+
 def set_scene(scene) -> None:
-    """Called by the main loop for the active scene (cheap)."""
-    global _declared
+    """Called by the main loop for the active scene (cheap). Logs the resolved detectors when they change."""
+    global _declared, _logged
     try:
         _declared = _declaration(scene)
     except Exception:
         _declared = {}
+    state = snapshot()
+    if state != _logged:
+        _logged = state
+        print("[DETECTORS] " + json.dumps(dict(state, scene=type(scene).__name__ if scene is not None else None,
+                                                override=os.environ.get("SKJUTBANA_DETECTORS") or None)), flush=True)
 
 
 def _override() -> dict:
