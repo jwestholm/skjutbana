@@ -52,7 +52,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 kväll (dev 376ba68d). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 kväll (dev c993b121). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
@@ -209,6 +209,21 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Kedjereaktioner</td><td class="n">fallande saker skadar det de passerar (taklampa → hårfön 500 kr), taklampor faller hela, hyllor och bord tar med allt</td></tr>
   </table></div>
   <p class="note">Kvar: spelytans vänstra kant hamnar utanför papperet (hål vid x &lt; ~30 syns inte för kameran), ekotopp-följaren och den nya skanningen behöver riktiga skott. <code>evaluation_runs/pang_live_play3_20261202</code>, <code>pang_light_exp*_20261202</code>, <code>pang_color_exp*_20261202</code></p>
+</section>
+
+<section>
+  <h2>PANG, riktig omgång 2026-12-03 kväll <small>6 rum, 35 skott, med tavelfoto efter varje runda</small></h2>
+  <div class="kpis">
+    <div class="kpi"><span>Träff</span><b>22</b><span class="was">alla utom 1 bekräftade av tavelfotot</span></div>
+    <div class="kpi"><span>Bom</span><b>7</b><span class="was">3 var egentligen träffar (svaga hål, mörkning 0,08–0,13)</span></div>
+    <div class="kpi"><span>Osäkra</span><b>6</b><span class="was">alla från ogiltiga skanningar med hack på 284–696 ms</span></div>
+  </div>
+  <ul>
+    <li><b>Hack i huvudloopen gör skanningarna ogiltiga.</b> Den gamla detektorkedjan körs fortfarande vid varje PANG-skott (cirka 0,4 + 0,4 s CPU). Att koppla bort den är nästa steg.</li>
+    <li><b>Rättat:</b> en skanning som bara ser svaga fläckar ger nu OSÄKERT, alltså omskjutning, i stället för BOM. Ett av de svaga hålen kom från det föregående osäkra skottet, så det får inte heller ge träff.</li>
+    <li><b>Hängning i sista rundan:</b> spelet nådde aldrig SKJUT!, och det sista skottet ignorerades. Det kunde inte återskapas offline. Spelet loggar nu alla spärrar om väntan överstiger 15 s.</li>
+    <li>Fler skanningar senare i passet (hall, tvättstuga, vardagsrum): objektvägen avstod oftare, och efter osäkra skott väntade spelet in nya referenssvep.</li>
+  </ul>
 </section>
 
 <section>
