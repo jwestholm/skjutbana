@@ -52,7 +52,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 sen kväll (dev 22a3e321). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 sen kväll (dev 349ef5e2). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
@@ -218,6 +218,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">S1</td><td>som i kväll</td><td class="n">13 av 19</td><td class="n">267 ms</td><td class="n">72</td><td class="n">0</td></tr>
     <tr><td class="name">N1 / N2</td><td>PANG deklarerar: ingen gammal detektor, inga skuggmodeller</td><td class="n">6 av 16 / 7 av 18</td><td class="n">45 / 43 ms</td><td class="n">34 / 31</td><td class="n">1 / 1</td></tr>
     <tr><td class="name">P1 / P2</td><td>+ färsk referens efter ogiltigt pass, randen pausar vid hack</td><td class="n"><b>1 av 16 / 1 av 19</b></td><td class="n">36 / 24 ms</td><td class="n">36 / 25</td><td class="n"><b>5 / 3</b></td></tr>
+    <tr><td class="name">Q1</td><td>+ ett pass är giltigt bara om hela spelytan är täckt; kapplöpningen mellan trådar är åtgärdad (Codex omgång 2)</td><td class="n"><b>1 av 22</b></td><td class="n">38 ms</td><td class="n">44</td><td class="n"><b>8</b></td></tr>
   </table></div>
   <ul>
     <li><b>Nytt i motorn:</b> spelen deklarerar vilka detektorer de behöver, <code>detectors = {"legacy": …, "shadows": …}</code>, bredvid <code>hit_precision</code> och <code>illum_assist</code>. Spel som inte deklarerar något kör allt som förut.</li>

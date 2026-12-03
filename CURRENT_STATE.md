@@ -9,6 +9,7 @@ redirected, loop stall probe, 20+ test shots alternating projected dot + echo / 
 | O1 | perf fixes, legacy+shadows forced on | 11/19 | 202 ms | 47 | 0 |
 | N1/N2 | + PANG declares detectors off | 6/16, 7/18 | 45/43 ms | 34/31 | 1/1 |
 | P1/P2 | + fresh reference after invalid pass + band pauses during stalls | 1/16, 1/19 | 36/24 ms | 36/25 | 5/3 |
+| Q1 | + validity = coverage of the whole domain, generation-safe commits (Codex round 2) | 1/22 | 38 ms | 44 | 8 |
 
 - `src/engine/seeds.py` seeded_rng (SKJUTBANA_SEED): same rooms/layouts per run (PANG uses it).
 - `src/engine/detection_needs.py`: games declare `detectors = {"legacy": bool, "shadows": bool}` next to
@@ -24,7 +25,17 @@ redirected, loop stall probe, 20+ test shots alternating projected dot + echo / 
 - PANG: a valid scan with only faint spots (0.06-0.15) is UNKNOWN, not MISS (3 real hits were MISS live).
 - Known limits: a hit within ~6 game px of the viewport edge with no object-path evidence is MISS (scan edge);
   the live token-36 settling hang is not reproduced (SETTLE-STUCK diagnostic logs every gate once after 15 s).
-- Plan and Codex review: evaluation_runs/plan_hitrate_20261203/ (plan.md, codex_r1.md).
+- Scan validity (Codex round 2): min lit frames over the viewport minus 4 game px INCLUDING unlit pixels (a
+  half-covered board was "valid"), capped band never valid; reset()/result commits share an RLock + generation
+  check, analysis uses an immutable reference snapshot; PANG _scan_ready fails closed.
+- CO2 whole-board diagnostic (evaluation_runs/co2_stratum_20261203): 4/15 correct; losses 5 rapid fire (no POST
+  before the next peak), 3 weak rank-1 cores 0.03-0.05, 2 invisible; 0/6 empty-mag controls awarded (+1 unadjudicated
+  sound, no award) WITH live consensus parity - the offline replay (loss_taxonomy.pick) lacks that step.
+- Plan and Codex reviews: evaluation_runs/plan_hitrate_20261203/ (plan.md, codex_r1.md, codex_r2.md). Next (Codex
+  order): mode-specific live parity in the offline replay; null calibration incl. real near-misses/old holes; rapid
+  fire with a common PRE before the first shot and UNKNOWN attribution unless onsets are distinct; weak-core arm last.
+  Open: 12 s SKJUT! fallback is a degraded mode (define OBJECT-only); PANG matches scan results by +-0.5 s (use
+  shot id + generation); a no-hole scan should require coverage of every scoring area (edge -> UNKNOWN or overscan).
 
 ## Dense core gate 0.09 and PANG board photo per round — 2026-12-03 (Claude)
 
