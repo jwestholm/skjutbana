@@ -3,6 +3,13 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## LED-listans nyckel ligger i git (2026-12-03)
+
+- [ ] `src/engine/output/led_test.py` har LED-listans (Tuya) enhetsnyckel hårdkodad. Den finns på GitHub sedan
+      commiten "Added LED" (5ee96fa6). Byt nyckeln i Tuya-appen (koppla om enheten), lägg den nya i en lokal fil
+      utanför git (t.ex. /data/skjutbana/led/tuya.json eller miljövariabel) och låt koden läsa den därifrån.
+      Gamla nyckeln finns kvar i git-historiken -> bytet är det som skyddar, inte borttagningen.
+
 ## Träffdetektion: plan efter rådslaget 2026-12-03 (docs/HIT_DETECTION_FOCUS_2026-12-03.md)
 
 - [x] Fokussvep 2026-12-03 kväll: fokusreglaget gör ingenting (fast fokus; prickarnas skärpa lika 1..800) ->
@@ -15,7 +22,6 @@ Status: **undersökt** = researched, nothing built; **idé** = only written down
 - [ ] Offline: CO2-stratum 18 nov (20261118T155321Z_04f1be81) i utvärderingen; nollkalibrering av falsktakten
       (flyttade mål / skottfria fönster); steg-och-håll som facit-hjälp i board_audit (svaga hål).
 - [ ] Lokalt ljusvittne vid avstående (C01) i SHADOW, ersätter randen; skarpt först efter ~300 avståenden utan falska.
-- [ ] `led_test.py` har en hårdkodad enhetsnyckel i en spårad fil -> flytta till lokal config (fråga Jimmy först).
 
 ## PANG!: kedjereaktioner och "ALLT går att skjuta sönder" (Jimmy 2026-12-02)
 
