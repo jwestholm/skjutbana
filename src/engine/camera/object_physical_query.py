@@ -22,6 +22,15 @@ from src.engine.camera.analysis_geometry_v2221 import AnalysisGeometryV2221
 from src.engine.camera.candidate_generator_v2 import CandidateGeneratorV2
 from src.engine.camera.demo_object_zone_extension import _regions_in_work_space
 from src.engine.game_objects.geometry import shape_contains
+
+
+def _median0(stack):
+    """np.median(stack, axis=0), bit-identical, ~17x faster for the usual 3 frames (live 2026-12-03: np.median over a
+    full-viewport PANG tile took ~100 ms per call on the main thread, several calls per shot and per echo query)."""
+    if len(stack) == 3:
+        a, b, c = stack[0], stack[1], stack[2]
+        return np.maximum(np.minimum(a, b), np.minimum(np.maximum(a, b), c))
+    return np.median(stack, axis=0)
 from src.engine.shot_object_local_v241 import merge_camera_regions_v241
 from src.engine.shot_region_freshness_v252 import _disc_ring_metrics, RegisteredMetricsV252
 
@@ -241,7 +250,7 @@ class ObjectPhysicalQuery:
                 for f,pixels in zip(pre_frames,stack):
                     self.capture_crop(self.shot_id,'pre',f.timestamp,(x0,y0,x1,y1),pixels)
             reference = stack[-1].copy()  # latest current surface; not a clean-board median
-            noise = np.median(np.abs(stack-reference),axis=0)
+            noise = _median0(np.abs(stack-reference))
             envelope=None;pre_registration=[];photometric_offsets=[]
             if self.object_hit_requested and not self.dense_shot and len(stack)>=2:
                 freshness_started=time.perf_counter()
@@ -257,7 +266,7 @@ class ObjectPhysicalQuery:
             self.pre_activity |= np.count_nonzero((noise>3.)&(mask>0))>=2
             valid_pixels=int(np.count_nonzero(mask))
             if self.dense_enabled:
-                dense_pre=np.median(stack,axis=0).astype(np.float32) if len(stack)>1 else stack[0]
+                dense_pre=_median0(stack).astype(np.float32) if len(stack)>1 else stack[0]
             else:
                 dense_pre=None
             self.tiles.append(dict(dense_pre_frames=stack if self.dense_shot else None,dense_pre=dense_pre,dense_post=[],geometry=geometry,mask=mask,valid_pixels=valid_pixels,pre=reference,
@@ -785,7 +794,7 @@ class ObjectPhysicalQuery:
         for tile in self.tiles:
             pre_m = tile['dense_pre']
             posts = tile['dense_post']
-            post_m = np.median(np.stack(posts), axis=0).astype(np.float32) if len(posts) > 1 else posts[0]
+            post_m = _median0(np.stack(posts)).astype(np.float32) if len(posts) > 1 else posts[0]
             if pre_m.shape[0] < 24 or pre_m.shape[1] < 24:
                 continue
             mask = tile['mask']
