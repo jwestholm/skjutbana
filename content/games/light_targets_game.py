@@ -73,6 +73,7 @@ class LightTargetsGame:
     # The band lights the whole viewport, so its outer edge does not sway: 6 camera px instead of 15 keeps the scan
     # seeing holes near the edges (live 2026-12-02: 15 px missed y 566/574, y 8, x 5; 6 px found them, 0/3 controls false).
     illum_edge_margin_px = 6
+    SCAN_FAINT_MIN = .06   # the engine's own scan threshold
     SCAN_EXTRA_S = 6.0     # extra wait while the engine scan still works on the shot (bounded)
     SCAN_MIN_DARKENING = .15
     SCAN_MAX_MASS = 30.
@@ -430,7 +431,7 @@ class LightTargetsGame:
         self._glow_ready=False;self._glow_state='show_targets'
         self.reaction_at=None;self.reaction_wall_ts=None;self._reaction_start_mono=None
         self._reaction_visible=False;self._reaction_presented=False;self._effect_ids=set()
-        self._cue=None;self._sfx=None;self._clear_bonus=0;self._impact_xy=None
+        self._cue=None;self._sfx=None;self._clear_bonus=0;self._impact_xy=None;self._settle_logged=False
         self.phase='ambient' if getattr(self.art,'has_ambient',lambda:False)() else 'settling';self.phase_at=time.monotonic()
         for obj in self.manager.objects:obj.metadata['lamp_token']=self.token
         _log_event('TARGET',dict(owner=self.owner,token=self.token,layout_id=self.layout_id,
@@ -593,10 +594,16 @@ class LightTargetsGame:
         # A pellet hole is nearly black under the band (real 2026-12-02: darkening 0.30-0.37, mass 8-12; test dots
         # 0.20-0.26). Faint band-edge rows (0.07-0.13) and big smears (text, mass 40+) are not holes: a no-hole
         # control was awarded a wall hit from two 0.07-0.09 spots (live 2026-12-03).
+        # Faint compact spots (0.06-0.15) are not awarded, but they are not proof of a miss either: real
+        # 2026-12-03 evening, 3 hits inside objects (board audit) came back at 0.078/0.113/0.129 and were called
+        # MISS. A valid pass with only such spots is UNKNOWN (re-shoot), never MISS and never an award.
+        faint=[h for h in cands if self.SCAN_FAINT_MIN<=float(h.get('peak',0.) or 0.)<self.SCAN_MIN_DARKENING
+               and float(h.get('mass',0.) or 0.)<=self.SCAN_MAX_MASS]
         cands=[h for h in cands if float(h.get('peak',1.) or 0.)>=self.SCAN_MIN_DARKENING and float(h.get('mass',0.) or 0.)<=self.SCAN_MAX_MASS]
         cands.sort(key=lambda h:-float(h.get('peak') or 0.))
         holes=[h['game_xy'] for h in cands]
-        result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=valid))
+        result=dict(wait['result'],scan=dict(found=found is not None,holes=holes[:3],valid=valid,
+                    faint=[[round(float(v),1) for v in h['game_xy']]+[round(float(h.get('peak') or 0.),3)] for h in faint[:3]]))
         if not holes:
             # The scan is blind ~15-25 px inside the viewport edge (lit-edge margin, live 2026-12-02: holes at
             # y 566/574, y 8, x 5 not found). There the object path's own physical XY decides, if it saw a hole.
@@ -605,7 +612,8 @@ class LightTargetsGame:
                 self._resolve_point(edge[0],edge[1],wait['sid'],dict(result,evidence_method='object_edge'),simulated=False);return
             # Only a valid pass that saw no new hole is a miss; a missing or invalid pass proves nothing
             # (live 2026-12-02: 2 lit frames under load -> a rug hit was called MISS).
-            outcome='MISS' if valid else wait['outcome']
+            outcome=('UNKNOWN' if faint else 'MISS') if valid else wait['outcome']
+            if valid and faint:result['reason']='scan_faint_candidate'
             self._finish(outcome,wait['sid'],result,wait['hypothesis']);return
         x,y=holes[0]
         self._resolve_point(x,y,wait['sid'],result,simulated=False)
@@ -746,6 +754,17 @@ class LightTargetsGame:
             self._render_key=None
         if self.phase == 'settling' and not auditing and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active() and (self._scan_ready() or now-self.phase_at>=self.SCAN_READY_MAX_S):
             self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
+        elif self.phase=='settling' and now-self.phase_at>15. and not getattr(self,'_settle_logged',False):
+            # Live 2026-12-03: settling never reached SKJUT! (>16 s, cause unknown). Log every gate once.
+            self._settle_logged=True
+            try:
+                from src.engine.illum_assist import illum_assist as _ia
+                ia=dict(state=_ia.state,ref=_ia.ref is not None,ref_checked=bool(_ia.ref_checked))
+            except Exception as exc:ia=dict(error=type(exc).__name__)
+            print('[PANG] SETTLE-STUCK '+json.dumps(dict(token=self.token,since_arm=round(now-self.phase_at,1),
+                presented=self.presented_ts is not None,since_presented=None if self.presented_mono is None else round(now-self.presented_mono,1),
+                glow=self._uses_glow(),glow_ready=self._glow_ready,holdoff_s=round(float(getattr(audio_peak_detector,'_input_holdoff_until',0.) or 0.)-time.time(),2),
+                scan_ready=self._scan_ready(),auditing=auditing,audit_label=self._audit_label,illum=ia,reaction=getattr(self.art,'reaction_complete',lambda:True)())),flush=True)
         elif self.phase == 'waiting' and self._scan_wait is not None:
             self._poll_scan()
         elif self.phase == 'waiting' and now-self.phase_at > (8.5 if self._uses_glow() else 7. if self.illum_assist=='scan' else 4):

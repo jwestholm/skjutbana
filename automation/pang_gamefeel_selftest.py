@@ -171,13 +171,26 @@ class Tests(unittest.TestCase):
         with patch.object(illum_assist,'results_since',return_value=(10,[dict(kind='measure',peak_ts=800.,valid=True,holes=[faint,hole])])):
             g._poll_scan()
         self.assertEqual(g._known_holes[-1],(wx+40,wy))
-        # only faint band-edge spots (0.07-0.09, live 2026-12-03 no-hole control) or a big smear: no hole -> MISS
+        # only faint spots (0.07-0.13: band-edge rows on a no-hole control 2026-12-03, but also 3 real hits that
+        # evening) -> never awarded, never MISS: UNKNOWN (re-shoot)
         g.phase='waiting';g.active_shot=32;g.active_peak=810.
         g._scan_wait=dict(sid=32,peak=810.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
         spots=[dict(game_xy=[wx+80,wy],mass=13.5,peak=.086),dict(game_xy=[wx+120,wy],mass=6.4,peak=.072),dict(game_xy=[wx+160,wy],mass=48.,peak=.28)]
         with patch.object(illum_assist,'results_since',return_value=(11,[dict(kind='measure',peak_ts=810.,valid=True,holes=spots)])):
             g._poll_scan()
+        self.assertEqual(g.last_outcome,'UNKNOWN');self.assertNotIn((wx+80,wy),g._known_holes)
+        # a big smear alone (text, mass 40+) is not a hole -> MISS
+        g.phase='waiting';g.active_shot=33;g.active_peak=820.
+        g._scan_wait=dict(sid=33,peak=820.,result=dict(),hypothesis=None,outcome='UNKNOWN',deadline=time.monotonic()+5)
+        with patch.object(illum_assist,'results_since',return_value=(12,[dict(kind='measure',peak_ts=820.,valid=True,holes=spots[2:])])):
+            g._poll_scan()
         self.assertEqual(g.last_outcome,'MISS')
+    def test_settling_that_never_reaches_skjut_logs_its_gates_once(self):
+        import io, contextlib
+        g=self.game;self.room('kitchen');g._arm_shot();g.presented_ts=None;g.phase_at=time.monotonic()-20
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):g.update(1/60);g.update(1/60)
+        self.assertEqual(out.getvalue().count('SETTLE-STUCK'),1);self.assertIn('"presented": false',out.getvalue())
     def test_scan_blind_edge_uses_the_object_path_hole(self):
         # Live 2026-12-02: the scan does not see holes within ~15-25 px of the viewport edge; a table-leg hit at
         # y 566 (object path PHYSICAL_HIT, two objects -> UNKNOWN) became MISS.
