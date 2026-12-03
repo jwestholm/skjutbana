@@ -52,7 +52,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 sen kväll (dev 349ef5e2). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-04 natt (dev 04ebab1b). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
@@ -209,6 +209,23 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Kedjereaktioner</td><td class="n">fallande saker skadar det de passerar (taklampa → hårfön 500 kr), taklampor faller hela, hyllor och bord tar med allt</td></tr>
   </table></div>
   <p class="note">Kvar: spelytans vänstra kant hamnar utanför papperet (hål vid x &lt; ~30 syns inte för kameran), ekotopp-följaren och den nya skanningen behöver riktiga skott. <code>evaluation_runs/pang_live_play3_20261202</code>, <code>pang_light_exp*_20261202</code>, <code>pang_color_exp*_20261202</code></p>
+</section>
+
+<section>
+  <h2>Alla spel, projicerade testskott <small>2026-12-04 natt: 6 skott på mål och 2 kontrollsmällar utan hål per spel</small></h2>
+  <div class="tbl"><table>
+    <tr><th>Spel</th><th>Utan eko</th><th>Eko 0,25 s, gammalt fönster 0,15 s</th><th>Eko 0,25 s, spelet deklarerar 0,45 s</th></tr>
+    <tr><td class="name">Helfigur</td><td class="n">6/6</td><td class="n">0/6</td><td class="n"><b>6/6</b></td></tr>
+    <tr><td class="name">Shoot/Don't Shoot</td><td class="n">5/6</td><td class="n">0/6</td><td class="n"><b>5/6</b></td></tr>
+    <tr><td class="name">Pop the Balloon</td><td class="n">3/6</td><td class="n">0/6</td><td class="n">3/6</td></tr>
+    <tr><td class="name">Skjutprylar</td><td class="n">6/6</td><td class="n">0/6</td><td class="n"><b>6/6</b></td></tr>
+    <tr><td class="name">Snögubbar</td><td class="n">6/6</td><td class="n">0/6</td><td class="n"><b>6/6</b></td></tr>
+    <tr><td class="name">PANG</td><td class="n">3/3 besvarade</td><td class="n">4/4 (har redan 0,45 s)</td><td class="n">4/4</td></tr>
+    <tr><td class="name">Dart</td><td class="n">5/6</td><td class="n">0/6</td><td class="n">2/6 (testupplägget sköt under spelets skanning; med 0,45 s globalt: 5/6)</td></tr>
+    <tr><td class="name">Kompetensprov AK</td><td class="n">6/6</td><td class="n">0/6</td><td class="n">0/6 avsiktligt: snabbserier, behåller 0,15 s</td></tr>
+    <tr><td class="name">Skyttegraven</td><td colspan="3">hanterar skotten själv och går inte att mäta med det här verktyget</td></tr>
+  </table></div>
+  <p><b>0 falska av 18 kontrollsmällar i varje omgång.</b> I riktiga loggar finns 42 avstånd på 0,15–0,45 s mellan närliggande ljudtoppar. Med det gamla fönstret förlorade alla spel utom PANG sådana skott. Nattens omspelning hoppar över ekotoppar och visade därför aldrig förlusten. Spel där man skjuter ett skott i taget deklarerar nu <code>shot_pair_s = 0.45</code>.</p>
 </section>
 
 <section>
