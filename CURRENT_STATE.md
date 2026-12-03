@@ -1,3 +1,22 @@
+## All games verified with projected test shots; games declare echo pairing — 2026-12-04 night (Claude)
+
+evaluation_runs/games_verify_20261203 (verify.py; 9 games, 6 target shots + 2 audio-only controls each; README):
+- No echo: range 6/6, shootdontshoot 5/6, balloons 3/6, kompetensprov 6/6, cans 6/6 OBJECT_HIT <= 1.2 px,
+  snowmen 6/6 <= 1.7 px, PANG 3/3 answered, dart 5/6; 0/18 false. Trench: own shot handling, not measurable here.
+- With a synthetic echo 0.25 s after the shot every game except PANG lost every shot (default pairing 0.15 s cuts
+  the query before any POST frame). Real logs: 42 close-peak gaps of 0.15-0.45 s (154 < 0.10 s) in 15 sessions.
+  New declaration `shot_pair_s` (detection_needs; read by object_hit_v2223 pairing): range, shootdontshoot,
+  balloons, cans, snowmen, dart declare 0.45 (PANG already 0.45 via regions); kompetensprov AK keeps 0.15 (rapid
+  series). Verified (V5): declared games recover (range 6/6, cans 6/6, snowmen 6/6 ...), 0/18 false.
+- The offline real-shot replay excludes follower peaks (cooldown), so it never showed this live loss.
+- Stall probe fix (1ce22325): a kept frame held display_floor's screen buffer -> blit crash in measurement runs.
+- External round 3 (evaluation_runs/research_95_20261203): Codex - measurement-readiness contract, object-level
+  inference (tested: object pooling recovers 0/19 abstained real hits - killed), paper tension; agy - visual
+  contract (target luminance floor, micro-freeze, polygon pooling), scar map + clean-paper spawn, idle
+  super-reference + persistence gate. Grok hit its usage limit.
+- Real replay abstentions: 18 of ~21 are the can-game weekend 21-22 Nov (object truth only; 8 had no hole-like
+  candidate at all: dark/red cans + CO2). All other sessions ~94 % (59/63).
+
 ## PANG stalls, detector needs and a stall-tolerant scan — 2026-12-03 evening (Claude, reviewed with Codex)
 
 Measured without shooting (evaluation_runs/pang_stall_20261203: app as start_real_session.sh with every output
