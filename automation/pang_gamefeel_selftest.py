@@ -415,4 +415,33 @@ class Tests(unittest.TestCase):
             self.assertNotIn(glass.object_id,{r.object_id for r in second['regions']})
 
 
+    def test_board_audit_before_first_and_after_last_shot_of_every_round(self):
+        """Real-session mode: white board photo at round start (blocks SKJUT!) and after the last shot."""
+        from src.engine import board_audit as ba
+        calls=[];fake=S(state='idle')
+        def request(label,viewport=None,**k):
+            calls.append(label);fake.state='white';return {'started':True}
+        fake.request=request
+        g=self.game
+        with patch.object(ba,'board_audit',fake),patch.dict(os.environ,{'SKJUTBANA_BOARD_AUDIT':'1'}):
+            g.shots_per_player=1;g.start();g.render(self.screen)
+            g.phase='settling';g.presented_ts=g.presented_mono=time.monotonic()-5;g._scan_ready=lambda:True
+            g.update(1/60);self.assertEqual(calls,['round_start']);self.assertEqual(g.phase,'settling')   # no SKJUT! yet
+            fake.state='idle';g.update(1/60);g.update(1/60);self.assertEqual(g.phase,'live')
+            obj=next(o for o in g.manager.objects if o.hittable and self.point(o));self.shoot(obj)
+            self.assertTrue(g.board_audit_dirty)
+            g.render(self.screen);g._reaction_start_mono=time.monotonic()-9;g.art.reaction_complete=lambda:True
+            g.update(1/60);self.assertEqual(g.phase,'finished');g.update(1/60)
+            self.assertEqual(calls,['round_start','round_end']);self.assertFalse(g.board_audit_dirty)
+        with patch.dict(os.environ,{'SKJUTBANA_BOARD_AUDIT':'0'}):                          # normal play: never
+            calls.clear();g.start();g.update(1/60);self.assertEqual(calls,[])
+
+    def test_board_audit_never_blocks_the_round_for_long(self):
+        from src.engine import board_audit as ba
+        fake=S(state='processing',request=lambda *a,**k:{'started':False})
+        g=self.game
+        with patch.object(ba,'board_audit',fake),patch.dict(os.environ,{'SKJUTBANA_BOARD_AUDIT':'1'}):
+            g.start();self.assertTrue(g._audit_busy())
+            g._audit_asked-=g.AUDIT_GIVE_UP_S+1;self.assertFalse(g._audit_busy());self.assertIsNone(g._audit_label)
+
 if __name__=='__main__':unittest.main()

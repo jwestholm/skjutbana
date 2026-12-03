@@ -15,6 +15,12 @@ from src.engine.camera.dense_peak_model import feature_frame_indices
 from src.engine.winner_selection_flags import h11_kernel
 
 
+import os as _os
+# The live dense core gate (object_physical_query; 0.09 since 2026-12-03). Arms 0.15/0.1 stay for continuity.
+LIVE_CORE = float(_os.environ.get('SKJUTBANA_OBJECT_DENSE_MIN_CORE', '0.09'))
+LIVE_ARM = str(LIVE_CORE)
+
+
 def pick(rows, threshold):
     dark = sorted([r for r in rows if not r.get('bright')], key=lambda r:-r['s'])
     holey = [r for r in dark if r['core'] >= threshold and (r['core'] >= .4 or r['bipolar'] <= 1.8)]
@@ -113,7 +119,7 @@ def run(output):
                 inside=[o for o,s in shapes.items() if s and shape_contains(s,*mapper(*xy))]
                 label=inside[0] if len(inside)==1 else (None if not inside else 'UNKNOWN')
             arms={}
-            for threshold in (.15,.10):
+            for threshold in sorted({.15,.10,LIVE_CORE},reverse=True):
                 p=pick(rows,threshold); obj=outcome_obj(p)
                 if obj=='AMBIG': obj=None
                 distance=math.dist([p['cx'],p['cy']],xy) if p and xy else None
@@ -161,7 +167,7 @@ def run(output):
             if b['object'] and (not a['object'] or a['pick']!=b['pick']):
                 p=b['pick']; nearest=min([(math.dist([p['cx'],p['cy']],xy),sid) for sid,xy in holes],default=(None,None))
                 newly.append(dict(sid=r['sid'],camera_xy=[p['cx'],p['cy']],object=b['object'],outcome=b['outcome'],nearest_truth_distance=nearest[0],nearest_truth_sid=nearest[1],new_hole=(nearest[1]==r['sid'] and nearest[0]<=2) if holes else None))
-        counts={arm:{k:sum(r['arms'][arm]['outcome']==k for r in results) for k in ('correct','wrong_object','coordinate_error','false','uncertain','unknown')} for arm in ('0.15','0.1')}
+        counts={arm:{k:sum(r['arms'][arm]['outcome']==k for r in results) for k in ('correct','wrong_object','coordinate_error','false','uncertain','unknown')} for arm in sorted({a for r in results for a in r['arms']})}
         reports.append(dict(session=session.name,shots=len(results),truth_hits=sum(r['label'] not in (None,'UNKNOWN') for r in results),truth_misses=sum(r['label'] is None for r in results),raw_events=len(raw),cooldown_excluded=len(raw)-len(shots),exact_holes=len(prepared),counts=counts,newly_accepted=newly,losses=[dict(sid=r['sid'],**r['loss']) for r in results if 'loss' in r]))
         (output/'report.json').write_text(json.dumps(reports,indent=2))
 
@@ -186,7 +192,7 @@ def reuse(output, baseline):
         report['truth_hits']=sum(r['label'] not in (None,'UNKNOWN') for r in shots)
         report['truth_misses']=sum(r['label'] is None for r in shots)
         report['losses']=[dict(sid=r['sid'],**r['loss']) for r in shots if 'loss' in r]
-        report['counts']={arm:{k:sum(r['arms'][arm]['outcome']==k for r in shots) for k in ('correct','wrong_object','coordinate_error','false','uncertain','unknown')} for arm in ('0.15','0.1')}
+        report['counts']={arm:{k:sum(r['arms'][arm]['outcome']==k for r in shots) for k in ('correct','wrong_object','coordinate_error','false','uncertain','unknown')} for arm in sorted({a for r in shots for a in r['arms']})}
     (output/'report.json').write_text(json.dumps(reports,indent=2))
     (output/'CACHE_PROVENANCE.json').write_text(json.dumps(dict(baseline=str(baseline),baseline_report_sha256=file_hash(baseline/'report.json'),change='EXCLUDED truth labels count as UNKNOWN; measured candidates, signals, coordinates unchanged'),indent=2))
 

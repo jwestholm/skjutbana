@@ -851,7 +851,7 @@ class ObjectPhysicalQuery:
         # A peak "looks like a hole" when its darkening core is clear; bipolar (bright+dark edge)
         # structure is only required to be low for moderate cores.  Ratio is taken against the next
         # hole-like peak, not against weak edge-noise peaks.
-        min_core = _denv("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.10)   # 0.15 until 2026-11-25; see docs/HIT_DETECTION_FOCUS_2026-11-25.md
+        min_core = _denv("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.09)   # 0.15 until 2026-11-25, 0.10 until 2026-12-03 (core_gate_20261203: >= on every set, 0 new wrong/false; 0.07 wrong on VAL)
         strong_core = _denv("SKJUTBANA_OBJECT_DENSE_STRONG_CORE", 0.4)
         max_bip = _denv("SKJUTBANA_OBJECT_DENSE_MAX_BIPOLAR", 1.8)
         holey = [p for p in peaks if p['core'] >= min_core and (p['core'] >= strong_core or p['bipolar'] <= max_bip)]

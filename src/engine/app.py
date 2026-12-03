@@ -434,7 +434,9 @@ class App:
             vp = load_viewport_rect()
             size = (float(vp.w), float(vp.h))
             old_game, new_game = game_of(old_scene), game_of(new_scene)
-            if old_game is not None and not getattr(old_game, "board_audit_managed", False):
+            if old_game is not None and (not getattr(old_game, "board_audit_managed", False)
+                                         or getattr(old_game, "board_audit_dirty", False)):
+                # a managed game left mid-round (shots since its own last audit) still gets its end photo
                 board_audit.request_when_ready("round_end", size)
             elif new_game is not None and not getattr(new_game, "board_audit_managed", False):
                 board_audit.request_when_ready("round_start", size)

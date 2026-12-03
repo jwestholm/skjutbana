@@ -3,7 +3,7 @@ import unittest
 import json, tempfile
 from pathlib import Path
 import numpy as np
-from automation.loss_taxonomy import pick, signal, truth_label, reuse
+from automation.loss_taxonomy import LIVE_CORE, pick, signal, truth_label, reuse
 from automation.can_peak_compare import rule_pick
 from automation.loss_taxonomy_report import gate_details, crop_aspect
 
@@ -13,7 +13,8 @@ class AuditTests(unittest.TestCase):
         for _ in range(1000):
             rows=[dict(s=float(rng.uniform(0,40)),core=float(rng.uniform(-.1,.8)),bipolar=float(rng.uniform(0,4)),bright=bool(rng.integers(2))) for i in range(int(rng.integers(12)))]
             self.assertEqual(pick(rows,.15),rule_pick([(None,r) for r in rows],min_core=.15))
-            self.assertEqual(pick(rows,.10),rule_pick([(None,r) for r in rows]))
+            self.assertEqual(pick(rows,.10),rule_pick([(None,r) for r in rows],min_core=.10))
+            self.assertEqual(pick(rows,LIVE_CORE),rule_pick([(None,r) for r in rows]))   # live default parity
     def test_isolated_arm_bypasses_min_core_but_not_floor(self):
         r=dict(s=20,core=.07,bipolar=9)
         self.assertIs(pick([r],.15),r)                      # below MIN_CORE, above the 0.06 floor

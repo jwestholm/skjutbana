@@ -1,7 +1,7 @@
 #!/bin/bash
 # Real-shot session: the normal app plus everything needed to replay and label every shot afterwards.
 #  - shot-window source recording (camera MJPG around each shot + audio + events) -> /data/skjutbana/source_sessions
-#  - board audits: white board photo before/after a round (Snögubbar: automatic; any game: F9) -> /data/skjutbana/board_audits
+#  - board audits: white board photo before/after a round (Snögubbar + PANG: every round; other games: on start/exit; F9 any time) -> /data/skjutbana/board_audits
 # Detection itself is unchanged (same defaults as start.sh).  See docs/BOARD_AUDIT.md.
 free_gb=$(df -BG --output=avail /data | tail -1 | tr -dc '0-9')
 if [ "${free_gb:-0}" -lt 8 ]; then

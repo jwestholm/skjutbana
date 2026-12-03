@@ -1,3 +1,24 @@
+## Dense core gate 0.09 and PANG board photo per round — 2026-12-03 (Claude)
+
+- **Dense OBJECT core gate `SKJUTBANA_OBJECT_DENSE_MIN_CORE` 0.10 -> 0.09** (object_physical_query; replay tools
+  can_peak_compare / can_dense_offline / loss_taxonomy keep parity, loss_taxonomy adds a live arm `0.09`,
+  nightly_real reads it). Evidence `/data/skjutbana/evaluation_runs/core_gate_20261203/sweep_core.txt`
+  (correct / wrong / false):
+
+  | gate | DEV 1601 | VAL 822 | TEST 206 | real 17 | real_train 26 |
+  |---|---|---|---|---|---|
+  | 0.10 | 865 w2 f1 | 596 w0 f0 | 180 | 12 | 25 |
+  | **0.09** | **867 w2 f1** | **600 w0 f0** | 180 | 13 | 26 |
+  | 0.08 | 869 w2 f1 | 595 w0 f0 | 180 | 13 | 26 |
+  | 0.07 | 866 w2 f1 | 591 **w1** | 179 | 13 | 26 |
+
+  0.09 is >= 0.10 on every set with the same (pre-existing) DEV errors; 0.07 adds a wrong award. Board-verified
+  real replay (`pang_post_age_20261203/age_035`, 100 hits / 43 misses): 77 -> 79 correct, 0 wrong, 0 false.
+  Not yet physically validated with new real shots.
+- **PANG board audit per round** (real-session mode `SKJUTBANA_BOARD_AUDIT=1` only): white board photo before the
+  first shot (SKJUT! waits, give-up 12 s) and after the last shot; `board_audit_managed=True`. Engine: a managed
+  game left mid-round (`board_audit_dirty`) still gets `round_end` on exit. Selftests: pang_gamefeel 35/35.
+
 ## PANG live play-test, chain reactions, scan robustness — 2026-12-02 evening (Claude)
 
 Claude restarted the app itself (Jimmy allowed it) and played 4 live sessions with synthetic

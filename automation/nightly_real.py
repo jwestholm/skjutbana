@@ -109,7 +109,8 @@ def stage_real(night: Path, quick: bool, previous: dict | None) -> dict:
             t = totals.setdefault(arm, {})
             for k, v in counts.items():
                 t[k] = t.get(k, 0) + int(v)
-    live = totals.get("0.1") or totals.get("0.10") or {}
+    from automation.loss_taxonomy import LIVE_ARM   # the live gate's arm (cached replays only have 0.15/0.1)
+    live = totals.get(LIVE_ARM) or totals.get("0.1") or totals.get("0.10") or {}
     res = dict(status="OK", live=live, totals=totals, sessions=len(report) if isinstance(report, list) else None)
     if live.get("wrong_object", 0) or live.get("false", 0):
         res["status"] = "REGRESSION: wrong/false award on real shots"

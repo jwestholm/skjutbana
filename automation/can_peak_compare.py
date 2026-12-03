@@ -23,7 +23,7 @@ def rule_pick(rows, min_core=None):
     """The live dense OBJECT acceptance (object_physical_query), same env overrides and defaults."""
     import os
     env = lambda k, d: float(os.environ.get(k, d))
-    min_core = env("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.10) if min_core is None else float(min_core)
+    min_core = env("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.09) if min_core is None else float(min_core)
     iso_core = env("SKJUTBANA_OBJECT_DENSE_ISOLATED_MIN_CORE", 0.06)
     dark = [m for f, m in rows if not m.get("bright")]
     dark.sort(key=lambda m: -m["s"])

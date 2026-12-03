@@ -123,6 +123,10 @@ class LightTargetsGame:
         on=getattr(getattr(self,'art',None),'shared_props',False) and os.environ.get('SKJUTBANA_PANG_SCAN','1')!='0'
         return 'scan' if on else 'off'
     shot_critical_updates_required = True  # timers run, but pending render is immutable
+    # Real-session mode (SKJUTBANA_BOARD_AUDIT=1): a white board photo before the first and after the last shot of
+    # every round (not only on scene enter/exit), so each real shot gets exact truth (Jimmy 2026-12-03).
+    board_audit_managed = True
+    AUDIT_GIVE_UP_S = 12.
     hit_precision = 'OBJECT'
     precision_flash = 'off'
 
@@ -146,6 +150,8 @@ class LightTargetsGame:
         self.token = 0
         self.phase = 'intro'
         self.phase_at = time.monotonic()
+        self._audit_label=None;self._audit_started=False;self._audit_asked=0.
+        self.board_audit_dirty=False   # shots since the last audit (engine: audit on scene exit when True)
         self.presented_ts = None
         self.presented_mono = None
         self.active_shot = None
@@ -229,7 +235,28 @@ class LightTargetsGame:
         self.ledgers=[DamageLedger(),DamageLedger()];self._last_damage=None;self._popups=[];self._known_holes=[];self._scan_wait=None
         self.player = 0; self.streak = 0; self._slots = []
         self._challenge=None
+        if _audit_enabled():self._request_audit('round_start')   # baseline before the 1st shot (holes may be patched)
         self._next_target()
+
+    def _request_audit(self,label):
+        self._audit_label,self._audit_started,self._audit_asked=label,False,time.monotonic()
+
+    def _audit_busy(self):
+        """Drive a pending board audit (measurement only). True while it is still to be taken."""
+        if self._audit_label is None:return False
+        from src.engine.board_audit import board_audit
+        if not self._audit_started:
+            vp=(float(self.viewport.w),float(self.viewport.h))
+            if board_audit.request(self._audit_label,viewport=vp).get('started'):
+                self._audit_started=True;self.board_audit_dirty=False
+            elif time.monotonic()-self._audit_asked>self.AUDIT_GIVE_UP_S:   # never block the game on it
+                print(f'[BOARD-AUDIT] PANG {self._audit_label} skipped (engine busy)',flush=True)
+                self._audit_label=None;return False
+            return True
+        if board_audit.state=='idle':
+            self._audit_label=None;self._audit_started=False;self._render_key=None
+            return False
+        return True
 
     @property
     def object_highlight(self):
@@ -660,6 +687,7 @@ class LightTargetsGame:
         if self._frozen is None and self._last_frame is not None:
             self._frozen = self._last_frame.copy()
         object_hit_registry_v2223.cancel_object_queries(self.owner, 'light_targets_decision_complete')
+        self.board_audit_dirty=True   # every fired shot leaves a hole (UNKNOWN too)
         if outcome!='UNKNOWN':self.used[self.player] += 1
         if outcome == 'HIT':
             self.streak += 1;damage=[];surface=(result or {}).get('surface')
@@ -712,10 +740,11 @@ class LightTargetsGame:
 
     def update(self, dt):
         now = time.monotonic()
+        auditing=self._audit_busy()
         if self.phase=='ambient' and now-self.phase_at>=1.2 and getattr(self.art,'reaction_complete',lambda:True)():
             self.phase='settling';self.phase_at=now;self.presented_ts=None;self.presented_mono=None
             self._render_key=None
-        if self.phase == 'settling' and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active() and (self._scan_ready() or now-self.phase_at>=self.SCAN_READY_MAX_S):
+        if self.phase == 'settling' and not auditing and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active() and (self._scan_ready() or now-self.phase_at>=self.SCAN_READY_MAX_S):
             self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
         elif self.phase == 'waiting' and self._scan_wait is not None:
             self._poll_scan()
@@ -727,7 +756,9 @@ class LightTargetsGame:
             if self.used[self.player] >= self.shots_per_player:
                 if self.player+1 < self.players:
                     self.player += 1; self.streak = 0; self._next_target()
-                else: self.phase = 'finished'
+                else:
+                    self.phase = 'finished'
+                    if _audit_enabled():self._request_audit('round_end')   # after the last shot -> exact truth
             elif not any(o.active for o in self.manager.objects):self._next_target()
             else:self._arm_shot()
         return None
@@ -1042,3 +1073,11 @@ def render_invoice(surf,rect,ledger,customer,number,winner=False):
 
 def create_game(game_root, viewport):
     return LightTargetsGame(game_root, viewport)
+
+
+def _audit_enabled() -> bool:
+    try:
+        from src.engine.board_audit import enabled
+        return enabled()
+    except Exception:
+        return False
