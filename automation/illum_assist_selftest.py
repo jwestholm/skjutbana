@@ -309,6 +309,7 @@ def main():
         a._process(dict(kind="measure", mode="scan", vp=VP, t0=620.0, peak_ts=620.0, _draws=draws), fr)
         r = a.results[-1]
         assert r["n_holes"] == 0 and r["max_draw_gap_ms"] < 100, r     # no false holes (rows the band skipped
+        assert not r["valid"] and a._fresh_ref_needed, r                 # invalid -> fresh reference before SKJUT!
         #                                                                after the stall make it invalid -> UNKNOWN)
         b = ia.IllumAssist()
         b.ref_crop = (0, 0, W, H)
@@ -321,6 +322,14 @@ def main():
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)
         assert "error" in a.results[-1] and not a.results[-1].get("holes"), a.results[-1]
+        c = ia.IllumAssist()
+        c.ref_crop = (0, 0, W, H)
+        run(c, "reference", 700.0)
+        run(c, "reference_check", 710.0)
+        assert not getattr(c, "_fresh_ref_needed", False)
+        c._process(dict(kind="measure", mode="scan", vp=VP, t0=720.0, peak_ts=720.0),
+                   [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=720.0)] * 2)       # too few frames -> error
+        assert "error" in c.results[-1] and c._fresh_ref_needed, c.results[-1]
     a = ia.IllumAssist()
     a.state, a.t0 = "pass", 100.0
     assert a.blocks(100.5) and not a.blocks(99.0)

@@ -143,6 +143,19 @@ class Tests(unittest.TestCase):
         self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'HIT');self.assertEqual(g.used[0],1)
         self.assertIs(g.illum_wants_measure(1000.),False);self.assertIs(g.illum_wants_measure(1000.28),False)
         self.assertLessEqual(g.REACTION_HOLD_S,.5)
+    def test_skjut_without_a_confirmed_scan_baseline_never_waits_for_or_awards_from_the_scan(self):
+        # Codex review 2026-12-03: after the 12 s fallback the engine does not measure the shot (no confirmed
+        # reference): a non-hit is UNKNOWN at once, never a 7 s wait and never a stale-baseline award.
+        from types import SimpleNamespace as NS
+        g=self.game;self.room('kitchen')
+        g.phase='settling';g.presented_ts=time.time();g.presented_mono=time.monotonic()-5;g.phase_at=time.monotonic()-20
+        g._scan_ready=lambda:False;g.update(0);self.assertEqual(g.phase,'live');self.assertFalse(g._baseline_ok)
+        g.ready_wall_ts=None
+        g.on_object_shot_frozen(NS(shot_id=31,peak_ts=2000.));self.assertEqual(g.phase,'waiting')
+        unknown=dict(final=True,shot_id=31,peak_ts=2000.,object_decision=dict(state='UNKNOWN'),reason='dense_no_accepted_dot')
+        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=NS(game_regions=tuple(g.get_hit_regions()),object_gameplay={})):
+            g._on_object_event(dict(event='physical.object_result',data=unknown))
+        self.assertIsNone(g._scan_wait);self.assertEqual(g.last_outcome,'UNKNOWN');self.assertEqual(g.used[0],0)
     def test_no_skjut_before_the_scan_is_ready_but_bounded(self):
         from content.games.light_targets_game import PRE_SETTLE_S
         from src.engine.illum_assist import illum_assist

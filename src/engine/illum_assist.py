@@ -216,6 +216,13 @@ class IllumAssist:
             self.last_peak = peak
             if self.ref is not None and self.ref_checked and not self.blocks(peak):
                 self.pending.append(dict(peak_ts=peak))
+        if self.state == "idle" and getattr(self, "_fresh_ref_needed", False):
+            # A shot whose measurement was invalid left a hole the reference does not contain: a later pass would
+            # report it as new for the NEXT shot (live 2026-12-03, hall). Fresh reference + null control first;
+            # games wait for ref/ref_checked before SKJUT!, and peaks are not measured until then.
+            self._fresh_ref_needed = False
+            print("[ILLUM-ASSIST] fresh reference after an invalid measurement", flush=True)
+            self.reset(quick=False)
         if self.state == "idle":
             self._maybe_start(m, vp, now)
         if self.state == "pass":
@@ -566,6 +573,8 @@ class IllumAssist:
                 if info["kind"] == "reference_check":
                     # the null control (no shot) must find nothing with enough light, otherwise check again
                     self.ref_checked = bool(out["valid"] and not out["n_holes"])
+                if info["kind"] == "measure" and not out["valid"]:
+                    self._fresh_ref_needed = True
                 upd = lit if mask is None else (lit & mask)
                 if out["valid"] or (info["kind"] == "reference_check" and n_used >= MIN_LIT_FRAMES):
                     # a well-lit null control may replace a noisy reference (it is the reference's own repair);
@@ -577,6 +586,8 @@ class IllumAssist:
                         self.decided_holes = [h for h in self.decided_holes if h not in decided]
         except Exception as exc:
             out["error"] = f"{type(exc).__name__}: {exc}"
+            if info["kind"] == "measure":
+                self._fresh_ref_needed = True              # the shot's hole was never put into the reference
             if info["kind"] in ("reference", "reference_check"):
                 # no camera frames (e.g. a second app holds the camera) -> retry slowly, not a band every 2 s
                 self._ref_retry_at = time.time() + (REF_RETRY_NO_FRAMES_S if not frames else REF_RETRY_S)

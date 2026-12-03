@@ -566,6 +566,8 @@ class LightTargetsGame:
         outcome = 'HIT' if hit else ('MISS' if decision == 'NO_OBJECT_HIT' else 'UNKNOWN')
         snap.object_gameplay = dict(owner=self.owner, accepted=True, result=outcome, reaction_expected=True,
                                     player=self.player+1, token=self.token)
+        if outcome!='HIT' and self.illum_assist=='scan' and not getattr(self,'_baseline_ok',True):
+            self._finish('UNKNOWN',sid,dict(result,reason='scan_baseline_unverified'),hypothesis);return
         if outcome!='HIT' and self.illum_assist=='scan':
             # No prop hit: the hole may be in a wall/floor/ceiling. The scan pass decides (or times out).
             self._scan_wait=dict(sid=sid,peak=float(result.get('peak_ts') or self.active_peak or 0.),result=result,
@@ -759,6 +761,9 @@ class LightTargetsGame:
             self._render_key=None
         if self.phase == 'settling' and not auditing and self.presented_ts is not None and self.presented_mono is not None and now-self.presented_mono >= PRE_SETTLE_S and (not self._uses_glow() or self._glow_ready) and not self._sound_holdoff_active() and (self._scan_ready() or now-self.phase_at>=self.SCAN_READY_MAX_S):
             self.phase = 'live';self.ready_wall_ts=time.time();self._live_mono=now
+            # SKJUT! without a confirmed scan reference (12 s fallback): the engine will not measure this shot, so
+            # a wall/floor/miss decision is UNKNOWN at once instead of a 7 s wait (and never from a stale baseline).
+            self._baseline_ok=self._scan_ready()
         elif self.phase=='settling' and now-self.phase_at>15. and not getattr(self,'_settle_logged',False):
             # Live 2026-12-03: settling never reached SKJUT! (>16 s, cause unknown). Log every gate once.
             self._settle_logged=True
