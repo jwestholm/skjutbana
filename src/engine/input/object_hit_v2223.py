@@ -922,6 +922,8 @@ class ObjectHitRegistryV2223:
                 # 0.28/0.40 s cut the first query to 0-1 POST frames).
                 pair_s=max(pair_s,min(0.6,max((float((r.metadata.get('physical_query') or {}).get('pair_s') or 0.)
                                               for r in getattr(snap,'game_regions',()) or ()),default=0.)))
+                from src.engine import detection_needs          # the game's declared shot_pair_s (region-less too)
+                pair_s=max(pair_s,detection_needs.pair_s())
             deadline_s = getattr(query, "deadline_s", DEADLINE_S)
             next_peak=min((s.peak_ts for s in self._snapshots.values() if s.peak_ts>snap.peak_ts+pair_s),default=math.inf)
             frames=sorted((f for f in ring if f.timestamp>query.last_frame_ts and query.peak_ts<=f.timestamp<next_peak

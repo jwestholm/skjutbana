@@ -46,6 +46,18 @@ class Tests(unittest.TestCase):
         self.assertEqual(s.last_status, 'legacy_not_needed')
         self.assertEqual((len(s.frame_history), len(s._active_tracks)), (0, 0))     # nothing stale kept
 
+    def test_games_declare_their_shot_pairing(self):
+        dn.set_scene(NS(inner=NS(game=NS(shot_pair_s=0.45))))
+        self.assertEqual(dn.pair_s(), 0.45)
+        dn.set_scene(NS(inner=NS(game=NS())))                          # undeclared -> engine default stays
+        self.assertEqual(dn.pair_s(), 0.0)
+        dn.set_scene(NS(shot_pair_s=5.0))                              # bounded
+        self.assertEqual(dn.pair_s(), dn.MAX_PAIR_S)
+        from content.games.snowmen_charter_game import SnowmenCharterGame
+        from content.games.kompetensprov_ak.game import KompetensprovAKGame
+        self.assertEqual(SnowmenCharterGame.shot_pair_s, 0.45)
+        self.assertFalse(hasattr(KompetensprovAKGame, 'shot_pair_s'))  # rapid series: doubles stay two shots
+
     def test_pang_declares_object_path_and_scan_only(self):
         from content.games.light_targets_game import LightTargetsGame
         self.assertEqual(LightTargetsGame.detectors, {'legacy': False, 'shadows': False})

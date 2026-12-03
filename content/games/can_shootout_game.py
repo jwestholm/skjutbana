@@ -284,6 +284,10 @@ def build_hit_sounds():
 
 
 class ShootStuffGame:
+    # One shot at a time: an echo/impact report up to 0.45 s after the shot belongs to the same shot
+    # (src/engine/detection_needs.py; measured 2026-12-03: with the 0.15 s default every shot with a 0.25 s echo
+    # was lost).
+    shot_pair_s = 0.45
     OBJECT_EVIDENCE_METHOD = 'dense'   # engine H15 dense OBJECT decision (None = older OBJECT rule; selftest fixtures)
     owns_hit_presentation = True
 

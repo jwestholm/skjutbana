@@ -86,6 +86,10 @@ def _log(tag, d):
 
 
 class DartGame:
+    # One shot at a time: an echo/impact report up to 0.45 s after the shot belongs to the same shot
+    # (src/engine/detection_needs.py; measured 2026-12-03: with the 0.15 s default every shot with a 0.25 s echo
+    # was lost).
+    shot_pair_s = 0.45
     MARK_HOLD_S = MARK_HOLD_S
     MARK_FADE_S = MARK_FADE_S
     hit_precision = "HIT"              # dense whole-viewport exact XY, no precision flash

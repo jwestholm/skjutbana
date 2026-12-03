@@ -148,6 +148,10 @@ class OverlayMessage:
 # ---------------------------------------------------------------------------
 
 class PopTheBalloonGame:
+    # One shot at a time: an echo/impact report up to 0.45 s after the shot belongs to the same shot
+    # (src/engine/detection_needs.py; measured 2026-12-03: with the 0.15 s default every shot with a 0.25 s echo
+    # was lost).
+    shot_pair_s = 0.45
     # Engine hit-stop with rewind (src/engine/hit_freeze.py, Jimmy 2026-11-27): moving balloons and their shine
     # spots defeated hole detection (real round 0/10); the picture freezes on the pre-shot frame at every shot.
     hit_freeze = dict(hold_s=1.4, rewind_s=0.28)

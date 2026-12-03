@@ -12,6 +12,10 @@ def create_game(game_root: str, viewport: pygame.Rect):
 
 
 class ShootDontShootGame:
+    # One shot at a time: an echo/impact report up to 0.45 s after the shot belongs to the same shot
+    # (src/engine/detection_needs.py; measured 2026-12-03: with the 0.15 s default every shot with a 0.25 s echo
+    # was lost).
+    shot_pair_s = 0.45
     def __init__(self, game_root: str, viewport: pygame.Rect) -> None:
         self.game_root = Path(game_root)
         self.viewport = viewport

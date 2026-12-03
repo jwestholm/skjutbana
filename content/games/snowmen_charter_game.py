@@ -167,6 +167,10 @@ def build_sounds():
 
 
 class SnowmenCharterGame:
+    # One shot at a time: an echo/impact report up to 0.45 s after the shot belongs to the same shot
+    # (src/engine/detection_needs.py; measured 2026-12-03: with the 0.15 s default every shot with a 0.25 s echo
+    # was lost).
+    shot_pair_s = 0.45
     owns_hit_presentation = True
     colorsafe = "off"          # own pale palette (docs/COLORSAFE.md)
     board_audit_managed = True # audits before the first and after the last shot (not on scene enter/exit)
