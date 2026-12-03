@@ -125,6 +125,10 @@ class LightTargetsGame:
         on=getattr(getattr(self,'art',None),'shared_props',False) and os.environ.get('SKJUTBANA_PANG_SCAN','1')!='0'
         return 'scan' if on else 'off'
     shot_critical_updates_required = True  # timers run, but pending render is immutable
+    # Detectors this game needs (src/engine/detection_needs.py): the object path + the engine scan decide every
+    # shot; the generic legacy camera path and the SHADOW research models are never used here (they stalled the
+    # main loop and invalidated scans, measured 2026-12-03).
+    detectors = {"legacy": False, "shadows": False}
     # Real-session mode (SKJUTBANA_BOARD_AUDIT=1): a white board photo before the first and after the last shot of
     # every round (not only on scene enter/exit), so each real shot gets exact truth (Jimmy 2026-12-03).
     board_audit_managed = True

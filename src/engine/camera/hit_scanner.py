@@ -268,6 +268,10 @@ class HitScanner:
             self.last_candidates = []
             self.last_stable_tracks = []
             return
+        from src.engine import detection_needs
+        if not detection_needs.enabled("legacy"):
+            self._bookkeeping_only_update()
+            return
 
         # Ingest ALL new frames from camera ring buffer into history.
         # The reader thread timestamps each frame at cap.read() time,
@@ -425,7 +429,14 @@ class HitScanner:
         callback_started = time.monotonic()
         if isinstance(getattr(ev, "acquisition", None), dict):
             ev.acquisition["shot_id_assigned_monotonic"] = callback_started
-        self._capture_pre_shot_snapshot(ev.timestamp)
+        from src.engine import detection_needs
+        if detection_needs.enabled("legacy"):
+            self._capture_pre_shot_snapshot(ev.timestamp)
+        else:                                       # legacy PRE snapshot (4K grey) is only used by the legacy path
+            self.pre_shot_snapshot = None
+            self.pre_shot_snapshot_ts = 0.0
+            self._pre_shot_snapshot_source = "LEGACY_NOT_NEEDED"
+            self._pre_shot_snapshot_timestamp_semantics = "UNAVAILABLE"
         pre_selected = time.monotonic()
 
         self._diag_shot_id += 1
@@ -501,6 +512,25 @@ class HitScanner:
         self._pre_shot_snapshot_source = "camera_ring"
         self._pre_shot_snapshot_timestamp_semantics = "APPLICATION_RECEIVE_TIME_NOT_EXPOSURE"
         print(f"[PRE-SHOT] ring fallback, age={(time.time() - best.timestamp) * 1000:.0f}ms")
+
+    def _bookkeeping_only_update(self) -> None:
+        """The game declared no legacy detector (detection_needs): keep shot ids and audio events (the object path
+        takes its shot ids and frozen regions from them) but run no frame conversion, detection, tracks, CV jobs or
+        references. Events are handed over at once, so nothing waits on a legacy decision."""
+        now = time.time()
+        if self.state == self.STATE_ARMING and now >= self.arm_until_ts:
+            self.state = self.STATE_ACTIVE
+        for ev in self.audio_events:
+            if ev.state == "pending":
+                ev.state = "missed"
+                ev.lifecycle_state = "DELEGATED"
+                ev.note = "legacy_detector_not_needed"
+        camera_manager.get_new_frames_since_last_pickup()     # drop the pickup backlog (never converted)
+        self._prune_finished_events(now)
+        self._prune_old_holes(now)
+        self.last_candidates = []
+        self.last_stable_tracks = []
+        self.last_status = "legacy_not_needed"
 
     def _has_open_events(self) -> bool:
         return any(ev.state == "pending" for ev in self.audio_events)

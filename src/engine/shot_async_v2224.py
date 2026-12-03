@@ -871,7 +871,8 @@ def _install_async_ai_shadow_patch() -> None:
         return enabled and mode in async_modes and _setting_bool("async_ai_shadow_enabled_v2224", True)
 
     def patched_observe(self, scanner, event=None):
-        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1":
+        from src.engine import detection_needs
+        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1" or not detection_needs.enabled("shadows"):
             # Hypothesis (default off, 2026-11-19): the shadow-only AI observation thread competes
             # with the CV worker for the GIL/CPU (replay never runs it: NullExecutor). Skipping it
             # changes no hit decision in train_only/advisory modes; it stops AI memory training data.
@@ -900,7 +901,8 @@ def _install_async_ai_shadow_patch() -> None:
         return original_choose(self, default_x, default_y, shot_id=shot_id)
 
     def patched_mark(self, shot_id: int, state: str = "finished"):
-        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1":
+        from src.engine import detection_needs
+        if os.environ.get("SKJUTBANA_AI_SHADOW_OFF") == "1" or not detection_needs.enabled("shadows"):
             return None
         if _async_mode(self):
             # Bootstrap calls mark immediately after emission.  Do not race the
@@ -962,6 +964,8 @@ def shot_path_step(app: Any, dt: float, *, render_history: Any = None, gt_review
     from src.engine.camera.hit_scanner import hit_scanner
     from src.engine.shot_critical_v2223 import shot_critical_controller_v2223 as controller
     from src.engine.loop_stall_probe import mark as _mark   # no-op unless SKJUTBANA_STALL_PROBE
+    from src.engine import detection_needs
+    detection_needs.set_scene(getattr(app, "scene", None))   # the game's declared detectors (cheap)
 
     new_peak = controller.begin_pending_audio(app, audio_peak_detector)
     controller.prepare_object_snapshot(hit_scanner, app.scene, new_peak)

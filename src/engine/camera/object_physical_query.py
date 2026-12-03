@@ -172,6 +172,9 @@ class ObjectPhysicalQuery:
         self.model_tiles = []
         if self.final or not (self.dense_enabled and self.object_hit_requested):
             return
+        from src.engine import detection_needs
+        if not detection_needs.enabled("shadows"):
+            return
         try:
             from src.engine.camera.dense_peak_model import live_model, tile_bounds, feature_crop
             from src.engine.camera import rescue_shadow
