@@ -77,9 +77,33 @@ def test_identify_unique_and_refine_end_to_end():
     assert not r2["ok"]
 
 
+def _green_with(cam, shifted=()):
+    import cv2
+    green = np.full((2160, 3840), 200, np.uint8)
+    for i, (x, y) in enumerate(cam):
+        dx = 16.0 if i in shifted else 0.0           # a misread dot (e.g. a patch on the board next to it)
+        cv2.circle(green, (int(round(x + dx)), int(round(y))), 5, 30, -1)
+    return cv2.GaussianBlur(green, (5, 5), 1.0)
+
+
+def test_a_few_misread_dots_are_dropped_many_still_fail():
+    # 2026-12-03: one dot ~18 px off made every startup calibration fail (desktop fallback).
+    pts = cr.grid_points(VP)
+    cam = _truth_screen_to_camera(pts)
+    m0, _, _ = lens_model.fit(cam[::3] + 3.0, np.asarray(pts)[::3])
+    pm0 = lens_model.parse({"camera_distortion": m0})
+    s2c = lambda x, y: lens_model.screen_to_camera(pm0, x, y)
+    r = cr.refine(_green_with(cam, shifted={77}), VP, s2c)
+    assert r["ok"], r["report"]
+    assert len(r["report"].get("dropped_outliers", [])) >= 1, r["report"]
+    assert r["report"]["cv"]["max"] < 1.5, r["report"]
+    bad = cr.refine(_green_with(cam, shifted=set(range(5, 190, 9))), VP, s2c)    # 21 misread dots: not a fluke
+    assert not bad["ok"], bad["report"]
+
+
 def main():
     tests = [test_poly_roundtrip_and_absent_poly_unchanged, test_poly_beats_lens_only_on_projector_warp,
-             test_identify_unique_and_refine_end_to_end]
+             test_identify_unique_and_refine_end_to_end, test_a_few_misread_dots_are_dropped_many_still_fail]
     for t in tests:
         t()
         print("ok", t.__name__)

@@ -224,7 +224,12 @@ class IllumAssist:
 
     def _maybe_start(self, m, vp, now) -> None:
         from src.engine.board_audit import _unresolved_shot, board_audit
-        if board_audit.state != "idle" or _unresolved_shot():
+        busy = _unresolved_shot()
+        # A game whose shots are decided only by the object path (and this scan) may let the sweep start while
+        # the legacy scanner still tracks for up to 2 s (PANG 2026-12-03: the band always started 2.0 s late).
+        if busy == "unresolved_scanner_event" and getattr(_game(self._scene), "illum_ignore_scanner_events", False):
+            busy = None
+        if board_audit.state != "idle" or busy:
             return
         if self.ref is None or not self.ref_checked:
             if now < getattr(self, "_ref_retry_at", 0.0):
@@ -327,6 +332,14 @@ class IllumAssist:
         info["scan_s"] = float(scan_s) if scan_s else SCAN_S
         band = getattr(g, "illum_scan_band", None)         # ... or faster with a wider band (same lit time per pixel)
         info["band"] = float(band) if band else SCAN_BAND
+        if getattr(g, "illum_diagnostics", True) is False:
+            info["diagnostics"] = False                     # skip onset/quiet-change witnesses (~2.5 s each)
+        level = getattr(g, "illum_level", None)            # band grey level (default LEVEL); brighter = gentler on light scenes
+        if level is not None:
+            info["level"] = int(level)
+        margin = getattr(g, "illum_select_margin", None)   # guard at the band's soft edge (viewport heights)
+        if margin is not None:
+            info["select_margin"] = float(margin)
         edge = getattr(g, "illum_edge_margin_px", None)    # camera px kept clear inside the lit edge (default 15)
         if edge is not None:
             info["edge_margin_px"] = int(edge)
@@ -356,7 +369,8 @@ class IllumAssist:
                 # flat part in one fill; only the soft edges row by row
                 fy0, fy1 = int(max(y0, np.ceil(centre - band / 2 + soft))), int(min(y1, np.floor(centre + band / 2 - soft)))
                 if fy1 > fy0:
-                    pygame.draw.rect(screen, (LEVEL, LEVEL, LEVEL), (left, fy0, int(rw), fy1 - fy0))
+                    lvl = info.get("level", LEVEL)
+                    pygame.draw.rect(screen, (lvl, lvl, lvl), (left, fy0, int(rw), fy1 - fy0))
             for y in range(y0, y1):
                 if surf is None and fy0 <= y < fy1:
                     continue
@@ -375,12 +389,12 @@ class IllumAssist:
                         row.set_alpha(int(255 * a))
                     screen.blit(row, (left, y))
                     continue
-                lv = int(LEVEL * a)
+                lv = int(info.get("level", LEVEL) * a)
                 if a >= 0.999:
                     pygame.draw.line(screen, (lv, lv, lv), (left, y), (left + int(rw) - 1, y))
                 else:
                     # soft edge: blend toward the band level over the current content
-                    s = _row_surface(int(rw))
+                    s = _row_surface(int(rw), info.get("level", LEVEL))
                     s.set_alpha(int(255 * a))
                     screen.blit(s, (left, y))
         else:
@@ -538,10 +552,11 @@ class IllumAssist:
                            threshold=round(diag.get("threshold", 0), 4), noise_mad=round(diag.get("noise_mad", 0), 4))
                 if info.get("watch") and info["kind"] in ("measure", "reference_check"):
                     out["watch"] = _watch_points(info, comp, self.ref, crop)
-                if info["kind"] == "measure" and info.get("peak_ts") and (
+                diag_on = info.get("diagnostics", True)
+                if diag_on and info["kind"] == "measure" and info.get("peak_ts") and (
                         out.get("n_holes", 0) >= 2 or any(hh.get("bipolar_change") for hh in out.get("holes") or [])):
                     out["onset"] = _onset_witness(info["peak_ts"], crop)
-                elif info["kind"] == "measure" and info.get("peak_ts") and out.get("n_holes", 0) == 0:
+                elif diag_on and info["kind"] == "measure" and info.get("peak_ts") and out.get("n_holes", 0) == 0:
                     # no new hole on the whole lit area: small changes in the ordinary camera frames (an old hole
                     # that got bigger = hole in hole; 2026-11-27 real darts: 2 of 4 "Miss?" showed one at the bull,
                     # null windows without a shot 0/15)
@@ -644,7 +659,7 @@ def _composite(info, frames, crop):
     if info["mode"] == "scan":
         rx, ry, rw, rh = info.get("rect") or (0.0, 0.0, info["vp"][2], info["vp"][3])
         band = info.get("band", SCAN_BAND) * rh
-        flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rh
+        flat_half = band / 2 - SCAN_SOFT * band - info.get("select_margin", SELECT_MARGIN) * rh
         scan_s = info.get("scan_s", SCAN_S)
         centre = ry - band / 2 + (rh + band) * np.clip(rt / scan_s, 0, 1)   # game y of the band centre
         draws = info.get("_draws")
@@ -674,16 +689,31 @@ def _composite(info, frames, crop):
             gx2 = _game_x_map(crop)
             coord = np.hypot((gx2 - fx) / sx, (gy - fy) / sy)                # distance from the focus, units
             band = info.get("band", SCAN_BAND) * rmax
-            flat_half = band / 2 - SCAN_SOFT * band - SELECT_MARGIN * rmax
+            flat_half = band / 2 - SCAN_SOFT * band - info.get("select_margin", SELECT_MARGIN) * rmax
             centre = -band / 2 + (rmax + band) * np.clip(rt / scan_s, 0, 1)
-        for k in range(len(frames)):
-            if rt[k] < 0 or rt[k] > scan_s:
-                continue
-            sel = np.abs(coord - centre[k]) <= flat_half
+        use = np.nonzero((rt >= 0) & (rt <= scan_s) & (centre > -1e8))[0]
+        c = centre[use]
+        if info.get("focus") is None and len(use) and np.all(np.diff(c) >= 0):
+            # The band only moves forward, so each pixel is lit by one contiguous run of frames: prefix sums give
+            # the same mean with ~5 numpy calls instead of ~6 per frame. Those many small calls each had to win
+            # the GIL back from the legacy detector thread (live 2026-12-03: analysis 0.6 s -> 3.6 s under load).
+            pref = np.zeros((len(use) + 1,) + gy.shape, np.float32)
+            np.cumsum(stack[use], axis=0, out=pref[1:])
+            k0 = np.searchsorted(c, (coord - flat_half).ravel(), side="left").reshape(gy.shape)
+            k1 = np.searchsorted(c, (coord + flat_half).ravel(), side="right").reshape(gy.shape)
+            acc = (np.take_along_axis(pref, k1[None], 0)[0] - np.take_along_axis(pref, k0[None], 0)[0])
+            cnt = (k1 - k0).astype(np.float32)
+            del pref
             if region is not None:
-                sel &= region
-            acc[sel] += stack[k][sel]
-            cnt[sel] += 1
+                acc[~region] = 0
+                cnt[~region] = 0
+        else:
+            for k in use:
+                sel = np.abs(coord - centre[k]) <= flat_half
+                if region is not None:
+                    sel &= region
+                acc[sel] += stack[k][sel]
+                cnt[sel] += 1
         comp = np.where(cnt > 0, acc / np.maximum(cnt, 1), 0).astype(np.float32)
         lit = cnt[cnt > 0]
         return comp, int(np.percentile(lit, 1)) if lit.size else 0
@@ -697,13 +727,13 @@ def _composite(info, frames, crop):
 _ROW: dict = {}
 
 
-def _row_surface(w):
+def _row_surface(w, level=LEVEL):
     import pygame
-    if w not in _ROW:
+    if (w, level) not in _ROW:
         s = pygame.Surface((w, 1))
-        s.fill((LEVEL, LEVEL, LEVEL))
-        _ROW[w] = s
-    return _ROW[w]
+        s.fill((level, level, level))
+        _ROW[(w, level)] = s
+    return _ROW[(w, level)]
 
 
 def _viewport(scene):

@@ -57,10 +57,18 @@ def _log_event(tag,data,summary=None):
 
 class LightTargetsGame:
     owns_hit_presentation = True
-    illum_settle_s = 1.3   # engine scan starts after the object decision window
+    # The sweep starts as soon as the object path has given up (illum_wants_measure waits while it decides);
+    # 0.5 s is only the floor. Was a fixed 1.3 s after the shot (Jimmy 2026-12-03: "långsam").
+    illum_settle_s = 0.5
+    illum_ignore_scanner_events = True   # PANG never uses the legacy scanner's verdict (object path + scan only)
+    illum_diagnostics = False            # no onset/quiet-change witnesses (dart diagnostics, ~2.5 s of analysis)
     # Faster sweep (Jimmy 2026-12-02: the grey band is slow): 0.9 s with a wider band keeps ~the same lit time
     # per pixel as the engine default (1.5 s, band 0.40).
-    illum_scan_s = float(os.environ.get('SKJUTBANA_PANG_SCAN_S', '.9'))
+    illum_scan_s = float(os.environ.get('SKJUTBANA_PANG_SCAN_S', '.7'))
+    # the band's drawn position is logged per frame now, so a smaller guard at its soft edge keeps 4+ lit frames
+    illum_select_margin = float(os.environ.get('SKJUTBANA_PANG_SCAN_MARGIN', '.03'))
+    # a light band instead of dark grey 150 on the pale rooms: a gentle light sweep, more light on the holes
+    illum_level = int(os.environ.get('SKJUTBANA_PANG_SCAN_LEVEL', '200'))
     illum_scan_band = float(os.environ.get('SKJUTBANA_PANG_SCAN_BAND', '.75'))
     # The band lights the whole viewport, so its outer edge does not sway: 6 camera px instead of 15 keeps the scan
     # seeing holes near the edges (live 2026-12-02: 15 px missed y 566/574, y 8, x 5; 6 px found them, 0/3 controls false).

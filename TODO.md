@@ -24,6 +24,21 @@ räknas in (t.ex. lampan ramlar på akvariet och förstör det). Utforska och by
 - [ ] Alla props ska ha både 3D (GLB) och 2D-vyer/masker (gäller nya fotoskannade modeller också).
 - [ ] Prova prisnivåer efter spelkväll; ev. bonus för "dyraste enskilda skott" och rekord per rum.
 
+## Tidskodad belysning som evidens (Jimmy 2026-12-03, efter idéer om "active illumination")
+- [ ] **Förstudie efter nästa skjutning** (tavlan lappad 2026-12-03, behöver riktiga hål med tavelfoto som facit).
+      Idé: i stället för den synliga grå randen läggs en svag, långsam variation på hela bilden (additiv ±2–3 %,
+      1–2 Hz, ingen blinkserie). Per pixel korreleras kamerans svar mot koden: papper svarar, ett hål svarar inte.
+      Skulle ge osynlig skanning efter varje skott, fungera på mörka partier (additiv) och skilja projicerade mörka
+      fläckar (t.ex. ballongglans) från riktiga hål. Kända tider: kamera 24,8 fps, exponering 16,7 ms (= en
+      projektorbild i 60 Hz), render->kamera 0,108 s. Projicerade testprickar kan INTE validera (de är papper).
+      Mät: hål vs papper-SNR per pixel, synlighet, tid till beslut, påverkan av samtidiga animationer.
+- IR (bak- eller sidobelysning + IR-kamera) är bortvalt tills vidare: kräver mer utrustning.
+- [ ] Första skottet efter start blir ofta "osäkert": huvudloopen hackar ~100–180 ms under det första svepet
+      (passet blir ogiltigt, 2 belysta bilder). Säkert men irriterande; leta upp vad som initieras första gången.
+- [ ] Den gamla detektorn (V2.22.x) räknar 4–5 s per skott även i PANG där resultatet inte används; den delar
+      tråd/GIL med allt annat. Att koppla bort den för spel som bara använder objektvägen kräver försiktighet
+      (objektvägens beredskapskontroll "worker_not_ready" hänger ihop med den).
+
 ## Skyttegraven: automatisk träffdetektering med mynningsflamma (plan 2026-11-29, Jimmy)
 - **Önskemål:**
   - Ingen manuell markering, och spelet ska inte göras ljusare.

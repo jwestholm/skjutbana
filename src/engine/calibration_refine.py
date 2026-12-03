@@ -28,6 +28,10 @@ POLY_DEGREE = int(_os.environ.get("SKJUTBANA_CALIB_POLY_DEGREE", "4"))
 MIN_DOTS = int(0.8 * GRID_NX * GRID_NY)   # 70 of 88 for the default grid
 MAX_CV_P90 = 2.0        # game/client px, parity cross-validation
 MAX_CV_MAX = 4.0
+# A few dots may be misread (2026-12-03: one dot 18 px off after the board's holes were patched; every startup
+# calibration was rejected and the window fell back to the desktop). Up to this many gross outliers are dropped;
+# the remaining dots must still pass the same cross-validation limits.
+MAX_OUTLIER_FRACTION = 0.02
 
 
 def grid_points(viewport) -> list[tuple[float, float]]:
@@ -107,22 +111,28 @@ def map_with(model, cam) -> np.ndarray:
     return lens_model.map_camera_points(lens_model.parse({"camera_distortion": model}), cam)
 
 
-def cross_validate(cam, scr, index) -> dict:
+def cross_validate(cam, scr, index, per_point=False) -> dict:
     """Fit on one parity of the grid index, test on the other (both ways)."""
     cam = np.asarray(cam, dtype=np.float64)
     scr = np.asarray(scr, dtype=np.float64)
     index = np.asarray(index)
     errs = []
+    per = np.full(len(index), np.nan)
     for parity in (0, 1):
         tr, te = index % 2 == parity, index % 2 != parity
         if tr.sum() < 20 or te.sum() < 1:
             continue
         m = fit_model(cam[tr], scr[tr])
-        errs.extend(np.hypot(*(map_with(m, cam[te]) - scr[te]).T).tolist())
+        e = np.hypot(*(map_with(m, cam[te]) - scr[te]).T)
+        per[te] = e
+        errs.extend(e.tolist())
     if not errs:
         return dict(n=0)
     e = np.sort(np.asarray(errs))
-    return dict(n=len(e), median=float(np.median(e)), p90=float(e[int(0.9 * (len(e) - 1))]), max=float(e[-1]))
+    out = dict(n=len(e), median=float(np.median(e)), p90=float(e[int(0.9 * (len(e) - 1))]), max=float(e[-1]))
+    if per_point:
+        out["per_point"] = per
+    return out
 
 
 def refine(green: np.ndarray, viewport, screen_to_camera) -> dict:
@@ -142,7 +152,16 @@ def refine(green: np.ndarray, viewport, screen_to_camera) -> dict:
         return dict(ok=False, report=dict(report, reason=f"only {len(idx)} dots identified (need {MIN_DOTS})"))
     cam = [obs[i] for i in idx]
     scr = [pts[i] for i in idx]
-    cv = cross_validate(cam, scr, idx)
+    cv = cross_validate(cam, scr, idx, per_point=True)
+    per = cv.pop("per_point", None)
+    if (cv.get("n", 0) and cv["max"] > MAX_CV_MAX and cv["p90"] <= MAX_CV_P90 and per is not None):
+        bad = [k for k in range(len(idx)) if np.isfinite(per[k]) and per[k] > MAX_CV_MAX]
+        if 0 < len(bad) <= max(2, int(MAX_OUTLIER_FRACTION * len(idx))):
+            report["dropped_outliers"] = [dict(screen=[round(v, 1) for v in scr[k]], cv_px=round(float(per[k]), 2))
+                                          for k in bad]
+            keep = [k for k in range(len(idx)) if k not in set(bad)]
+            cam, scr, idx = [cam[k] for k in keep], [scr[k] for k in keep], [idx[k] for k in keep]
+            cv = cross_validate(cam, scr, idx)
     report["cv"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in cv.items()}
     if cv.get("n", 0) == 0 or cv["p90"] > MAX_CV_P90 or cv["max"] > MAX_CV_MAX:
         return dict(ok=False, report=dict(report, reason="cross-validation above limits"))
