@@ -3,6 +3,19 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## Träffdetektion: plan efter rådslaget 2026-12-03 (docs/HIT_DETECTION_FOCUS_2026-12-03.md)
+
+- [ ] Projektorn på, inget skjutande (~30 min): fokussvep `python3 /data/skjutbana/evaluation_runs/focus_sweep_20261203/sweep.py`
+      (geometrikontroller, återställer fokus 1; 2026-12-03 var projektorn av -> kameran svart) + kamerainställningar
+      (svartnivå/gain/motljuskomp./skärpa) på befintliga hål. Kill: < 15 % / < 1,3x SNR på svagaste hålen.
+- [ ] Nästa skjutning: vapen per runda + antal laddade kulor; CO2 <= 8-10 m, varm patron, inga snabbserier;
+      lappa med papper, inte tejp; fotografera skjutna ark i motljus (fönster) innan lappning = oberoende facit.
+- [ ] Bänk-A/B: halvt ark nuvarande / halvt svart-kärna-kartong, 10 CO2 + 5 luftgevär per halva.
+- [ ] Offline: CO2-stratum 18 nov (20261118T155321Z_04f1be81) i utvärderingen; nollkalibrering av falsktakten
+      (flyttade mål / skottfria fönster); steg-och-håll som facit-hjälp i board_audit (svaga hål).
+- [ ] Lokalt ljusvittne vid avstående (C01) i SHADOW, ersätter randen; skarpt först efter ~300 avståenden utan falska.
+- [ ] `led_test.py` har en hårdkodad enhetsnyckel i en spårad fil -> flytta till lokal config (fråga Jimmy först).
+
 ## PANG!: kedjereaktioner och "ALLT går att skjuta sönder" (Jimmy 2026-12-02)
 
 Poängen är skadekostnad i kronor (byggt 466ff82b, `content/games/pang_damage.py`). Kedjereaktioner ska

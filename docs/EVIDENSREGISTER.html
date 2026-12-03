@@ -52,7 +52,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 förmiddag (dev 64f4663d). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-03 eftermiddag (dev b1d706b0). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
@@ -81,7 +81,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
   <div class="tbl"><table>
     <tr><th>Evidens</th><th>Vad den gör</th><th>Status</th><th>Flagga</th><th>Tidigare</th><th>Nu</th></tr>
     <tr><td class="name">H15 tät sökning</td><td>Jämför bilder före skottet (≤ topp−80 ms, 3 bilder) med bilder från +350 ms. Hela spelytan söks.</td><td><span class="chip on">alltid på</span></td><td><code>SHOT_DENSE</code> (standard på)</td><td class="n">11-19: 47 % recall offline</td><td class="n">del av 72 % riktiga</td></tr>
-    <tr><td class="name">Kärnstyrka (core)</td><td>Hur mörk och samlad fläcken är i mitten. Kravet sänktes från 0,15 till 0,10.</td><td><span class="chip on">alltid på</span></td><td><code>MIN_CORE 0.10</code></td><td class="n">0,15 (11-25)</td><td class="n">AUC 0,999 riktiga</td></tr>
+    <tr><td class="name">Kärnstyrka (core)</td><td>Hur mörk och samlad fläcken är i mitten. Kravet sänktes från 0,15 till 0,10 (11-25) och till <b>0,09</b> (12-03). Mätt på alla testmängder (rätt / fel / falska): 0,10 → 0,09 ger DEV 865 → 867, VAL 596 → 600, TEST 180 → 180, riktiga 12 → 13 och 25 → 26, utan nya fel. 0,08 tappar 5 på VAL. 0,07 ger ett fel på VAL och kastades.</td><td><span class="chip on">alltid på</span></td><td><code>MIN_CORE 0.09</code></td><td class="n">0,10: 77 rätt av 100 riktiga träffar, 0 fel, 0 falska av 43 bom</td><td class="n">0,09: <b>79 rätt</b>, 0 fel, 0 falska (omspelning) · ej prövad med nya riktiga skott</td></tr>
     <tr><td class="name">Isolerad-armen</td><td>Godkänner en ensam stark topp: styrka s ≥ 18, ratio ≥ 1,5, kärna ≥ 0,06.</td><td><span class="chip on">alltid på</span></td><td>konstanter</td><td class="n">ny 11-25</td><td class="n">s: AUC 1,000</td></tr>
     <tr><td class="name">Max kärna i viewport</td><td>Avvisar kandidater vars mitt mörknat mer än 75 % <i>relativt</i> bakgrunden (1 − efter/före). Absolut mörka partier avvisas inte. Riktiga hål ligger på 0,10–0,58, animationer på 0,92–1,0.</td><td><span class="chip on">alltid på</span></td><td><code>SKJUTBANA_SHOT_DENSE_MAX_CORE</code></td><td class="n">ny 11-25</td><td class="n">0 av 38 riktiga hål avvisade · 0 avslag i dagens omgång</td></tr>
     <tr><td class="name">Ljusgolv</td><td>Bakgrunden före skottet måste vara minst 35 i ljus, annars syns inget hål.</td><td><span class="chip on">alltid på</span></td><td><code>MIN_PRE_LEVEL 35</code></td><td class="n">ny 11-25</td><td class="n">0 falska i mörka partier</td></tr>
@@ -97,6 +97,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Hål från överhoppade skanningar</td><td>Objektvägens kameraposition för skott som avgjordes utan svep minns och sållas bort ur nästa svep tills ett giltigt svep lagt in dem i referensen.</td><td><span class="chip on">alltid på</span></td><td><code>DECIDED_R 14 px</code></td><td class="n">12-02 syntet: en träff blev MISS (gamla hål trängde undan)</td><td class="n">live: dropped 2–3, exakt 1 nytt hål per svep</td></tr>
     <tr><td class="name">Reaktion direkt efter beslut</td><td>PANG visar reaktionen så fort objektvägen avgjort, tidigast topp + 0,4 s (förut alltid + 1,2 s).</td><td><span class="chip on">på i PANG</span></td><td><code>SKJUTBANA_PANG_REACTION_HOLD_S</code></td><td class="n">1,2–1,4 s</td><td class="n">0,8–1,3 s till att saker går sönder (syntet)</td></tr>
     <tr><td class="name">Gamma / ljushet</td><td>Gör mörka partier ljusare så att hålen syns för kameran. Går via motorn.</td><td><span class="chip on">standard 0,5 · PANG 1,0</span></td><td>env &gt; Inställningar &gt; Ljushet &gt; spelets <code>display_gamma</code>; PANG: tangent L (1,0/0,75/0,5), K = prylarnas färgstyrka</td><td class="n">utan: Range 4/12, SDS 5/12, Ballong 0/12</td><td class="n">0,5: Range 10/10, SDS 9/10, Ballong 2/10</td></tr>
+    <tr><td class="name">Tavelfoto per PANG-runda</td><td>Vitt tavelfoto före första och efter sista skottet i varje PANG-runda (inte bara när spelet öppnas och stängs). SKJUT! väntar på fotot (högst 12 s). Lämnas spelet mitt i en runda tas slutfotot ändå. Ger exakt facit till varje riktigt skott.</td><td><span class="chip on">i inspelningsläget</span></td><td><code>SKJUTBANA_BOARD_AUDIT=1</code> (start_real_session.sh)</td><td class="n">12-02: ett foto när spelet startade och ett när det stängdes</td><td class="n">självtest 33/33 · ej kört live än</td></tr>
     <tr><td class="name">Kalibrering</td><td>ArUco + punktgitter 16×12 + linsmodell + residualpolynom av grad 4. Sedan 12-03 tas upp till 2 % grovt felavlästa punkter bort (en lapp på tavlan gav en punkt 18 px fel och fällde varje start).</td><td><span class="chip on">varje start</span></td><td><code>SKJUTBANA_CALIB_GRID</code>, <code>POLY_DEGREE</code></td><td class="n">11-25: max 9,6 px</td><td class="n">median 0,13–0,15 px, max ≈0,55 px</td></tr>
   </table></div>
 </section>
@@ -208,6 +209,30 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
     <tr><td class="name">Kedjereaktioner</td><td class="n">fallande saker skadar det de passerar (taklampa → hårfön 500 kr), taklampor faller hela, hyllor och bord tar med allt</td></tr>
   </table></div>
   <p class="note">Kvar: spelytans vänstra kant hamnar utanför papperet (hål vid x &lt; ~30 syns inte för kameran), ekotopp-följaren och den nya skanningen behöver riktiga skott. <code>evaluation_runs/pang_live_play3_20261202</code>, <code>pang_light_exp*_20261202</code>, <code>pang_color_exp*_20261202</code></p>
+</section>
+
+<section>
+  <h2>Rådslag 2026-12-03 <small>20 Claude-agenter, Codex, Grok, Antigravity och en debattpanel med 5 kritiker</small></h2>
+  <p>Frågan var hur vi når 95–100 % med 0 fel och 0 falska, och hur vi hittar stålkulor bättre. Sammanfattning i <code>docs/HIT_DETECTION_FOCUS_2026-12-03.md</code>. Nedan är det som är <b>kontrollerat i data</b>. Resten är prioriterade hypoteser.</p>
+  <div class="tbl"><table>
+    <tr><th>Fynd</th><th>Mätning</th><th>Betydelse</th></tr>
+    <tr><td class="name">Stålkulehål är tvådelade</td><td>18 nov, ny papp, exakt facit: CO2 5/11 tydliga (core 0,10–0,17), 6/11 svaga (0,02–0,06). Luftgevär 9/9 tydliga (0,16–0,33). Hålen är oförändrade i ≥ 12 s (24/24).</td><td>Hälften av CO2-hålen stoppas av kärngränsen. Att vänta längre hjälper inte.</td></tr>
+    <tr><td class="name">Facit ser inte svaga stålkulehål</td><td>CO2 blir "okänd" i 14/39 fall, luftgevär i 0/40. De syntetiska CO2-hålen är filtrerade och liknar luftgevärshål.</td><td>CO2-siffrorna är för höga, eftersom de svåra fallen faller bort. Vi behöver ett oberoende facit, till exempel genomlysning av skjutna ark.</td></tr>
+    <tr><td class="name">Sessioner med exakt facit</td><td>58/64 rätt, ≈ 91 %. 77/100 har konfidensintervall 0,63–0,89 (sessionskorrelerat).</td><td>Den låga totalen kommer främst från burkhelgen, där hålpositionen saknas.</td></tr>
+    <tr><td class="name">JPEG-kvalitet</td><td>Kameran byter kvantiseringstabell. Byte mellan före- och efterbild: 8 träffar, 7 rätt.</td><td>Ingen synlig förlustkälla. Grov kvantisering i det mörka burkspelet kan bidra (litet n).</td></tr>
+    <tr><td class="name">Kamerans inställningar</td><td>Fokus står på 1 (skala 1–1023) och har aldrig ställts in för tavlan. Skärpa 4, motljuskompensation 7 och gain 0 sätts aldrig av koden. Nätfilter 60 Hz, men elnätet är 50 Hz. Tavlan upptar ≈ 11 % av bilden.</td><td>Fokussvep är förberett. Det kräver att projektorn är på; i kväll var den av.</td></tr>
+    <tr><td class="name">17 utdelade träffar som tavelfotot inte bekräftade</td><td>Egen genomgång: 0 tecken på falsk eller fel träff från objektvägen. Facit missade svaga hål (flaskhalsen 11-27: steg 0,988 → 0,92 exakt 0,14 s efter skottet), sammanflutna hål och två dartrundor. 4 legacy-träffar från 11-25 saknar hål.</td><td>Påståendet om 0 falska håller för objektvägen. Den gamla vägen bör bort.</td></tr>
+    <tr><td class="name">Marginalen mot falska träffar</td><td>En riktig bom hade en hålliknande kandidat i ett mål med s 12,1 (gränsen är 11). Den stoppades bara av kvottestet. På mörka partier ger skottfria bildpar s 23–26.</td><td>Sänk inga fler grindar förrän falsktakten är mätt på skottfria fönster (nollkalibrering).</td></tr>
+  </table></div>
+  <h3>Panelens topplista</h3>
+  <ol>
+    <li><b>Lokalt ljusvittne</b> när objektvägen avstår: tänd bara målet eller kandidatprickarna och jämför med rundans startfoto. Mekanismen är bevisad (PANG 5/5, ballonger 9/10). Den ersätter den grå randen med en liten lapp.</li>
+    <li><b>Facit och utvärdering:</b> vapen per runda, CO2-stratum, oberoende facit och förseglad holdout.</li>
+    <li><b>Tavlans uppbyggnad för stålkulor:</b> svart kärna med vit yta, så att kulan stansar ett hål i stället för att buckla. 20–300 kr och en A/B-test på 20 minuter.</li>
+    <li><b>Kamerans fokus och inställningar:</b> gratis, 30 minuter med projektorn.</li>
+    <li><b>Nollkalibrering</b> av falsktakten.</li>
+    <li><b>Skyttepraxis för CO2:</b> ≤ 8–10 m, varm patron, inga snabbserier, lappa med papper i stället för tejp.</li>
+  </ol>
 </section>
 
 <section>

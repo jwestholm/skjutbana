@@ -17,7 +17,7 @@
   Not yet physically validated with new real shots.
 - **PANG board audit per round** (real-session mode `SKJUTBANA_BOARD_AUDIT=1` only): white board photo before the
   first shot (SKJUT! waits, give-up 12 s) and after the last shot; `board_audit_managed=True`. Engine: a managed
-  game left mid-round (`board_audit_dirty`) still gets `round_end` on exit. Selftests: pang_gamefeel 35/35.
+  game left mid-round (`board_audit_dirty`) still gets `round_end` on exit. Selftests: pang_gamefeel 33/33.
 
 ## PANG live play-test, chain reactions, scan robustness — 2026-12-02 evening (Claude)
 
