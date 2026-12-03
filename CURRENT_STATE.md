@@ -1,3 +1,31 @@
+## PANG stalls, detector needs and a stall-tolerant scan — 2026-12-03 evening (Claude, reviewed with Codex)
+
+Measured without shooting (evaluation_runs/pang_stall_20261203: app as start_real_session.sh with every output
+redirected, loop stall probe, 20+ test shots alternating projected dot + echo / audio-only, SKJUTBANA_SEED=7):
+
+| run | code | invalid scans | scan draw gap p50 | stalls >150 ms | no-hole -> MISS |
+|---|---|---|---|---|---|
+| S1 | before (legacy + shadows on) | 13/19 | 267 ms | 72 | 0 |
+| O1 | perf fixes, legacy+shadows forced on | 11/19 | 202 ms | 47 | 0 |
+| N1/N2 | + PANG declares detectors off | 6/16, 7/18 | 45/43 ms | 34/31 | 1/1 |
+| P1/P2 | + fresh reference after invalid pass + band pauses during stalls | 1/16, 1/19 | 36/24 ms | 36/25 | 5/3 |
+
+- `src/engine/seeds.py` seeded_rng (SKJUTBANA_SEED): same rooms/layouts per run (PANG uses it).
+- `src/engine/detection_needs.py`: games declare `detectors = {"legacy": bool, "shadows": bool}` next to
+  hit_precision / illum_assist; undeclared = unchanged. legacy=False keeps shot bookkeeping (object path needs the
+  scanner's audio events/shot ids) but converts/detects nothing; events end as state "delegated" (never a legacy
+  miss). shadows=False only in shadow-only AI modes. Resolved detectors are logged ([DETECTORS]). PANG: both off.
+- perf (bit-identical): median of 3 frames (87376fbf); shape tests prepared once per call/query + bbox (8c52690f,
+  0 differences in 441,664 cases, ~10x faster on PANG shapes).
+- illum_assist: an invalid/failed measurement forces a fresh reference + null control before the next SKJUT!
+  (an UNKNOWN shot's hole can no longer appear as the next shot's hole); PANG never waits for or awards from a scan
+  without a confirmed baseline. The band advances at most one normal step per draw, so a stall pauses it instead
+  of skipping rows; the pass ends when the band really reached the bottom (max +1.5 s).
+- PANG: a valid scan with only faint spots (0.06-0.15) is UNKNOWN, not MISS (3 real hits were MISS live).
+- Known limits: a hit within ~6 game px of the viewport edge with no object-path evidence is MISS (scan edge);
+  the live token-36 settling hang is not reproduced (SETTLE-STUCK diagnostic logs every gate once after 15 s).
+- Plan and Codex review: evaluation_runs/plan_hitrate_20261203/ (plan.md, codex_r1.md).
+
 ## Dense core gate 0.09 and PANG board photo per round — 2026-12-03 (Claude)
 
 - **Dense OBJECT core gate `SKJUTBANA_OBJECT_DENSE_MIN_CORE` 0.10 -> 0.09** (object_physical_query; replay tools
