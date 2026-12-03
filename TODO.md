@@ -5,9 +5,10 @@ Status: **undersökt** = researched, nothing built; **idé** = only written down
 
 ## Träffdetektion: plan efter rådslaget 2026-12-03 (docs/HIT_DETECTION_FOCUS_2026-12-03.md)
 
-- [ ] Projektorn på, inget skjutande (~30 min): fokussvep `python3 /data/skjutbana/evaluation_runs/focus_sweep_20261203/sweep.py`
-      (geometrikontroller, återställer fokus 1; 2026-12-03 var projektorn av -> kameran svart) + kamerainställningar
-      (svartnivå/gain/motljuskomp./skärpa) på befintliga hål. Kill: < 15 % / < 1,3x SNR på svagaste hålen.
+- [x] Fokussvep 2026-12-03 kväll: fokusreglaget gör ingenting (fast fokus; prickarnas skärpa lika 1..800) ->
+      C12 fokus faller. Projektorn glider ~2 spel-px de första minuterna efter påslag -> kalibrera efter uppvärmning.
+- [ ] Kamerainställningar (svartnivå/gain/motljuskomp./skärpa) på riktiga hål (tavlan är lappad nu -> efter
+      nästa skjutning, före lappning). Kill: < 1,3x SNR på svagaste hålen vid grå 48-96.
 - [ ] Nästa skjutning: vapen per runda + antal laddade kulor; CO2 <= 8-10 m, varm patron, inga snabbserier;
       lappa med papper, inte tejp; fotografera skjutna ark i motljus (fönster) innan lappning = oberoende facit.
 - [ ] Bänk-A/B: halvt ark nuvarande / halvt svart-kärna-kartong, 10 CO2 + 5 luftgevär per halva.

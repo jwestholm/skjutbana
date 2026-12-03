@@ -43,7 +43,7 @@ Inget här är en uppmätt förbättring av träffsäkerheten; det är prioriter
 | 1 | **C01 Lokalt ljusvittne vid avstående** — tänd bara målet/kandidatprickarna (neutralt ljus, 2–4 bilder) när objektvägen avstår, jämför med rundans start-tavelfoto; dela ut bara om det nya hålet sammanfaller (≤ 2–3 px) med skottets egen mörkning | Mekanismen är bevisad (PANG 5/5, ballong 9/10, SNR 0,2 → 41 på samma hål). Ersätter den grå randen med en liten lapp. Alla 5 kritiker hade den i topp 5 | 1–2 dagar (återanvänder illum_assist), synlig lapp, ~1 s |
 | 2 | **C25/C26 Facit och utvärdering** — oberoende facit, CO2-stratum, vapen per runda, förseglad holdout | Utan det kan ingen CO2-förbättring mätas; nämnaren är snedvriden | ~0 kr, procedur + lite kod |
 | 3 | **C05/C06 Tavlans uppbyggnad för BB** — svart kärna/vit yta (t.ex. passepartout-kartong ~1,5 mm, svart genomgående) så kulan stansar i stället för bucklar och hålet blir svart | Enda spaken som ändrar själva hålet; ingen risk för falska | 20–300 kr, 20 min A/B |
-| 4 | **C09/C12 Kamerans inställningar och fokus** — fokussvep (aldrig gjort), svartnivå/gain/motljuskomp., skärpa | Gratis, påverkar varje hål; ny baslinje krävs | 30 min med projektorn |
+| 4 | **C09 Kamerans inställningar** — svartnivå/gain/motljuskomp., skärpa (C12 fokus: *prövat samma kväll, fokusreglaget gör ingenting — fast fokus*) | Gratis, påverkar varje hål; ny baslinje krävs | 30 min med projektorn + riktiga hål |
 | 5 | **C13 Nollkalibrering** — kör regeln på tusentals skottfria fönster / flyttade mål för en uppmätt falsktakt | Krävs innan någon grind sänks mer | CPU, natt |
 | 6 | **C07 Skyttepraxis för CO2** — ≤ 8–10 m, varma patroner, byt före sista fjärdedelen, inga snabbserier, lappa med papper (aldrig tejp) | Hål som inte finns kan ingen detektor hitta; gratis | 0 kr |
 
@@ -64,8 +64,9 @@ position även för svaga BB-hål och för burkhelgens 18 träffar utan facit.
 
 ## Plan (i ordning)
 
-1. **Med projektorn på, utan att skjuta (~30 min):** fokussvep (`focus_sweep_20261203/sweep.py`, klart) och
-   kamerainställningar på befintliga hål. Kill: < 15 % / < 1,3× SNR på svagaste hålen.
+1. ~~Fokussvep~~ gjort 2026-12-03 kväll (`focus_sweep_20261203/README.md`): fast fokus, ingen effekt. Samtidigt
+   upptäckt: projektorn glider ~2 spel-px (≈ 3,4 kamerapx) de första minuterna efter påslag → kalibrera efter
+   uppvärmning. Kamerainställningar på riktiga hål görs efter nästa skjutning (före lappning).
 2. **Nästa skjutning:** vapen per runda + antal laddade kulor; CO2 från ≤ 10 m med varm patron; lappa med papper.
    Spara de skjutna arken (foto i motljus) innan du lappar.
 3. **Bänk-A/B för tavlan:** halvt ark nuvarande / halvt svart-kärna-kartong, 10 CO2 + 5 luftgevär per halva.
