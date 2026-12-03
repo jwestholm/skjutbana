@@ -50,6 +50,11 @@ MIN_MASS = float(os.environ.get("SKJUTBANA_ILLUM_MIN_MASS", "1.5"))
 MAX_NOISE_MAD = 0.03        # lit/ref relative noise; ~0.007 normal, 0.07 = reference of different content -> invalid
 OBJECT_SETTLE_S = 1.3      # objects mode: light only after the dense decision window (POST up to 1.2 s)
 OBJECT_MARGIN = 3          # game px lit around each object outline (holes on the edge stay measurable)
+# Band progression (scan): at most one normal step per draw, so a stalled main loop pauses the band instead of
+# skipping rows (live 2026-12-03: every UNKNOWN came from a 280-700 ms stall during the sweep). The pass then lasts
+# longer by the stall, bounded; coverage (MIN_LIT_FRAMES per pixel) still decides validity.
+MAX_DRAW_STEP_S = 0.05
+MAX_SCAN_EXTEND_S = 1.5
 MIN_LIT_FRAMES = 3          # a pass with fewer fully lit frames for some pixel is not a valid measurement
 
 
@@ -365,7 +370,14 @@ class IllumAssist:
             top, left = oy + ry, int(round(ox + rx))
             surf = info.get("surface")
             band = info.get("band", SCAN_BAND) * rh
-            u = min(1.0, t / info.get("scan_s", SCAN_S))
+            scan_s = info.get("scan_s", SCAN_S)
+            u = min(1.0, t / scan_s)
+            if info.get("_u") is not None:          # never more than one normal step since the last draw
+                u = min(u, info["_u"] + min(max(0.0, now - info["_u_t"]), MAX_DRAW_STEP_S) / scan_s)
+            info["_u"], info["_u_t"] = u, now
+            if u >= 1.0 and info.get("u_done_at") is None:
+                info["u_done_at"] = now
+                info["span_s"] = now - self.t0
             # The band actually drawn, per frame: the lit composite uses these, not the schedule, so a stalled
             # main loop (live 2026-12-02: up to 1.4 s under memory pressure) cannot fake holes at the band edge.
             info.setdefault("_draws", []).append((now, u))
@@ -457,14 +469,23 @@ class IllumAssist:
             ring = camera_manager.get_ring_snapshot()
         except Exception:
             ring = []
-        lo, hi = self.t0 + LATENCY_S - 0.05, self.t0 + info["duration"] + LATENCY_S + 0.12
+        end = self.t0 + info["duration"]
+        if info.get("mode") == "scan" and info.get("focus") is None and "_u" in info:
+            # the pass ends when the band has really reached the bottom (later after a stall), bounded
+            done = info.get("u_done_at")
+            if done is None and now - self.t0 > info["duration"] + MAX_SCAN_EXTEND_S:
+                done = info["u_done_at"] = now
+                info["span_s"] = now - self.t0
+                info["band_incomplete"] = True
+            end = math.inf if done is None else done + (info["duration"] - info.get("scan_s", SCAN_S))
+        lo, hi = self.t0 + LATENCY_S - 0.05, end + LATENCY_S + 0.12
         have = {id(f) for f in self.frames}
         for f in ring:
             if lo <= f.timestamp <= hi and id(f) not in have:
                 self.frames.append(f)
                 have.add(id(f))
         if now > hi + 0.05:
-            frames, self.frames = self.frames, []
+            frames, self.frames = [f for f in self.frames if f.timestamp <= hi], []
             self.state, self.t_end = "processing", now
             threading.Thread(target=self._process, args=(info, frames), daemon=True, name="illum-assist").start()
 
@@ -477,6 +498,8 @@ class IllumAssist:
         out.pop("_dist", None)
         out.pop("_alpha", None)
         out.pop("_shape_surf", None)
+        out.pop("_u", None)
+        out.pop("_u_t", None)
         draws = out.pop("_draws", None)
         if draws and len(draws) > 1:
             out["max_draw_gap_ms"] = round(1000 * max(b[0] - a[0] for a, b in zip(draws, draws[1:])), 1)
@@ -702,7 +725,8 @@ def _composite(info, frames, crop):
             band = info.get("band", SCAN_BAND) * rmax
             flat_half = band / 2 - SCAN_SOFT * band - info.get("select_margin", SELECT_MARGIN) * rmax
             centre = -band / 2 + (rmax + band) * np.clip(rt / scan_s, 0, 1)
-        use = np.nonzero((rt >= 0) & (rt <= scan_s) & (centre > -1e8))[0]
+        span = max(scan_s, float(info.get("span_s") or 0.0)) if draws else scan_s   # a paused band ran longer
+        use = np.nonzero((rt >= 0) & (rt <= span) & (centre > -1e8))[0]
         c = centre[use]
         if info.get("focus") is None and len(use) and np.all(np.diff(c) >= 0):
             # The band only moves forward, so each pixel is lit by one contiguous run of frames: prefix sums give

@@ -318,6 +318,51 @@ def main():
         fr, _ = stalled_frames(np.random.default_rng(620), 620.0)
         b._process(dict(kind="measure", mode="scan", vp=VP, t0=620.0, peak_ts=620.0), fr)
         assert b.results[-1]["n_holes"] > 0, b.results[-1]               # the schedule alone: false holes
+        # bounded progression (Jimmy 2026-12-03): the band PAUSES during the stall and continues where it was ->
+        # every row lit, the pass runs 0.5 s longer and stays valid; a new hole is still found exactly
+        def paused_frames(rng, t0, dots=(), fps=25, stall=(0.4, 0.9)):
+            out, draws = [], []
+            band = ia.SCAN_BAND * H
+            pause = stall[1] - stall[0]
+            for k in range(int((ia.SCAN_S + pause + 0.1) * fps)):
+                rt = k / fps
+                drawn = rt if rt < stall[0] else stall[0] if rt < stall[1] else rt - pause
+                u = min(1.0, drawn / ia.SCAN_S)
+                draws.append((t0 + rt, u))
+                c = -band / 2 + (H + band) * u
+                g = content.copy()
+                yy = np.arange(H)[:, None]
+                g = np.where(np.abs(yy - c) <= band / 2, 150.0, g)
+                g = (g + rng.normal(0, 2, g.shape)).clip(0, 255).astype(np.uint8)
+                cv2.circle(g, (100, 100), 2, 10, -1)
+                for d in dots:
+                    cv2.circle(g, d, 2, 20, -1)
+                out.append(S(frame_bgr=np.dstack([g, g, g]), timestamp=t0 + rt + ia.LATENCY_S))
+            return out, draws
+        p = ia.IllumAssist()
+        p.ref_crop = (0, 0, W, H)
+        run(p, "reference", 600.0)
+        run(p, "reference_check", 610.0)
+        span = ia.SCAN_S + 0.5
+        fr, draws = paused_frames(np.random.default_rng(630), 630.0)
+        p._process(dict(kind="measure", mode="scan", vp=VP, t0=630.0, peak_ts=630.0, _draws=draws, span_s=span), fr)
+        r = p.results[-1]
+        assert r["valid"] and r["n_holes"] == 0 and r["min_lit_frames"] >= 3, r
+        fr, draws = paused_frames(np.random.default_rng(640), 640.0, dots=[(250, 180)])
+        p._process(dict(kind="measure", mode="scan", vp=VP, t0=640.0, peak_ts=640.0, _draws=draws, span_s=span), fr)
+        r = p.results[-1]
+        h = r["holes"]
+        assert r["valid"] and len(h) == 1 and abs(h[0]["x"] - 250) < 1 and abs(h[0]["y"] - 180) < 1, r
+        # the drawing side: a 0.5 s gap between two draws moves the band by one step, not by the schedule
+        q = ia.IllumAssist()
+        q.t0 = 0.0
+        q.pass_info = dict(mode="scan", scan_s=ia.SCAN_S, band=ia.SCAN_BAND, level=ia.LEVEL, kind="measure")
+        import pygame
+        scr = pygame.Surface((W, H))
+        q._draw(scr, (0, 0, W, H), 0.30)
+        q._draw(scr, (0, 0, W, H), 0.80)                                  # 0.5 s stall
+        u0, u1 = q.pass_info["_draws"][0][1], q.pass_info["_draws"][1][1]
+        assert abs(u1 - u0 - ia.MAX_DRAW_STEP_S / ia.SCAN_S) < 1e-9, (u0, u1)
         # too few frames -> error, never a hole
         a._process(dict(kind="measure", mode="circles", vp=VP, t0=0.0, discs=[(50, 50)], peak_ts=1.0),
                    [S(frame_bgr=np.zeros((H, W, 3), np.uint8), timestamp=0.0)] * 3)
