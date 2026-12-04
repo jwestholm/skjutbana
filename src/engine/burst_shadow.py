@@ -23,9 +23,12 @@ Rules (timestamps only, never CPU/query state):
   (shot_dense_hit.cancel_changed_scene) or disabling cancels it; frame references are dropped on submission/cancel;
 * single-member bursts are not evaluated (the ordinary path owns them); ONE worker thread with bounded admission
   (busy -> the burst is logged as skipped); the render-motion ring is snapshotted on the main thread.
-DEFAULT OFF (Codex r3: until main-loop/RSS impact is measured live): SKJUTBANA_BURST_SHADOW=1 enables it; also off
-where a game declares detectors={"shadows": False}.  The same code can be replayed on any recording
-(evaluation_runs/burst_mode_20261204/shadow_replay.py).
+DEFAULT ON since 2026-12-04 (Codex r3 condition met live, evaluation_runs/burst_live_20261204): same projected test
+sequence with the shadow on vs off gave identical gameplay results, 0 vs 1 main-loop stalls > 150 ms during shooting,
+RSS max 7958 vs 8034 MB, and in four animated/reacting games 0 stalls within 1 s after any shadow evaluation (worker
+160-330 ms, niced). SKJUTBANA_BURST_SHADOW=0 disables it; off where a game declares detectors={"shadows": False}.
+Covers whole-viewport dense shots only (not OBJECT-region games such as cans, snowmen, PANG). The same code can be
+replayed on any recording (evaluation_runs/burst_mode_20261204/shadow_replay.py).
 """
 from __future__ import annotations
 
@@ -52,7 +55,7 @@ PAIR_S = 0.15                    # members closer than this to the previous one 
 
 
 def enabled() -> bool:
-    if os.environ.get("SKJUTBANA_BURST_SHADOW", "0") != "1":
+    if os.environ.get("SKJUTBANA_BURST_SHADOW", "1") == "0":
         return False
     try:
         from src.engine import detection_needs
@@ -67,7 +70,7 @@ def _log(rec: dict) -> None:
 
 class _Burst:
     __slots__ = ("bid", "generation", "members", "first", "last", "bounds", "pre", "pre_ts", "a", "b", "a_ts", "b_ts",
-                 "camera_to_game", "viewport", "scene", "published", "created")
+                 "camera_to_game", "mapping", "viewport", "scene", "published", "created")
 
     def __init__(self, bid, snap, bounds, pre, pre_ts):
         self.bid = bid
@@ -79,6 +82,7 @@ class _Burst:
         self.pre_ts = pre_ts
         self.a, self.b, self.a_ts, self.b_ts = [], [], [], []
         self.camera_to_game = getattr(snap, "object_camera_to_game", None)
+        self.mapping = _mapping_signature(snap, bounds)
         self.viewport = getattr(snap, "viewport_xywh", None) or (0.0, 0.0)
         self.scene = getattr(snap, "dense_shot_scene", None)
         self.published = False
@@ -111,8 +115,10 @@ class BurstShadow:
         """begin_object_query for a whole-viewport dense snapshot (main thread)."""
         peak = float(snap.peak_ts)
         b = self.open
+        # Same scene object and the same camera->game mapping BY VALUE (the registry builds a new mapping closure for
+        # every snapshot, so identity would cancel every burst - found live 2026-12-04).
         same_epoch = b is not None and getattr(snap, "dense_shot_scene", None) is b.scene \
-            and getattr(snap, "object_camera_to_game", None) is b.camera_to_game
+            and _mapping_signature(snap, b.bounds) == b.mapping
         if b is not None and not b.published and not same_epoch:
             self.cancel("scene_or_mapping_changed")
             b = self.open
@@ -136,6 +142,8 @@ class BurstShadow:
         frames = select_pre(ring, peak, previous)
         if len(frames) != N_FRAMES:
             self.open = None
+            if peak - previous < JOIN_S + 1.0:              # a shot right after a closed burst: say so once
+                _log(dict(status="no_burst", reason="no_safe_pre", peak=peak, previous_last=previous, pre_frames=len(frames)))
             return
         self.n += 1
         self.open = _Burst(self.n, snap, bounds, [f.frame_bgr for f in frames], [float(f.timestamp) for f in frames])
@@ -243,6 +251,21 @@ class BurstShadow:
             self.results.append(rec)
             del self.results[:-20]
         _log(rec)
+
+
+def _mapping_signature(snap, bounds):
+    """camera->game mapping compared by value: game xy of three fixed camera points (rounded to 1e-3 game px)."""
+    fn = getattr(snap, "object_camera_to_game", None)
+    if fn is None or bounds is None:
+        return None
+    out = []
+    for x, y in ((bounds[0], bounds[1]), (bounds[2], bounds[1]), (bounds[0], bounds[3])):
+        try:
+            g = fn(float(x), float(y))
+            out.append(None if g is None else (round(float(g[0]), 3), round(float(g[1]), 3)))
+        except Exception:
+            out.append(None)
+    return tuple(out)
 
 
 def _viewport_bounds(snap):

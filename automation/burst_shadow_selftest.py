@@ -43,8 +43,10 @@ def TO_GAME(x, y):
     return (x - 60, y - 50)
 
 
-def snap(sid, peak, scene=SCENE, to_game=TO_GAME):
+def snap(sid, peak, scene=SCENE, to_game=None):
     region = NS(object_id=bs.VIEWPORT_ID, x=60.0, y=50.0, width=280.0, height=200.0)
+    # a NEW closure per snapshot, like the live registry (identity comparison cancelled every burst live)
+    to_game = to_game or (lambda x, y: TO_GAME(x, y))
     return NS(shot_id=sid, peak_ts=peak, camera_regions=[region], object_camera_to_game=to_game,
               viewport_xywh=(20.0, 10.0, 280.0, 200.0), dense_shot_scene=scene)
 
@@ -142,12 +144,12 @@ class Tests(unittest.TestCase):
         run(s, later, T0 + 2.0)
         self.assertEqual(len(s.results[0]['A35']['holes']), 2)
 
-    def test_default_off_env_on(self):
+    def test_default_on_env_off(self):
         old = os.environ.pop('SKJUTBANA_BURST_SHADOW', None)
         try:
-            self.assertFalse(bs.enabled())                       # Codex r3: off until live impact is measured
-            os.environ['SKJUTBANA_BURST_SHADOW'] = '1'
-            self.assertTrue(bs.enabled())
+            self.assertTrue(bs.enabled())                        # on by default since the live measurement 2026-12-04
+            os.environ['SKJUTBANA_BURST_SHADOW'] = '0'
+            self.assertFalse(bs.enabled())
         finally:
             os.environ.pop('SKJUTBANA_BURST_SHADOW', None)
             if old is not None:
@@ -162,7 +164,7 @@ class Tests(unittest.TestCase):
         self.assertTrue(first.published and first.pre == [])
         self.assertEqual(len(s.open.members), 1)
         second = s.open
-        s.on_dense_snapshot(snap(3, T0 + 1.4, scene=second.scene, to_game=lambda x, y: (x, y)), frames)  # new mapping
+        s.on_dense_snapshot(snap(3, T0 + 1.4, scene=second.scene, to_game=lambda x, y: (x + 0.5, y)), frames)  # new mapping
         self.assertTrue(second.published)
         self.assertEqual(len(s.open.members), 1)
         s.on_dense_snapshot(snap(4, T0 + 1.5, scene=object()), frames)  # no PRE after the previous peak + 0.35
