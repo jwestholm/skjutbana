@@ -22,6 +22,11 @@ codex_r2.md) and evaluation_runs/co2_weak_20261204 (README.md).
   [OBJECT-RESCUE-SHADOW] with light level and PRE x POST pair cores; never decides. Exploratory calibration: 0 of
   438 null windows, +3 of 9 missed real CO2 singles, REAL75 +1, v6aug/real sets unchanged (positives inspected
   first). The shadow's base rule now uses the live core gate 0.09. Next: a new independently labelled CO2 session.
+- Burst SHADOW acquisition (e2dd9baf, DEFAULT OFF, SKJUTBANA_BURST_SHADOW=1): the live join/acquisition/publication
+  plumbing of design_r2 (timestamp join, generation reset, audio watermark `processed_through_wall_ts` covering the
+  last POST frame, scene/mapping epoch, one bounded niced worker) logs [BURST-SHADOW] only. Same code replayed on the
+  real 18 Nov CO2 recording: 4 correct + 1 likely-real hole in 5 doubles. Main thread ~0.1 ms/shot, worker ~210 ms
+  per burst; enable live only after measuring main-loop/RSS impact (Codex r3).
 
 ## All games verified with projected test shots; games declare echo pairing — 2026-12-04 night (Claude)
 

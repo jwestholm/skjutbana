@@ -21,6 +21,9 @@ registrera 3 skott:
       Spel som reagerar/animerar inom det längre fönstret (dart, burkar, snögubbar, PANG) ger falska hål ->
       kräver bevisat fryst/statisk bild och inga poäng mitt i salvan. "Fler hål än skott -> avstå" är ett veto,
       inget bevis (ekon blåser upp antalet). Riktiga CO2 18 nov: 6 (+1 troligen rätt, facit tvetydigt) av 14 mot 4.
+- [x] Skuggläge för insamlingen (e2dd9baf, AV som standard, SKJUTBANA_BURST_SHADOW=1): loggar [BURST-SHADOW] med
+      hålen salvoanalysen skulle hitta; samma kod på riktiga CO2 18/11: 4 rätt + 1 troligen rätt i 5 dubbelskott.
+      Nästa: slå på i en riktig session och mät huvudloop/minne (stall probe), sedan poängdelning.
 - [ ] Livekoppling (design_r2.md + Codex-granskning): registret äger salvan (ägare/medlemmar, tidsstämpelregel),
       publicerar oordnade hål via physical.burst_result + game.on_burst_result; spelet deklarerar
       burst_shots och regler (Skyttegraven: >= 1 träff på fienden räcker). Av som standard; testShot-salvor live.
