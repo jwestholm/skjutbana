@@ -124,6 +124,11 @@ def consensus(peaks, tiles, *, min_core, strong_core, max_bip, min_s, min_ratio)
 
 
 def cancel_changed_scene(registry, scene, scanner):
+    try:   # burst SHADOW acquisition follows the same scene/enable epoch (src/engine/burst_shadow.py)
+        from src.engine import burst_shadow as _bs
+        _bs.burst_shadow.cancel_if_stale(scene, getattr(scanner, 'enabled', False) and _bs.enabled())
+    except Exception as exc:
+        print(f'[BURST-SHADOW] cancel error {type(exc).__name__}: {exc}', flush=True)
     for snap in tuple(getattr(registry, '_snapshots', {}).values()):
         if getattr(snap, 'dense_shot_scene', None) is not None and (
                 snap.dense_shot_scene is not scene or not getattr(scanner, 'enabled', False)):

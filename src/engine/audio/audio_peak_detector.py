@@ -63,6 +63,7 @@ class AudioPeakDetector:
         self.last_error = ""
 
         self.last_peak_ts = 0.0
+        self.processed_through_wall_ts = 0.0
         self._input_holdoff_until = 0.0   # opt-in: a game's own crash sound must never become a shot
         self.last_rms = 0.0
         self.last_peak_value = 0.0
@@ -95,6 +96,7 @@ class AudioPeakDetector:
         self._reset_acquisition()
 
     def _reset_acquisition(self) -> None:
+        self.processed_through_wall_ts = 0.0
         self._stream_id = uuid.uuid4().hex
         self._pcm_sequence = 0
         self._sample_index = 0
@@ -181,6 +183,10 @@ class AudioPeakDetector:
         self._current_acquisition = meta
         try:
             self._process_chunk(chunk)
+            # Audio watermark (wall clock = the peaks' clock domain, receipt of this block's last sample): every sample
+            # received up to it went through peak detection and any peak at or before it is already queued.  Advanced
+            # only after SUCCESSFUL processing; reset with the stream (burst_shadow, 2026-12-04).
+            self.processed_through_wall_ts = time.time() - max(0.0, time.monotonic() - end)
         finally:
             self._current_acquisition = None
 

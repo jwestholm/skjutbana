@@ -816,6 +816,13 @@ class ObjectHitRegistryV2223:
                 except Exception as exc:snap.object_query.finish(reason='object_glow_prepare_error:'+type(exc).__name__)
             return
         ring=camera.get_ring_snapshot()
+        if dense_shot:
+            try:   # SHADOW only: burst evidence for quick shot strings (src/engine/burst_shadow.py); never decides
+                from src.engine import burst_shadow as _bs
+                if _bs.enabled():
+                    _bs.burst_shadow.on_dense_snapshot(snap, ring)
+            except Exception as exc:
+                print(f'[BURST-SHADOW] hook error {type(exc).__name__}: {exc}', flush=True)
         # Prefer the latest safe surface, not the historical default 350 ms old
         # image. Never borrow a surface preceding another recorded shot.
         previous_peak=max((s.peak_ts for s in self._snapshots.values() if s.peak_ts<snap.peak_ts),default=-math.inf)
@@ -891,6 +898,16 @@ class ObjectHitRegistryV2223:
         """Main-thread bounded ROI work before global CV submission; no pickup cursor."""
         now=time.time() if now is None else float(now)
         tick_started=time.perf_counter()
+        try:   # SHADOW only (burst_shadow): POST pickup while a burst is open; never touches a query
+            from src.engine import burst_shadow as _bsm
+            _bs = _bsm.burst_shadow
+            if _bs.open is not None and not _bs.open.published:
+                if _bsm.enabled():
+                    _bs.tick(camera.get_ring_snapshot(), now)
+                else:
+                    _bs.cancel('disabled')
+        except Exception as exc:
+            print(f'[BURST-SHADOW] tick error {type(exc).__name__}: {exc}', flush=True)
         with self._lock:
             pending=[s for s in self._snapshots.values() if s.object_query is not None and not s.object_query.published]
         if not pending:
