@@ -47,25 +47,49 @@ code{font-family:var(--mono);font-size:.82rem;color:var(--accent);word-break:bre
 .inv{color:var(--warn)}
 ol{margin:0;padding-left:1.3em;display:grid;gap:8px;max-width:75ch}
 .note{font-size:.85rem;color:var(--muted)}
+/* Trend sparklines in the KPI tiles (nightly replay of every board-verified real shot) */
+.kpi .delta{font-family:var(--mono);font-size:.8rem;font-weight:600}
+.kpi .delta.up{color:var(--ok)} .kpi .delta.down{color:var(--bad)} .kpi .delta.flat{color:var(--muted)}
+.spark{position:relative;height:56px;margin-top:4px}
+.spark svg{display:block;width:100%;height:56px;overflow:visible}
+.spark .ln{fill:none;stroke:var(--muted);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.spark .goal{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.spark .dot{fill:var(--muted)} .spark .now{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.spark .hit{fill:transparent;cursor:default}
+.spark .hit:focus{outline:none} .spark .hit:focus-visible{stroke:var(--accent);stroke-width:2}
+.spark .lbl{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+.spark .tip{position:absolute;bottom:60px;transform:translateX(-50%);background:var(--fg);color:var(--panel);font-family:var(--mono);
+  font-size:.75rem;line-height:1.35;padding:4px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;z-index:2}
+.meter{height:8px;border-radius:4px;background:var(--off-bg);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+details.hist summary{cursor:pointer;color:var(--accent);font-size:.9rem}
+details.hist .tbl{margin-top:8px}
 </style>
 
 <div class="wrap">
 <header style="display:grid;gap:8px">
   <h1>Skjutbana evidensregister</h1>
-  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-04 sen natt (dev e2fc64f2). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
+  <p class="lead">Alla evidenser och AI-modeller i träffdetekteringen, läge 2026-12-04 morgon (dev b9241927, nattlig omspelning 12-04). Sidan uppdateras när något ändras. Siffrorna är uppmätta. Där det saknas historik per evidens står det så. "Riktiga" = tavelverifierade luftgevärsskott. "Projicerat" = testhål som visas med projektorn.</p>
 </header>
 
 <section>
   <h2>Helheten <small>slutresultat, alla evidenser tillsammans</small></h2>
   <div class="kpis">
-    <div class="kpi"><span>Riktiga skott, rätt träff (natt 12-02)</span><b>72/93 · 77 %</b><span class="was">11-26: 54/75 · 72 % · 14 sessioner</span></div>
-    <div class="kpi"><span>Ljusa spel, riktiga</span><b>35/39 · 90 %</b><span class="was">igår: ≈85 %</span></div>
-    <div class="kpi"><span>Burkspelet, riktiga</span><b>≈50 %</b><span class="was">11-21 live: 9/17 · 53 %</span></div>
-    <div class="kpi"><span>Fel objekt / falska</span><b>0 / 0</b><span class="was">2 koordinatfel; 62 osäkra, 46 okända (replay, nuvarande kod)</span></div>
-    <div class="kpi"><span>PANG, riktiga (första rundan 12-02)</span><b>5/5 · 100 %</b><span class="was">rätt pryl enligt tavelfotot; 3 av 5 avgjorda av skanningen</span></div>
-    <div class="kpi"><span>Märkta riktiga träffar för AI</span><b>93 / 200</b><span class="was">11-26: 75 · krav ≥ 200 från ≥ 8 sessioner</span></div>
+    <div class="kpi"><span>Riktiga skott, rätt träff (natt 12-04)</span><b>90/113 · 80 %</b><span class="delta up">▲ 7,6 procentenheter sedan 11-26</span><div class="spark" data-series="all" data-unit="%"></div><span class="was">samma 11 sessioner som 11-26: 54 → 56 av 75 (72 → 75 %); resten av ökningen är nya sessioner (11 → 18)</span></div>
+    <div class="kpi"><span>Ljusa spel, riktiga</span><b>49/52 · 94 %</b><span class="delta up">▲ 4,5 procentenheter sedan 11-26</span><div class="spark" data-series="light" data-unit="%"></div><span class="was">6 sessioner (lampor, parasoll, muggar); 11-26: 35/39 · 90 %</span></div>
+    <div class="kpi"><span>Burkspelet, riktiga</span><b>25/41 · 61 %</b><span class="delta up">▲ 8,2 procentenheter sedan 11-26</span><div class="spark" data-series="can" data-unit="%"></div><span class="was">8 sessioner; CO2 på 20 m drar ner (ej genomslag vid lågt tryck); live 11-21: 9/17 · 53 %</span></div>
+    <div class="kpi"><span>Fel objekt / falska (omspelning)</span><b>0 / 0</b><span class="delta flat">± 0 alla 9 nätter</span><div class="spark" data-series="errors" data-unit=""></div><span class="was">2 koordinatfel varje natt; natt 12-04: 64 osäkra, 94 okända</span></div>
+    <div class="kpi"><span>PANG, riktiga (första rundan 12-02)</span><b>5/5 · 100 %</b><span class="was">rätt pryl enligt tavelfotot; 3 av 5 avgjorda av skanningen · omspelning utan skanning (undre gräns): 12-03 5/7, 12-04 16/20 · 80 %</span></div>
+    <div class="kpi"><span>Märkta riktiga träffar för AI</span><b>113 / 200</b><span class="delta up">▲ 38 sedan 11-26</span><div class="spark" data-series="labelled" data-unit="" data-goal="200"></div><div class="meter" role="img" aria-label="113 av 200 märkta träffar"><i style="width:56.5%"></i></div><span class="was">krav ≥ 200 från ≥ 8 sessioner (nu 18)</span></div>
     <div class="kpi"><span>Recall, sökvägen</span><b>H15 157/335</b><span class="was">för en vecka sen (11-19): kedjan 121/330</span></div>
   </div>
+  <details class="hist"><summary>Visa per natt (tabell)</summary>
+    <div class="tbl"><table>
+      <tr><th>Natt</th><th>Sessioner</th><th>Märkta träffar</th><th>Alla, rätt</th><th>Ljusa spel</th><th>Burkspelet</th><th>PANG*</th><th>Samma 11 sessioner</th><th>Fel objekt / falska</th></tr>
+      <tr><td class="n">11-26</td><td class="n">11</td><td class="n">75</td><td class="n">54/75 · 72,0 %</td><td class="n">35/39 · 89,7 %</td><td class="n">19/36 · 52,8 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">11-27</td><td class="n">16</td><td class="n">80</td><td class="n">59/80 · 73,8 %</td><td class="n">35/39 · 89,7 %</td><td class="n">24/41 · 58,5 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">11-28</td><td class="n">14</td><td class="n">93</td><td class="n">72/93 · 77,4 %</td><td class="n">48/52 · 92,3 %</td><td class="n">24/41 · 58,5 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">11-29</td><td class="n">14</td><td class="n">93</td><td class="n">72/93 · 77,4 %</td><td class="n">48/52 · 92,3 %</td><td class="n">24/41 · 58,5 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">11-30</td><td class="n">14</td><td class="n">93</td><td class="n">72/93 · 77,4 %</td><td class="n">48/52 · 92,3 %</td><td class="n">24/41 · 58,5 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">12-01</td><td class="n">14</td><td class="n">93</td><td class="n">72/93 · 77,4 %</td><td class="n">48/52 · 92,3 %</td><td class="n">24/41 · 58,5 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">12-02</td><td class="n">14</td><td class="n">93</td><td class="n">72/93 · 77,4 %</td><td class="n">48/52 · 92,3 %</td><td class="n">24/41 · 58,5 %</td><td class="n">–</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">12-03</td><td class="n">17</td><td class="n">100</td><td class="n">77/100 · 77,0 %</td><td class="n">48/52 · 92,3 %</td><td class="n">24/41 · 58,5 %</td><td class="n">5/7</td><td class="n">54/75</td><td class="n">0 / 0</td></tr><tr><td class="n">12-04</td><td class="n">18</td><td class="n">113</td><td class="n">90/113 · 79,6 %</td><td class="n">49/52 · 94,2 %</td><td class="n">25/41 · 61,0 %</td><td class="n">16/20</td><td class="n">56/75</td><td class="n">0 / 0</td></tr>
+    </table></div>
+    <p class="note">Källa: nattlig omspelning av varje tavelverifierat riktigt skott med den kod som gällde den natten (<code>/data/skjutbana/nightly_real/*/loss_taxonomy</code>, live-armen 0,1 och från 12-04 0,09). 11-27 = omkörningen 08:07 (02:30 avbröts). Andelen i "Alla" stiger mest för att nya sessioner kommer till; kolumnen "Samma 11 sessioner" visar bara kodens effekt. *PANG: omspelningen saknar skanningen, så siffran är en undre gräns.</p>
+  </details>
   <h3>Träffsäkerhet 2026-11-26 kväll</h3>
   <div class="kpis">
     <div class="kpi"><span>Dart, projicerat: automatiska beslut rätt</span><b>88/88 · 100 %</b><span class="was">0 fel; 52 % automatiskt i trådtunga test, ≈ 70 % väntat i riktigt spel</span></div>
@@ -364,4 +388,58 @@ for(const [n,d,a,b,u] of rows){
   tr.innerHTML=`<td class="name"><code>${n}</code></td><td>${d}</td><td class="n">${f(a)}<span class="bar" style="width:${Math.round(sep(a)*60)}px"></span></td><td class="n ${flip?'inv':''}">${f(b)}<span class="bar" style="width:${Math.round(sep(b)*60)}px"></span></td><td>${u}</td>`;
   t.appendChild(tr);
 }
+</script>
+
+<script>
+// Nightly replay history behind the KPI sparklines (same numbers as the "Visa per natt" table).
+const KPI_NIGHTS=["11-26","11-27","11-28","11-29","11-30","12-01","12-02","12-03","12-04"];
+const KPI_SERIES={
+  all:{n:[54,59,72,72,72,72,72,77,90],d:[75,80,93,93,93,93,93,100,113]},
+  light:{n:[35,35,48,48,48,48,48,48,49],d:[39,39,52,52,52,52,52,52,52]},
+  can:{n:[19,24,24,24,24,24,24,24,25],d:[36,41,41,41,41,41,41,41,41]},
+  errors:{v:[0,0,0,0,0,0,0,0,0]},
+  labelled:{v:[75,80,93,93,93,93,93,100,113]}};
+function kpiValue(s,i){return s.v?s.v[i]:100*s.n[i]/s.d[i]}
+function kpiText(s,i,unit){
+  if(s.v)return String(s.v[i]);
+  return s.n[i]+"/"+s.d[i]+" · "+(100*s.n[i]/s.d[i]).toFixed(1).replace(".",",")+" %";
+}
+function drawSpark(el){
+  const s=KPI_SERIES[el.dataset.series]; if(!s)return;
+  const unit=el.dataset.unit||"", goal=el.dataset.goal?+el.dataset.goal:null;
+  const w=Math.max(120,el.clientWidth), h=56, padL=4, padR=4, top=8, bot=16;
+  const vals=KPI_NIGHTS.map((_,i)=>kpiValue(s,i));
+  let lo=Math.min(...vals), hi=Math.max(...vals);
+  if(unit==="%"){lo=Math.max(0,Math.floor((lo-3)/5)*5); hi=Math.min(100,Math.ceil((hi+3)/5)*5);}
+  else if(hi===lo){lo=lo-1; hi=hi+1;} else {lo=Math.min(lo,0);}
+  const x=i=>padL+i*(w-padL-padR)/(KPI_NIGHTS.length-1);
+  const y=v=>top+(1-(v-lo)/(hi-lo))*(h-top-bot);
+  const last=KPI_NIGHTS.length-1, ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label",`Per natt ${KPI_NIGHTS[0]} till ${KPI_NIGHTS[last]}: `+KPI_NIGHTS.map((d,i)=>d+" "+kpiText(s,i,unit)).join(", "));
+  let inner="";
+  if(goal!==null&&goal<=hi)inner+=`<line class="goal" x1="${padL}" x2="${w-padR}" y1="${y(goal)}" y2="${y(goal)}"/>`;
+  inner+=`<polyline class="ln" points="${vals.map((v,i)=>x(i).toFixed(1)+","+y(v).toFixed(1)).join(" ")}"/>`;
+  inner+=`<circle class="now" cx="${x(last)}" cy="${y(vals[last])}" r="4"/>`;
+  const fmt=v=>unit==="%"?Math.round(v)+" %":String(v);
+  inner+=`<text class="lbl" x="${padL}" y="${h-3}">${KPI_NIGHTS[0]} · ${fmt(vals[0])}</text>`;
+  inner+=`<text class="lbl" x="${w-padR}" y="${h-3}" text-anchor="end">${fmt(vals[last])} · ${KPI_NIGHTS[last]}</text>`;
+  svg.innerHTML=inner;
+  const tip=document.createElement("div"); tip.className="tip"; tip.hidden=true;
+  KPI_NIGHTS.forEach((d,i)=>{
+    const c=document.createElementNS(ns,"circle");
+    c.setAttribute("class","hit"); c.setAttribute("cx",x(i)); c.setAttribute("cy",y(vals[i])); c.setAttribute("r",9);
+    c.setAttribute("tabindex","0"); c.setAttribute("aria-label",d+": "+kpiText(s,i,unit));
+    const show=()=>{tip.textContent=d+"  "+kpiText(s,i,unit); tip.style.left=Math.min(Math.max(x(i),40),w-40)+"px"; tip.hidden=false;};
+    c.addEventListener("mouseenter",show); c.addEventListener("focus",show);
+    c.addEventListener("mouseleave",()=>tip.hidden=true); c.addEventListener("blur",()=>tip.hidden=true);
+    svg.appendChild(c);
+  });
+  el.replaceChildren(svg,tip);
+}
+const sparks=[...document.querySelectorAll(".spark")];
+sparks.forEach(drawSpark);
+if(window.ResizeObserver){const ro=new ResizeObserver(es=>es.forEach(e=>drawSpark(e.target))); sparks.forEach(el=>ro.observe(el));}
 </script>
