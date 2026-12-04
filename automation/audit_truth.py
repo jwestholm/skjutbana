@@ -109,6 +109,10 @@ def onset(ts, values, shots):
     unique = unique and causal_valid
     if not unique and step is not None:
         return step
+    if not unique:
+        grouped = group_step(ts, v, shots)
+        if grouped is not None:
+            return grouped
     return dict(shot_id=best['candidates'][0]['shot_id'] if unique else None,
                 needs_review=not unique, confidence='temporal_supported' if unique else 'unresolved',
                 reason='persistent_onset' if unique else ('hole_without_shot' if not candidates else 'missing_or_weak_causal_reference' if len(best['candidates'])==1 and not causal_valid else 'ambiguous_onset'),
@@ -116,6 +120,54 @@ def onset(ts, values, shots):
 
 
 PAIR_S = 0.15   # same as the engine's dense pairing: a second peak 64-97 ms after a shot is its impact/echo
+
+# Shot-group step (2026-12-04): in PANG the game draws the hit object's NAME over the hit spot ~0.4-1.9 s after the
+# shot.  The hole itself is visible at +0.2-0.35 s, but the text makes a much larger transition at the hole, so the
+# free onset search picks the text time ("hole_without_shot", 12 of 15 unresolved holes on 3 Dec) and peak_step's
+# POST window (+0.35..+1.0 s) is spoiled by the same text.  Here every shot GROUP (a shot and its echo peaks
+# <= GROUP_S apart) is tested at its own time only: PRE = last 3 frames <= first peak - 0.08 s, POST = first 3 frames
+# in [first peak + EARLY_POST_S, next group).  Assign only if exactly one group shows a clear persistent step and it
+# is >= 2x every other group's step.  Causal at the shot, independent of later picture changes; separate confidence.
+GROUP_S = 0.45
+EARLY_POST_S = 0.20
+
+
+def group_step(ts, v, shots):
+    ts, v = np.asarray(ts), np.asarray(v)
+    groups = []
+    for s in sorted(shots, key=lambda s: s['peak_ts']):
+        if groups and s['peak_ts'] - groups[-1][-1]['peak_ts'] <= GROUP_S:
+            groups[-1].append(s)
+        else:
+            groups.append([s])
+    rows = []
+    for k, g in enumerate(groups):
+        t0 = g[0]['peak_ts']
+        nxt = groups[k + 1][0]['peak_ts'] if k + 1 < len(groups) else np.inf
+        prev = groups[k - 1][-1]['peak_ts'] if k else -np.inf
+        sel_pre = (ts <= t0 - .08) & (ts > prev)            # never a PRE from before another shot
+        sel_post = (ts >= t0 + EARLY_POST_S) & (ts < nxt)
+        pre, post = v[sel_pre][-3:], v[sel_post][:3]
+        if len(pre) < 3 or len(post) < 3 or not np.all(np.isfinite(np.r_[pre, post])):
+            continue
+        if ts[sel_pre][-1] < t0 - .5 or ts[sel_post][0] > t0 + .6:
+            continue                                         # recording gap around the shot: not measurable
+        change = float(np.median(post) - np.median(pre))
+        noise = float(np.median(abs(pre - np.median(pre))))
+        ok = change >= max(.025, 6 * noise) and float(min(post)) - float(np.median(pre)) >= .6 * change
+        rows.append((change, ok, g, pre, post))
+    good = [r for r in rows if r[1]]
+    if len(good) != 1:
+        return None
+    best = good[0]
+    others = [r[0] for r in rows if r is not best and r[0] > 0]
+    if others and best[0] < 2 * max(others):
+        return None
+    g = best[2]
+    return dict(shot_id=g[0]['shot_id'], needs_review=False, confidence='group_step_supported',
+                reason='step_at_shot_group', candidates=g,
+                onset_evidence=dict(step=best[0], group=[s['shot_id'] for s in g], other_steps=sorted(others, reverse=True)[:3],
+                                    pre_depth=best[3].tolist(), post_depth=best[4].tolist()))
 
 
 def merge_followers(shots):

@@ -1,3 +1,32 @@
+## Where real-shot accuracy is lost; CO2 impact morphology — 2026-12-04 morning (Claude)
+
+- Live projected test bursts (evaluation_runs/burst_live_20261204, projector on): per-shot engine decisions found
+  1/16 holes of doubles and 1/18 of triples; the burst SHADOW 15/16 and 16/18, 0 false, 0 on audio-only controls;
+  shootdontshoot 14/17, balloons 16/17. A live bug (mapping compared by identity -> every burst cancelled) was
+  found and fixed; with gameplay identical and no measurable stall/RSS cost the shadow is now default ON (7f67383a).
+  OBJECT-region games (cans, snowmen, PANG) are not covered by the shadow yet.
+- Exactly located real hits (nightly replay 12-04): 72 of 76 at the right XY. Losses: 3 PANG weak dots (rank 1,
+  s 20-22, core 0.05-0.08; weak_core_screen covers 2) and 1 missing frames. The 2 "coordinate errors" are truth:
+  every shot of session 20261122T151030 has its truth shifted +2 px in y (mean dy +2.00, n 7); all other sessions
+  median 0.4-1.0 px, max 1.4 px.
+- CO2 morphology (evaluation_runs/co2_morphology_20261204/README.md, crops of all 22 GT holes of 18 Nov): 6 of 18
+  CO2 impacts carry a BRIGHT part (flap / torn edge beside the hole, or only pushed-out paper) vs 2 of 91 air-rifle
+  hits; "weak_4grey" impacts are practically invisible under frontal projector light (dent without penetration).
+  The 26 Nov large-brightening cases are moving balloons, not tape folds: no confirmed tape fold with exact truth yet.
+  Rescue SHADOW now also logs the strongest brightening peak (bright_top, 1654272a). Ideas (not built): flap-tolerant
+  bipolar gate, bright-candidate path for pushed-out paper, grazing light (LED strip) for dents/folds in board photos.
+- Truth coverage: in the PANG 3 Dec session 12 of 15 unresolved board-audit holes are visible +0.2-0.35 s after
+  their shot, but PANG then draws the hit object's NAME over the spot (+0.4-1.9 s); the free onset search picks that
+  larger text transition ("hole_without_shot") and peak_step's POST window (+0.35..+1.0 s) is spoiled by it.
+  audit_truth gains `group_step_supported`: every shot group (shot + echo peaks <= 0.45 s) tested at its own time
+  only (PRE after the previous group, POST from +0.2 s before the next group, no recording gap), assigned only if
+  exactly one group steps and >= 2x every other. (A first "late visibility" rule was dropped: crops showed the
+  scan band was not the cause, and it could hand an old hole under new text to the wrong shot.) Re-run on all 19
+  labelled rounds (evaluation_runs/audit_late_20261204): 76 -> 80 assigned holes, all 4 new ones in the PANG 3 Dec
+  rounds and visually checked (clean PRE, new mark +0.25 s after the assigned shot, still there at +1.5 s); 0
+  existing assignments changed. The three updated round truths replace the real_rounds files (old ones kept in
+  real_rounds/20261203T184046Z_bf09e4e8/superseded_20261204).
+
 ## Burst ("semiskott") analysis offline + CO2 weak-core SHADOW — 2026-12-04 night (Claude, reviewed with Codex)
 
 Offline only (projector off). evaluation_runs/burst_mode_20261204 (README.md, design_r2.md, codex_design_r1.md,
