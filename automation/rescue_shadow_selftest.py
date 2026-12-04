@@ -111,7 +111,7 @@ def live_hook():
     line = [x for x in buf.getvalue().splitlines() if x.startswith('[OBJECT-RESCUE-SHADOW]')]
     assert len(line) == 1, buf.getvalue()
     d = json.loads(line[0].split(' ', 1)[1])
-    assert 'error' not in d and d['shot'] == 7 and set(d['would']) == set(rs.RESCUES) and 'weak_core_screen' in d \
+    assert 'error' not in d and d['shot'] == 7 and set(d['would']) == set(rs.RESCUES) and 'weak_core_screen' in d and 'bright_top' in d \
         and d['weak_core_config']['contract'] == rs.WEAK_CORE_CONTRACT, d
     print('live_hook', d)
     return 1

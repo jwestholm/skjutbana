@@ -739,7 +739,11 @@ class ObjectPhysicalQuery:
                 return
             from src.engine.camera.dense_peak_model import feature_tiles
             t0 = time.perf_counter()
-            cands = rescue_shadow.candidates_from_rows(feature_tiles(tiles))
+            rows = feature_tiles(tiles, bright_candidates=True)   # dark rows identical; + brightening rows (flag last)
+            cands = rescue_shadow.candidates_from_rows([r for r in rows if not r[3][-1]])
+            # CO2 flaps / folds / pushed-out paper BRIGHTEN instead of darkening (co2_morphology_20261204: 6 of 18 CO2
+            # impacts vs 2 of 91 air-rifle hits).  Log the strongest brightening peak for later study; never decides.
+            bright = max((r for r in rows if r[3][-1]), key=lambda r: r[2], default=None)
             # live core gate parity (0.09 since 2026-12-03; decide()'s default 0.10 is the offline screen's)
             base, weak, rescued = rescue_shadow.decide(cands, core_min=_denv("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.09))
             wc_cfg = rescue_shadow.weak_core_config()
@@ -760,6 +764,12 @@ class ObjectPhysicalQuery:
                              if k in ('cx', 'cy', 's', 'core', 'bipolar', 'ratio', 'level', 'pair_core_min',
                                       'pair_bip_max', 'full', 'support')}, object=obj(wc)),
                         weak_core_config=wc_cfg, peak_ts=getattr(self, 'peak_ts', None),
+                        bright_top=None if bright is None else dict(
+                            cx=round(float(bright[0]), 1), cy=round(float(bright[1]), 1), s=round(float(bright[2]), 2),
+                            core=round(float(bright[3][1]), 3), bipolar=round(float(bright[3][2]), 2),
+                            dist_dark1=None if not cands else round(math.hypot(
+                                float(bright[0]) - max(cands, key=lambda c: c['s'])['cx'],
+                                float(bright[1]) - max(cands, key=lambda c: c['s'])['cy']), 1)),
                         live_status=(getattr(self, 'result', None) or {}).get('status'),
                         live_reason=(getattr(self, 'result', None) or {}).get('reason'),
                         ms=round((time.perf_counter() - t0) * 1000.0, 1))
