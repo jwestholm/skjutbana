@@ -6,6 +6,14 @@ with 0 wrong / 0 false on TEST, aug_heldout and the real sets (real 56 -> 58/59/
 against the same TEST, so this needs independent physical evidence: this module logs what each rescue WOULD award.
 It never changes the gameplay decision.  Same features (dense_peak_model.feature_tiles) and same rule as offline.
 Disable with SKJUTBANA_RESCUE_SHADOW=0.
+
+2026-12-04: `weak_core` CANDIDATE SCREEN (CO2 steel BB): the rank-1 dark peak is strong and isolated but its core
+is below the live gate (real CO2 holes 0.03-0.08 on 18 Nov).  Exploratory: thresholds were picked on null windows
+after the positives had been inspected (evaluation_runs/co2_weak_20261204: 0 of 438 nulls pass s >= 19 / ratio >= 1.3
+/ core >= 0.03 with the light floor, thin margins, 180 grid settings on the same nulls; +3 of 9 missed real CO2
+singles; REAL75 +1).  weak_core_screen() runs independently of the base rule; the live hook adds the PRE light level
+and every PRE x POST pair's core for the screened peak.  Logged, never decides.  Needs an independently labelled
+CO2 session before any gameplay use.
 """
 from __future__ import annotations
 
@@ -20,6 +28,37 @@ RESCUES = {
     "ratio_next": (1, 1.373),
 }
 _IX = {f: FEATURES.index(f) for f in ("s", "core", "bipolar", *RESCUES)}
+WEAK_CORE_CONTRACT = "weak_core_screen_v1_rank1_s19_r1.3_core0.03"
+
+
+def _envf(name, default):
+    try:
+        v = float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return float(default)
+    return v if v == v and abs(v) != float("inf") else float(default)
+
+
+def weak_core_config() -> dict:
+    """Resolved once per call site (never read inside the screen)."""
+    return dict(min_s=_envf("SKJUTBANA_WEAK_CORE_S", 19.0), min_ratio=_envf("SKJUTBANA_WEAK_CORE_RATIO", 1.3),
+                min_core=_envf("SKJUTBANA_WEAK_CORE_MIN", 0.03), max_core=0.75, max_bip=1.8, min_level=35.0,
+                contract=WEAK_CORE_CONTRACT)
+
+
+def weak_core_screen(cands, config):
+    """Rank-1 dark candidate if strong + isolated with a weak but non-zero hole-like core, else None.  Independent of
+    the base rule (the live path may abstain for reasons the feature-only base rule does not see)."""
+    dark = sorted(cands, key=lambda c: -c["s"])
+    if not dark:
+        return None
+    t = dark[0]
+    s2 = dark[1]["s"] if len(dark) > 1 else 0.0
+    ratio = t["s"] / s2 if s2 > 0 else 99.0          # finite for the JSON log line
+    if (t["s"] >= config["min_s"] and ratio >= config["min_ratio"]
+            and config["min_core"] <= t["core"] <= config["max_core"] and t["bipolar"] <= config["max_bip"]):
+        return dict(t, ratio=ratio)
+    return None
 
 
 def enabled() -> bool:

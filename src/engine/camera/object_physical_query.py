@@ -83,6 +83,29 @@ _CENTER=_d2<=4
 _RING=(_d2>=16)&(_d2<=64)
 
 
+def _weak_core_support(tiles, wc, cfg):
+    """PRE light level and every PRE x POST pair's core/bipolar at the screened peak (as shot_dense_hit.consensus)."""
+    from src.engine.shot_dense_h15 import _core_bipolar
+    out = dict(wc, support='no_tile')
+    for tile in tiles:
+        x0, y0 = tile['bounds'][:2]
+        pre, post = tile.get('pre'), tile.get('post')
+        if pre is None or post is None or not len(pre) or not len(post):
+            continue
+        x, y = wc['cx'] - x0, wc['cy'] - y0
+        h, w = np.asarray(pre[0]).shape[:2]
+        if not (20 <= x < w - 20 and 20 <= y < h - 20):
+            continue
+        xi, yi = int(round(x)), int(round(y))
+        level = float(np.median(np.median(np.stack([np.asarray(p)[yi - 12:yi + 13, xi - 12:xi + 13] for p in pre]), axis=0)))
+        pairs = [_core_bipolar(np.asarray(a, np.float32), np.asarray(b, np.float32), x, y) for a in pre for b in post]
+        out.update(level=level, pair_core_min=float(min(c for c, _ in pairs)), pair_bip_max=float(max(b for _, b in pairs)),
+                   support='measured')
+        out['full'] = bool(level >= cfg['min_level'] and out['pair_core_min'] > 0.0)
+        return out
+    return out
+
+
 def _gray(frame):
     return _detector_gray(frame) if frame.ndim == 3 else frame.copy()
 
@@ -717,7 +740,12 @@ class ObjectPhysicalQuery:
             from src.engine.camera.dense_peak_model import feature_tiles
             t0 = time.perf_counter()
             cands = rescue_shadow.candidates_from_rows(feature_tiles(tiles))
-            base, weak, rescued = rescue_shadow.decide(cands)
+            # live core gate parity (0.09 since 2026-12-03; decide()'s default 0.10 is the offline screen's)
+            base, weak, rescued = rescue_shadow.decide(cands, core_min=_denv("SKJUTBANA_OBJECT_DENSE_MIN_CORE", 0.09))
+            wc_cfg = rescue_shadow.weak_core_config()
+            wc = rescue_shadow.weak_core_screen(cands, wc_cfg)
+            if wc is not None:
+                wc = _weak_core_support(tiles, wc, wc_cfg)
 
             def obj(c):
                 if c is None:
@@ -727,6 +755,11 @@ class ObjectPhysicalQuery:
             w = None if weak is None else {k: round(v, 3) for k, v in weak.items()}
             line = dict(shot=self.shot_id, base=obj(base), weak=w, weak_object=obj(weak),
                         would={f: obj(c) for f, c in rescued.items()},
+                        weak_core_screen=None if wc is None else dict(
+                            {k: (round(v, 3) if isinstance(v, float) else v) for k, v in wc.items()
+                             if k in ('cx', 'cy', 's', 'core', 'bipolar', 'ratio', 'level', 'pair_core_min',
+                                      'pair_bip_max', 'full', 'support')}, object=obj(wc)),
+                        weak_core_config=wc_cfg, peak_ts=getattr(self, 'peak_ts', None),
                         live_status=(getattr(self, 'result', None) or {}).get('status'),
                         live_reason=(getattr(self, 'result', None) or {}).get('reason'),
                         ms=round((time.perf_counter() - t0) * 1000.0, 1))

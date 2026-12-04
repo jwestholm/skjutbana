@@ -21,16 +21,25 @@ def units():
     b, w, r = rs.decide([c(20), c(10)])
     assert b is not None and w is None and all(v is None for v in r.values())
     b, w, r = rs.decide([c(9.5), c(5)])                      # weak, every rescue passes
-    assert b is None and w is not None and all(v is w for v in r.values()), r
+    assert b is None and w is not None and all(r[f] is w for f in rs.RESCUES), r
     b, w, r = rs.decide([c(9.5, post_tstd=1.0, som=1.2, rn=1.2), c(5)])
-    assert w is not None and all(v is None for v in r.values()), r
+    assert w is not None and all(r[f] is None for f in rs.RESCUES), r
     b, w, r = rs.decide([c(9.5), c(9.0)])                    # ratio 1.06 < 1.15 -> no weak candidate
     assert b is None and w is None
     b, w, r = rs.decide([c(7.5), c(3)])                      # below weak floor
     assert w is None
     b, w, r = rs.decide([c(20, core=.07, bip=5), c(5)])     # isolated arm (core floor .06)
     assert b is not None
-    return 6
+    cfg = rs.weak_core_config()
+    assert (cfg['min_s'], cfg['min_ratio'], cfg['min_core']) == (19.0, 1.3, 0.03), cfg
+    wc = rs.weak_core_screen([c(21, core=.04, bip=.3), c(15, core=.01)], cfg)   # CO2 weak core: strong, isolated
+    assert wc is not None and wc['s'] == 21 and abs(wc['ratio'] - 1.4) < 1e-9, wc
+    assert rs.weak_core_screen([c(21, core=.04, bip=.3), c(17, core=.01)], cfg) is None   # ratio 1.24 < 1.3
+    assert rs.weak_core_screen([c(21, core=.02, bip=.3), c(10, core=.01)], cfg) is None   # core below the floor
+    assert rs.weak_core_screen([c(21, core=.04, bip=2.5), c(10, core=.01)], cfg) is None  # bipolar edge
+    assert rs.weak_core_screen([c(21, core=.2, bip=.3), c(10)], cfg) is not None          # independent of base
+    assert rs.weak_core_screen([], cfg) is None
+    return 10
 
 
 def equivalence():
@@ -45,7 +54,8 @@ def equivalence():
     G = collections.defaultdict(list)
     for f, m in zip(X, M):
         G[(m['session'], m['sid'])].append((f, m))
-    counts = {k: collections.Counter() for k in ('base', *rs.RESCUES)}
+    counts = {k: collections.Counter() for k in ('base', *rs.RESCUES, 'weak_core')}
+    wcfg = rs.weak_core_config()
     for rows in G.values():
         t = rows[0][1].get('truth')
         if t == 'UNKNOWN' or not rows[0][1].get('label_valid', True):
@@ -67,6 +77,7 @@ def equivalence():
         counts['base'][out(base)] += 1
         for f, p in rescued.items():
             counts[f][out(base if base is not None else p)] += 1
+        counts['weak_core'][out(base if base is not None else rs.weak_core_screen(cands, wcfg))] += 1
     print('equivalence', {k: dict(v) for k, v in counts.items()})
     expect = dict(base=56, post_tstd=59, s_over_tile_median=58, ratio_next=58)
     for k, n in expect.items():
@@ -100,7 +111,8 @@ def live_hook():
     line = [x for x in buf.getvalue().splitlines() if x.startswith('[OBJECT-RESCUE-SHADOW]')]
     assert len(line) == 1, buf.getvalue()
     d = json.loads(line[0].split(' ', 1)[1])
-    assert 'error' not in d and d['shot'] == 7 and set(d['would']) == set(rs.RESCUES), d
+    assert 'error' not in d and d['shot'] == 7 and set(d['would']) == set(rs.RESCUES) and 'weak_core_screen' in d \
+        and d['weak_core_config']['contract'] == rs.WEAK_CORE_CONTRACT, d
     print('live_hook', d)
     return 1
 
