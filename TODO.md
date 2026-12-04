@@ -41,6 +41,14 @@ registrera 3 skott:
       Appen loggar redan `weak_core_screen` i [OBJECT-RESCUE-SHADOW] (s >= 19, ratio >= 1,3, kärna >= 0,03).
       Mät rätt / fel / falska för skuggan UTAN att justera trösklarna. Först därefter: ev. riktig regel.
 
+## Skottgenomgång efter serien (idé Jimmy 2026-12-04, ej prioriterad nu)
+
+- [ ] Motorfunktion som spel slår på (t.ex. Kompetensprovet): efter serien en genomgång skott för skott, där spelet
+      ritar tavlan eller figuren med kryss för varje skott, tid och utfall ("1: 2,34 s träff A-box", "2: 2,98 s bom,
+      högt", ...). Inzoomad kamerabild valdes bort: syns dåligt i stort format och tillför inget nytt för detektorn
+      (samma pixlar som före/efter-jämförelsen redan använder). Senare tillägg att överväga: tryck för att
+      bekräfta/rätta ett skott -> facit, och en jämförelse före/efter hela serien ("5 skott hörda, 5 hål").
+
 ## PANG: hack som gör skanningen ogiltig (mätt utan att skjuta 2026-12-03, evaluation_runs/pang_stall_20261203)
 
 - [x] Median av 3 bilder i objektvägen: bit-identisk, ~100 ms -> ~6 ms per anrop (87376fbf).
