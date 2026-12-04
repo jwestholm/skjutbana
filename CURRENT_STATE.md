@@ -1,3 +1,28 @@
+## Burst ("semiskott") analysis offline + CO2 weak-core SHADOW — 2026-12-04 night (Claude, reviewed with Codex)
+
+Offline only (projector off). evaluation_runs/burst_mode_20261204 (README.md, design_r2.md, codex_design_r1.md,
+codex_r2.md) and evaluation_runs/co2_weak_20261204 (README.md).
+- games_verify recordings are shot-windowed (only -1.47..+2.49 s around each test shot is stored); the first
+  synthetic burst attempt used unrecorded gaps and is void. Redone on the continuous 4-s clips of V2..V5 (9 games):
+  the real projected test dot + 1-2 real hole stamps (air/CO2) per burst, splits 0.15-0.5 s, dot truth from the
+  engine's frozen mapping (lens model).
+- src/engine/burst_hits.py (b545cb3b): one pure multi-hole evidence function for live and offline (one PRE before
+  the first shot, POST A after the last (+ optional B), every candidate verified with the live gates, unordered
+  result, fail-closed input contract, explicit config). NOT wired to gameplay.
+- Result (score_v2.txt, 1614 scenarios): per-peak finds 31 % of burst holes; burst analysis (A at last+0.35 s)
+  67 %, and in static games ~2x with 0 false (range 130 -> 276, kompetensprov 110 -> 266). Games that react or
+  animate inside the longer window (dart, cans, snowmen, PANG) give many false holes; a "more holes than shots ->
+  abstain" rule removes ~95 % with the true shot count but much less when recorded echo peaks inflate the count.
+  B (last+1.0 s) does not help. Real CO2 AR15 18 Nov: 6 (+1 GT-ambiguous) of 14 holes vs 4 per-peak.
+- Codex: awards only with a frozen/static scene proven by an identity contract (not hit_freeze peak proximity), an
+  audio watermark in one clock domain, immutable PRE arrays, explicit caps/failure, unordered holes published via
+  one burst result (no invented shot attribution); count consistency is a veto, not evidence. Skyttegraven needs
+  its own integration in its muzzle-flash finder (dense path does not apply there).
+- CO2 weak core (e2fc64f2): rescue_shadow.weak_core_screen (rank-1 s >= 19, ratio >= 1.3, core >= 0.03) logged in
+  [OBJECT-RESCUE-SHADOW] with light level and PRE x POST pair cores; never decides. Exploratory calibration: 0 of
+  438 null windows, +3 of 9 missed real CO2 singles, REAL75 +1, v6aug/real sets unchanged (positives inspected
+  first). The shadow's base rule now uses the live core gate 0.09. Next: a new independently labelled CO2 session.
+
 ## All games verified with projected test shots; games declare echo pairing — 2026-12-04 night (Claude)
 
 evaluation_runs/games_verify_20261203 (verify.py; 9 games, 6 target shots + 2 audio-only controls each; README):

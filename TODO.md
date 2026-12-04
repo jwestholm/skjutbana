@@ -3,7 +3,7 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
-## Salvor: snabba skott och två skyttar (Jimmy 2026-12-04, djupdykning pågår)
+## Salvor: snabba skott och två skyttar (Jimmy 2026-12-04; offline klart, livekoppling kvar)
 
 Jimmy har CO2 AR15 och två CO2 Glock (dubbelskott, 3-5 snabba skott i följd) och två skyttar kan skjuta
 luftgevär samtidigt. Ljuddetektorn, spelet och evidenserna ska se och höra att t.ex. 3 snabba skott kommer och
@@ -14,7 +14,25 @@ registrera 3 skott:
       Ordningen mellan hålen spelar ingen roll, koordinaterna gör det. Färre synliga hål än skott -> de
       saknade är OSÄKRA, aldrig påhittade; fler hål än skott -> ingen tilldelning (OSÄKERT).
 - [ ] Två skyttar samtidigt: salvans hål är "rätt" som mängd men vem som skött vilket kräver mer (zoner/turordning).
-- [ ] Testa offline: 18 nov CO2-sessionen (riktiga dubbel/trippel med facit) + syntetiska hål i inspelade bilder.
+- [x] Testa offline (natten 2026-12-04, evaluation_runs/burst_mode_20261204/README.md): gemensam beslutsfunktion
+      src/engine/burst_hits.py (samma kod live och offline). Syntetiska salvor i alla 9 spelen (kontinuerliga
+      inspelade 4-s-klipp, riktiga hålstämplar luft/CO2): salvoanalysen hittar 67 % av hålen mot 31 % för dagens
+      skott-för-skott; i statiska spel dubbelt så många med 0 falska (Range 130 -> 276, Kompetensprov 110 -> 266).
+      Spel som reagerar/animerar inom det längre fönstret (dart, burkar, snögubbar, PANG) ger falska hål ->
+      kräver bevisat fryst/statisk bild och inga poäng mitt i salvan. "Fler hål än skott -> avstå" är ett veto,
+      inget bevis (ekon blåser upp antalet). Riktiga CO2 18 nov: 6 (+1 troligen rätt, facit tvetydigt) av 14 mot 4.
+- [ ] Livekoppling (design_r2.md + Codex-granskning): registret äger salvan (ägare/medlemmar, tidsstämpelregel),
+      publicerar oordnade hål via physical.burst_result + game.on_burst_result; spelet deklarerar
+      burst_shots och regler (Skyttegraven: >= 1 träff på fienden räcker). Av som standard; testShot-salvor live.
+- [ ] Skyttegraven: egen salvlogik i mynningsflamme-sökaren (FÖRE-bild före första SHOT, upplyst efter sista,
+      alla q-dippar, någon inne i fienden -> träff). Dagens kö hoppar över skott < 0,5 s isär.
+
+## CO2: ny facitsession för svag-kärna-skuggan (Codex 2026-12-04)
+
+- [ ] Ny CO2-session med eget facit (inte samma data som valde trösklarna): riktiga träffar, riktiga bom,
+      tomt magasin (kontroller), svaga rivor, flera skott i samma hål / tätt. Spara arken (genomlysning + släpljus).
+      Appen loggar redan `weak_core_screen` i [OBJECT-RESCUE-SHADOW] (s >= 19, ratio >= 1,3, kärna >= 0,03).
+      Mät rätt / fel / falska för skuggan UTAN att justera trösklarna. Först därefter: ev. riktig regel.
 
 ## PANG: hack som gör skanningen ogiltig (mätt utan att skjuta 2026-12-03, evaluation_runs/pang_stall_20261203)
 
