@@ -63,13 +63,14 @@ class BoardAudit:
         self.prev_path: Path | None = None
         self.pattern = "white"
         self.origin = None
+        self.geometry_centres = ()
         self.t_end = 0.0
         self.viewport = None
         self.on_done = None
 
     # ------------------------------------------------------------------ API
     def request(self, label: str = "audit", viewport=None, on_done=None, pattern: str = "white",
-                origin=None) -> dict:
+                origin=None, *, grid=None, game_points=None) -> dict:
         """pattern 'white' = board audit; 'dots' = geometry check (dark dot grid over the game viewport, measurement
         of the camera->screen mapping against known projected positions; `origin` = viewport top-left in client px)."""
         if pattern == "white":
@@ -79,6 +80,9 @@ class BoardAudit:
         busy = _unresolved_shot()
         if busy or time.time() - max(self._last_shot_ts, _last_peak_ts()) < BUSY_S:
             return {"started": False, "reason": busy or "recent_shot"}
+        if pattern == "dots":
+            grid = grid or getattr(self, "check_grid", None) or (10, 7, 0.5)
+            self.geometry_centres = self._dot_centres(viewport, origin, grid, game_points)
         self.state, self.label, self.t0, self.frames = "white", str(label)[:40], time.time(), []
         self.viewport, self.on_done = viewport, on_done
         self.pattern, self.origin = pattern, origin
@@ -136,7 +140,7 @@ class BoardAudit:
                 pygame.draw.rect(screen, rgb, pygame.Rect(int(x), int(y), int(w), int(h)))
         if self.pattern == "dots":
             import pygame
-            for x, y in self.dot_grid():
+            for x, y in self.geometry_centres:
                 pygame.draw.circle(screen, (8, 8, 8), (int(round(x)), int(round(y))), DOT_R)
         self._collect()
 
@@ -157,18 +161,32 @@ class BoardAudit:
                 out.append(((ox + i * pw, oy + j * ph, pw, ph), rgb))
         return out
 
-    def dot_grid(self):
-        """Client-pixel dot centres: 10 x 7, each midway between the calibration grid's 11 x 8 dots
-        (src/engine/calibration_refine.py), so the check measures the mapping at positions the dot-grid
-        calibration never saw."""
-        if self.viewport is None or self.origin is None:
-            return []
-        ox, oy = self.origin
-        w, h = self.viewport
-        nx, ny, phase = getattr(self, "check_grid", None) or (10, 7, 0.5)
+    @staticmethod
+    def _dot_centres(viewport, origin, grid, game_points):
+        """Freeze the rendered client pixels for both presentation and later measurement."""
+        if viewport is None or origin is None:
+            return ()
+        ox, oy = origin
+        w, h = viewport
+        if game_points is not None:
+            if not isinstance(game_points, (list, tuple)):
+                raise ValueError("points must be a list of viewport pixel pairs")
+            centres = []
+            for point in game_points:
+                if (not isinstance(point, (list, tuple)) or len(point) != 2
+                        or any(type(value) is not int for value in point)):
+                    raise ValueError("each point must contain two integer viewport pixels")
+                x, y = point
+                if not (0 <= x < w and 0 <= y < h):
+                    raise ValueError("point outside viewport")
+                centres.append((round(ox + x), round(oy + y)))
+            return tuple(centres)
+        nx, ny, phase = grid
+        if nx <= 0 or ny <= 0 or not math.isfinite(phase):
+            raise ValueError("grid dimensions must be positive and phase finite")
         sx, sy = (w - 12) / float(nx), (h - 12) / float(ny)
-        return [(float(round(ox + 6 + (i + phase) * sx)), float(round(oy + 6 + (j + phase) * sy)))   # drawn pixels
-                for j in range(ny) for i in range(nx)]
+        return tuple((round(ox + 6 + (i + phase) * sx), round(oy + 6 + (j + phase) * sy))
+                     for j in range(ny) for i in range(nx))
 
     def _collect_sweep(self) -> None:
         now = time.time()
@@ -296,7 +314,7 @@ class BoardAudit:
             with self._lock:
                 self.records = records + self.records      # a geometry check is not an audit: keep the records
             try:
-                out = save_geometry(frames, label, self.dot_grid(), self.origin, viewport)
+                out = save_geometry(frames, label, self.geometry_centres, self.origin, viewport)
             except Exception as exc:
                 out["error"] = f"{type(exc).__name__}: {exc}"
             self.last_result = out
@@ -558,6 +576,8 @@ def save_geometry(frames, label, grid, origin, viewport) -> dict:
     """Median frame of the dot grid + the projected positions and the live calibration's prediction per dot."""
     import cv2
     import numpy as np
+    from src.engine.calibration_refine import identify
+    from src.engine.input.hit_regions import game_to_camera_point
     if len(frames) < 3:
         return {"label": label, "error": f"only {len(frames)} settled frames"}
     board = np.median(np.stack([f.frame_bgr[:, :, 1] for f in frames]), axis=0).astype(np.uint8)
@@ -567,20 +587,17 @@ def save_geometry(frames, label, grid, origin, viewport) -> dict:
     ox, oy = origin
     dots, errs = [], []
     found = _find_dots(board)
-    for x, y in grid:
-        gx, gy = x - ox, y - oy
-        cam = None
+    game_points = [(x - ox, y - oy) for x, y in grid]
+    predicted = []
+    for gx, gy in game_points:
         try:
-            from src.engine.input.hit_regions import game_to_camera_point
             p = game_to_camera_point(gx, gy)
-            cam = None if p is None else [float(p[0]), float(p[1])]
         except Exception:
-            pass
-        obs = None
-        if cam is not None and found:
-            k = min(found, key=lambda q: (q[0] - cam[0]) ** 2 + (q[1] - cam[1]) ** 2)
-            if (k[0] - cam[0]) ** 2 + (k[1] - cam[1]) ** 2 <= 30 ** 2:
-                obs = [round(k[0], 2), round(k[1], 2)]
+            p = None
+        predicted.append(None if p is None else [float(p[0]), float(p[1])])
+    observations = identify(found, predicted, max_distance=30.0)
+    for (gx, gy), cam, point in zip(game_points, predicted, observations):
+        obs = None if point is None else [round(float(v), 2) for v in point]
         back = _camera_to_game(*obs) if obs else None
         err = None if back is None else round(math.hypot(back[0] - gx, back[1] - gy), 3)
         if err is not None:

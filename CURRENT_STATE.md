@@ -1,3 +1,64 @@
+## Projektor, kamera och syntetiska prickgrupper i PANG — 2026-12-06
+
+Spelet öppnade `/dev/video0` och tog emot bilder på 3840 × 2160. På X-display
+`:0` låg spelfönstret på HDMI-0 vid den sparade klientpositionen (2144, 86).
+PANG nådde `live` efter vanlig tangentstart. Under tre sekunder i det läget
+levererade kameran 74 bilder (24,67 bilder/s).
+
+Två körningar visade samma 27 statiska mönster genom spelets `geometryCheck`.
+Varje körning hade 48 prickar, sex tomkontroller och en separat tom referensbild.
+Avstånden inom par och tripplar var 8, 24 och 96 spelpixlar. Planen sparades
+före bildtagningen och kamerakalibreringen var fryst genom båda körningarna.
+Avläsningen sökte över hela kamerans medianbild jämfört med referensen. Först
+efter att observationerna sparats matchades de inom spelytan en-till-en mot
+facit, med en förvald radie på tre spelpixlar.
+
+Efter 16 minuter gjorde spelet en ny ordinarie kalibrering. En tredje serie
+följde samma protokoll på 48 nya positioner med en ny slumpnyckel. Alla sex
+tomkontroller ingick även här. Avläsning och matchningsradie var desamma.
+
+| Optiskt mått i spelytan | Första körningen | Upprepning | Nya positioner efter varmkalibrering |
+|---|---:|---:|---:|
+| Matchade prickar i singlar | 3/3 | 3/3 | 3/3 |
+| Matchade prickar i par | 18/18 | 18/18 | 18/18 |
+| Matchade prickar i tripplar | 26/27 | 26/27 | 27/27 |
+| Extra prickar på mönsterbilder / tomkontroller | 0 / 0 | 0 / 0 | 0 / 0 |
+| Positionsfel för matchade prickar, median / max i spelpixlar | 1,68 / 2,22 | 2,20 / 2,61 | 0,34 / 0,85 |
+
+Samma lodräta trippel med 8 pixlars avstånd gav två matchningar av tre i
+de första två serierna. Den äldre geometrirapporten räknade ett kamerafynd för
+två planerade punkter. `geometryCheck` använder nu kalibreringens befintliga
+regel för entydiga associationer och behåller sin sökradie på 30 kamerapixlar.
+På den sparade bilden lämnade den korrigerade rapporten båda konkurrerande
+associationerna oavgjorda. Den separata avläsningen mot tom referens matchade
+två av tre prickar. Omräkning av de övriga 29 bilderna i första körningen
+gav samma antal som de ursprungliga geometrirapporterna.
+
+Vid riktat omprov efter varmkalibreringen matchades även den tidigare missade
+trippeln 3/3. Den ligger utanför tabellens tredje serie. Ett separat kontrollrutnät
+gav 77/77 direkt efter kalibreringen med medianfel 0,19 och maxfel 0,44 spelpixlar.
+Den varma kalibreringen sparades. Föregående inställningar finns i
+`/data/skjutbana/backups/settings.backup_20261206T131824_38294_auto.json`.
+Efter sista mätbilden växlade skärmuppsättningen och två automatiska
+kalibreringsförsök saknade markörpassning. Den sparade varmkalibreringen låg
+kvar. En skrivskyddad kontroll kl. 21.58 hittade alla 24 markörer och gav
+PASS med maxfel 2,18 kamerapixlar mot toleransen 3. Se
+`return_calibration_check.log` i körkatalogen.
+
+Det tidigare nattfelet i pygame-fixturen är verifierat åtgärdat med
+`physical_render_history_selftest` (27/27). `light_room_selftest` klarade
+16/16 och `board_audit_selftest` 13/13, inklusive tom bild och återanvänt fynd.
+Mätserierna avser statiska projektormönster. Fysisk CO₂-detektion, tidsmässiga
+burstförlopp och slutliga träffbeslut har fortfarande ingen ny acceptansmätning.
+
+Körkatalogen är `/data/skjutbana/evaluation_runs/room_display_check_20261206T130117_irEwwi/`.
+Där finns planer, medianbilder, observationer, testloggar och körskript.
+`verification.json` sammanfattar separata körningar med totalt 768 unika
+bildtidsstämplar. Poängen kan räknas om från repots rot med
+`PYGAME_HIDE_SUPPORT_PROMPT=1 PYTHONPATH=. python3 "$run/display_trials.py" score "$run"`,
+där `run` är körkatalogen. Använd `"$run/repeat"`, `"$run/warm_check"` eller
+`"$run/warm_layout"` som sista argument för respektive serie.
+
 ## Where real-shot accuracy is lost; CO2 impact morphology — 2026-12-04 morning (Claude)
 
 - Live projected test bursts (evaluation_runs/burst_live_20261204, projector on): per-shot engine decisions found

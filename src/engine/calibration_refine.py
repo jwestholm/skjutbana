@@ -69,8 +69,8 @@ def find_dots(green: np.ndarray, min_dark: float = 25.0) -> list[tuple[float, fl
     return out
 
 
-def identify(found, predicted_camera) -> list:
-    """For each predicted dot camera position, the unique observed dot within IDENT_PX (else None)."""
+def identify(found, predicted_camera, max_distance=IDENT_PX) -> list:
+    """Return unique nearest marker observations within the given camera-pixel distance."""
     if not found:
         return [None] * len(predicted_camera)
     f = np.asarray(found, dtype=np.float64)
@@ -81,7 +81,7 @@ def identify(found, predicted_camera) -> list:
             continue
         d = np.hypot(f[:, 0] - p[0], f[:, 1] - p[1])
         k = int(np.argmin(d))
-        picks.append(k if d[k] <= IDENT_PX else None)
+        picks.append(k if d[k] <= max_distance else None)
     counts = {}
     for k in picks:
         if k is not None:

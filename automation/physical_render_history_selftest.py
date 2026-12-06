@@ -225,7 +225,10 @@ class RenderTests(unittest.TestCase):
             registry=S(advance_object_queries=mark('query'))
             adapter=S(call=lambda method,*a:steps.append(method),close=Mock())
             factory=Mock(return_value=adapter)
-            modules={'pygame':S(event=S(get=lambda:[]),display=S(flip=mark('flip')),quit=Mock()),
+            # The installed loop imports the real screensaver module, which reads these
+            # pygame event constants at import time. Keep this stub API-compatible.
+            modules={'pygame':S(KEYDOWN=1,MOUSEBUTTONDOWN=2,MOUSEWHEEL=3,MOUSEMOTION=4,
+                JOYBUTTONDOWN=5,FINGERDOWN=6,event=S(get=lambda:[]),display=S(flip=mark('flip')),quit=Mock()),
                 'config':S(FPS=60),'src.engine.app':S(AUTOMATION_EVENT=10),
                 'src.engine.audio.audio_peak_detector':S(audio_peak_detector=audio),
                 'src.engine.camera.camera_manager':S(camera_manager=camera),

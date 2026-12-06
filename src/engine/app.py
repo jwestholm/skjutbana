@@ -350,6 +350,7 @@ class App:
                 last_peak = 0.0
             command.reply_success({"scene": type(scene).__name__, "game_active": game is not None,
                                    "game": type(game).__name__ if game is not None else None,
+                                   "game_phase": getattr(game, "phase", None),  # read-only test readiness
                                    "seconds_since_shot": round(_t.time() - last_peak, 1) if last_peak else None})
             return
         if command.command == "cameraToGame":
@@ -385,8 +386,9 @@ class App:
                 args = command.args if isinstance(command.args, dict) else {}
                 label = str(args.get("label", "geometry"))
                 # default 13x9 at phase 0.37: positions the 16x12 calibration grid never uses
-                board_audit.check_grid = (int(args.get("nx", 13)), int(args.get("ny", 9)), float(args.get("phase", 0.37)))
-                command.reply_success(board_audit.request(label, viewport=(vw, vh), pattern="dots", origin=(vx, vy)))
+                grid = (int(args.get("nx", 13)), int(args.get("ny", 9)), float(args.get("phase", 0.37)))
+                command.reply_success(board_audit.request(label, viewport=(vw, vh), pattern="dots",
+                                                         origin=(vx, vy), grid=grid, game_points=args.get("points")))
             except Exception as exc:
                 command.reply_error(str(exc))
             return

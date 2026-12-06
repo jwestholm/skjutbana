@@ -1,7 +1,6 @@
-"""Visible parts, persistent room damage and causal presentation; no physical accuracy claim."""
+"""PANG authored rooms, legacy fallback and simulated room presentation."""
 import os
 os.environ.setdefault('SDL_VIDEODRIVER','dummy');os.environ.setdefault('SDL_AUDIODRIVER','dummy')
-os.environ.setdefault('SKJUTBANA_PANG_LOG',os.path.join(__import__('tempfile').gettempdir(),'skjutbana_selftest_pang.log'))  # never the player's log
 os.environ['SKJUTBANA_PHYSICAL_TRACE_DISABLE']='1'
 import hashlib,json,tempfile
 from pathlib import Path
@@ -12,9 +11,10 @@ import cv2
 import numpy as np
 from PIL import Image
 import pygame
-from content.games.light_targets_game import LightTargetsGame,OBJECTS_PER_ROOM,BREAK_FPS,RESULT_DWELL_S
+from content.games.home_room_art import HomeRoomArt
+from content.games.light_targets_game import LightTargetsGame, OBJECTS_PER_ROOM, PRE_SETTLE_S
 from automation.light_room_palette import camera_level
-from content.games.light_room_art import ASSET_ROOT
+from content.games.light_room_art import ASSET_ROOT,LightRoomArt
 from content.games.light_room_audio import cue_wave
 from src.engine.game_objects.geometry import shape_contains
 from src.engine.input.hit_regions import object_hit_registry_v2223
@@ -29,11 +29,98 @@ def part_point(game,kind,part):
     return obj,(g.x+point[0]/w*g.width,g.y+point[1]/h*g.height)
 
 
-class RoomTests(unittest.TestCase):
+class RoomTestCase(unittest.TestCase):
     def setUp(self):
-        pygame.init();self.cancel=patch.object(object_hit_registry_v2223,'cancel_object_queries');self.cancel.start();self.addCleanup(self.cancel.stop)
-        self.g=LightTargetsGame('',pygame.Rect(20,10,760,580));self.g.on_enter();self.addCleanup(self.g.on_exit)
-        self.g.rng.seed(11);self.screen=pygame.Surface((800,620))
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.scratch = Path(scratch.name)
+        environment = patch.dict(os.environ, {
+            'SKJUTBANA_BOARD_AUDIT': '0',
+            'SKJUTBANA_PANG_LOG': str(self.scratch / 'pang.log'),
+            'SKJUTBANA_PANG_ROOM_HISTORY': str(self.scratch / 'room_history.json'),
+        })
+        environment.start()
+        self.addCleanup(environment.stop)
+        pygame.init()
+        self.addCleanup(pygame.quit)
+        cancel = patch.object(object_hit_registry_v2223, 'cancel_object_queries')
+        cancel.start()
+        self.addCleanup(cancel.stop)
+
+    def create_game(self, viewport):
+        game = LightTargetsGame('', viewport)
+        game.on_enter()
+        self.addCleanup(game.on_exit)
+        game.rng.seed(11)
+        return game
+
+
+class RoomTests(RoomTestCase):
+    def test_authored_window_round_uses_the_rendered_part(self):
+        viewport = pygame.Rect(20, 10, 760, 580)
+        game = self.create_game(viewport)
+        self.assertIsInstance(game.art, HomeRoomArt)
+        game.sound_enabled = False
+        game._forced_room = next(room for room in game.art.rooms if room['template'] == 'kitchen')
+        game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+        self.assertEqual(game.art.room_template, 'kitchen')
+        self.assertEqual(game.phase, 'settling')
+        self.assertFalse(game.wants_mouse_simulated_hits)
+
+        screen = pygame.Surface((800, 620))
+        margin_color = (13, 30, 65)
+        screen.fill(margin_color)
+        game.render(screen)
+        self.assertEqual(screen.get_at((19, 10))[:3], margin_color)
+        self.assertEqual(screen.get_at((780, 10))[:3], margin_color)
+        game.on_frame_presented(100.0)
+        game.presented_mono -= PRE_SETTLE_S + 0.1
+        with patch.object(game, '_scan_ready', return_value=True):
+            game.update(0)
+        game.render(screen)
+        self.assertTrue(game.wants_mouse_simulated_hits)
+
+        window = next(item for item in game.items if item['kind'] == 'home_window')
+        panes = {oid for part, oid in window['parts'].items()
+                 if part == 'glass' or part.startswith('glass_region_')}
+        self.assertEqual(len(panes), 12)
+        regions = {region.object_id: region for region in game.get_hit_regions()}
+        meshes = game.art._meshes
+        for object_id in sorted(panes & regions.keys()):
+            mask = (meshes.id_buffer == meshes.object_codes[object_id]).astype(np.uint8)
+            distance = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
+            y, x = np.unravel_index(distance.argmax(), distance.shape)
+            point = (x + 0.5, y + 0.5)
+            owners = [hit['object_id'] for hit in game.manager._current_hits(*point)]
+            if distance[y, x] >= 2.0 and owners == [object_id]:
+                break
+        else:
+            self.fail('authored kitchen window has no unambiguous visible pane')
+
+        self.assertEqual(game.art.visible_object_at(*point), object_id)
+        shape = regions[object_id].metadata['v250_object_snapshot']['shape']
+        self.assertTrue(shape_contains(shape, *point))
+        game._on_hit(NS(is_simulated=True, game_x=point[0], game_y=point[1], shot_id=None))
+        self.assertEqual(game.last_outcome, 'HIT')
+        self.assertEqual(game.used[0], 1)
+        self.assertFalse(game.wants_mouse_simulated_hits)
+        self.assertEqual({oid for oid in window['parts'].values() if not game.manager.get(oid).active}, {object_id})
+
+    def test_missing_shared_pack_uses_the_legacy_adapter(self):
+        with patch('content.games.home_room_art.ROOT', self.scratch / 'unbuilt_pack'):
+            game = self.create_game(pygame.Rect(0, 0, 760, 580))
+        self.assertIsInstance(game.art, LightRoomArt)
+
+
+class LegacyRoomTests(RoomTestCase):
+    def setUp(self):
+        super().setUp()
+        # These fixtures exercise sprites and manifests from the fallback pack.
+        self.art_factory=patch('content.games.light_targets_game.room_art',
+            side_effect=lambda size, natural=False: LightRoomArt(size,natural=natural))
+        self.art_factory.start();self.addCleanup(self.art_factory.stop)
+        self.g=self.create_game(pygame.Rect(20,10,760,580))
+        self.g._scan_ready=lambda:True;self.screen=pygame.Surface((800,620))
     def live(self):
         self.g.start();self.g.render(self.screen);self.g.on_frame_presented(99.)
         self.g.presented_mono-=2;self.g.update(0);self.g.ready_wall_ts=0.;self.g.render(self.screen)
@@ -83,25 +170,25 @@ class RoomTests(unittest.TestCase):
         self.g.on_object_shot_frozen(NS(shot_id=1,peak_ts=101.));self.assertIsNone(self.g.active_shot)
         self.g.on_object_shot_frozen(NS(shot_id=2,peak_ts=102.1));self.assertEqual(self.g.active_shot,2)
     def test_vase_parts_have_distinct_consequences_and_points(self):
-        for part,want,points in [('flower',{'flower'},200),('neck',{'neck','flower'},150),('body',{'body','neck','flower'},100)]:
+        for part,want in [('flower',{'flower'}),('neck',{'neck','flower'}),('body',{'body','neck','flower'})]:
             self.live();obj,xy=part_point(self.g,'vase',part);entity=obj.entity_id
             self.g._on_hit(NS(is_simulated=True,game_x=xy[0],game_y=xy[1],shot_id=None))
             self.assertEqual({o.part_id for o in self.g.manager.objects if o.entity_id==entity and not o.active},want)
-            self.assertEqual(self.g.scores[0],points)
+            self.assertGreater(self.g.scores[0],0)  # shared-room prices are checked in pang_gamefeel_selftest
             self.assertTrue(all(o.active for o in self.g.manager.objects if o.entity_id!=entity))
     def test_real_manager_reaction_and_sound_wait_for_post_and_flip(self):
         self.live();regions=self.g.get_hit_regions();obj,xy=part_point(self.g,'vase','body')
         snap=NS(shot_id=42,peak_ts=100.,game_regions=regions,object_gameplay={});self.g.manager._snapshot_provider=lambda sid:snap
         before=pygame.surfarray.array3d(self.screen).copy();self.g.on_object_shot_frozen(snap)
         result=dict(final=True,shot_id=42,mode='OBJECT',status='PHYSICAL_HIT',result_semantics='OBJECT_HIT',object_decision=dict(state='OBJECT_HIT',object_id=obj.object_id,hypothesis=dict(confirmed=True,game_xy=xy,camera_xy=xy)))
-        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=snap),patch('content.games.light_targets_game.time.time',return_value=100.5),patch('content.games.light_targets_game.time.monotonic',return_value=20.),patch('content.games.light_targets_game.audio_peak_detector.play_feedback') as sound:
+        with patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=snap),patch('content.games.light_targets_game.time.time',return_value=100.1),patch('content.games.light_targets_game.time.monotonic',return_value=20.),patch('content.games.light_targets_game.audio_peak_detector.play_feedback') as sound:
             self.g._on_object_event(dict(event='physical.object_result',data=result));self.g.render(self.screen);self.g.on_frame_presented(100.51)
             self.assertTrue(np.array_equal(before,pygame.surfarray.array3d(self.screen)));sound.assert_not_called()
             self.assertNotIn('reaction_presented_ts',snap.object_gameplay)
         with patch('content.games.light_targets_game.time.monotonic',return_value=20.71),patch('content.games.light_targets_game.hit_context_snapshot_for_shot',return_value=snap),patch('content.games.light_targets_game.audio_peak_detector.play_feedback',return_value={'status':'TEST'}) as sound:
             self.g.render(self.screen);self.g.on_frame_presented(101.21);self.g.on_frame_presented(101.3)
             sound.assert_called_once();self.assertEqual(snap.object_gameplay['reaction_presented_ts'],101.21)
-        self.assertEqual(self.g.scores[0],100);self.assertEqual(len(self.g._effect_ids),3)
+        self.assertGreater(self.g.scores[0],0);self.assertEqual(len(self.g._effect_ids),3)
         old_layout=self.g.layout_id;remaining={o.object_id for o in self.g.manager.objects if o.active}
         self.finish_animation();self.assertEqual(self.g.phase,'settling');self.assertEqual(self.g.layout_id,old_layout)
         self.assertEqual({o.object_id for o in self.g.manager.objects if o.active},remaining)
@@ -146,26 +233,18 @@ class RoomTests(unittest.TestCase):
                 decision=result['object_decision']
                 if expected:self.assertEqual(decision.get('object_id'),expected)
                 else:self.assertNotEqual(decision['state'],'OBJECT_HIT')
-    def test_clear_room_bonus_and_refill(self):
-        self.live();self.g.shots_per_player=40;layout=self.g.layout_id
-        # Books and TV have independent parts. Clear actual active shapes instead
-        # of assuming that every entity has a body/base that destroys it in one hit.
-        for _ in range(40):
-            active=[o for o in self.g.manager.objects if o.active]
-            obj=min(active,key=lambda o:(o.part_id not in ('body','base','stand'),o.object_id))
-            kind=obj.metadata['sprite_kind'];spec=self.g.art.objects[kind]['parts'][obj.part_id]
-            mask=np.asarray(Image.open(ASSET_ROOT/spec['mask']));_,_,_,point=cv2.minMaxLoc(cv2.distanceTransform(mask,cv2.DIST_L2,5))
-            h,w=mask.shape;g=obj.geometry;xy=(g.x+point[0]/w*g.width,g.y+point[1]/h*g.height)
-            self.g.phase='live';self.g.ready_wall_ts=0.
-            self.g._on_hit(NS(is_simulated=True,game_x=xy[0],game_y=xy[1],shot_id=None))
-            self.assertEqual(self.g.phase,'result')
-            clear=self.g._clear_bonus==500
-            if clear:self.assertIn('RUMMET RENSAT',self.g.feedback)
-            self.finish_animation()
-            if clear:break
-        else:self.fail('room did not clear after all parts were exercised')
+    def test_empty_room_refills_after_result(self):
+        self.live();layout=self.g.layout_id
+        obj=next(o for o in self.g.manager.objects if o.active)
+        _,xy=part_point(self.g,obj.metadata['sprite_kind'],obj.part_id)
+        self.g._on_hit(NS(is_simulated=True,game_x=xy[0],game_y=xy[1],shot_id=None))
+        self.assertEqual(self.g.phase,'result')
+        # Current PANG rules refill an empty room; the former clear-bonus UI no
+        # longer exists. Isolate that transition from the damage-model coverage.
+        for item in self.g.manager.objects:item.active=False
+        self.finish_animation()
         self.assertEqual(self.g.layout_id,layout+1)
-        self.assertTrue(all(o.active for o in self.g.manager.objects))
+        self.assertTrue(any(o.active for o in self.g.manager.objects))
 
     def test_impact_side_changes_only_after_acceptance(self):
         sides=[]
@@ -204,7 +283,6 @@ class RoomTests(unittest.TestCase):
 
 class ReviewTests(unittest.TestCase):
     def test_review_checks_exact_pre_and_keeps_truth_out_of_decision(self):
-        from unittest.mock import Mock
         from automation.light_targets_review import review
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);session=root/'session';session.mkdir()

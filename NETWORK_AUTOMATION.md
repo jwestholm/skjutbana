@@ -228,6 +228,23 @@ send_command("setWindowPos", {"x": 2130, "y": 50})
 
 Fönster-wrappern från `pygame._sdl2.video.Window.from_display_module()` ska skapas **en gång** och återanvändas. Att skapa nya wrappers vid varje command har tidigare gett instabilitet/segfault.
 
+### `geometryCheck`
+
+Kommandot visar mörka kalibreringsprickar i spelfönstret och sparar kamerans
+medianbild och mappningsfel i spelpixlar. Utelämna `points` för det vanliga
+rutnätet. En lista anger heltalspixlar från spelytans övre vänstra hörn.
+En tom lista visar samma ljusa bakgrund som gruppen, vilket ger en tomkontroll.
+
+```python
+send_command("geometryCheck", {"label": "pair", "points": [[240, 180], [264, 180]]})
+# Vänta tills boardAuditResult visar idle och rätt resultatkatalog före nästa bild.
+send_command("geometryCheck", {"label": "blank", "points": []})
+```
+
+`geometry.json` rapporterar entydigt matchade observationer. Om två planerade
+punkter har samma kamerafynd som närmaste granne lämnas båda oavgjorda.
+Använd den sparade bilden `board_g.png` för att också räkna oväntade prickar.
+
 ### `startAITraining`
 
 Skapar en ny `AutomationAITrainingScene`, väljer bakgrund och går in i scenen. Den startar scenens normala auto-kalibrering.

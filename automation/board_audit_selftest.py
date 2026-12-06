@@ -130,8 +130,71 @@ def test_exact_shape_excludes_aabb_corner():
     assert holes[0]["verdict"] == "possible_missed_hit" and holes[0]["inside_targets"][0]["exact_shape"] is True
 
 
+def test_geometry_patterns_keep_blanks_origin_and_accepted_request():
+    from unittest.mock import patch
+    import pygame
+
+    audit = ba.BoardAudit()
+    options = dict(viewport=(60, 40), origin=(7, 9), pattern="dots")
+    points = [[12, 14], [25, 16]]
+    screen = pygame.Surface((80, 60))
+    with patch.object(ba, "_unresolved_shot", return_value=None), patch.object(ba, "_last_peak_ts", return_value=0):
+        assert audit.request("pair", game_points=points, **options)["started"]
+        points[0][0] = 4
+        assert not audit.request("overlap", grid=(1, 1, 0.5), **options)["started"]
+        with patch.object(audit, "_collect"):
+            audit.render(screen)
+        expected = ((19, 23), (32, 25))
+        assert all(screen.get_at(p)[:3] == (8, 8, 8) for p in expected)
+        assert screen.get_at((11, 23))[:3] == ba.WHITE
+        with patch.object(ba, "save_geometry", return_value={}) as save:
+            audit._process([], [], "pair", options["viewport"])
+        assert save.call_args.args[2] == expected
+
+        assert audit.request("blank", game_points=[], **options)["started"]
+        with patch.object(audit, "_collect"):
+            audit.render(screen)
+        assert np.all(pygame.surfarray.array3d(screen) == ba.WHITE)
+        with patch.object(ba, "save_geometry", return_value={}):
+            audit._process([], [], "blank", options["viewport"])
+
+        for invalid in ([[60, 0]], [[0, -1]], [[0.5, 0]], [1], "pixels"):
+            with np.testing.assert_raises(ValueError):
+                audit.request("invalid", game_points=invalid, **options)
+            assert audit.state == "idle"
+        audit.check_grid = (2, 1, 0.5)  # Existing Dart caller
+        assert audit.request("grid", **options)["started"]
+        assert audit.geometry_centres == ((25, 29), (49, 29))
+
+
+def test_geometry_report_rejects_reused_observation():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    import cv2
+
+    image = np.full((120, 250, 3), 235, np.uint8)
+    for point in [(31, 56), (166, 76)]:
+        cv2.circle(image, point, 3, (8, 8, 8), -1)
+    frames = [SimpleNamespace(frame_bgr=image, timestamp=t) for t in (1, 2, 3)]
+    grid = [(30, 56), (34, 56), (138, 76), (230, 40)]
+    with TemporaryDirectory() as tmp, patch.object(ba, "ROOT", Path(tmp) / "audits"), \
+            patch("src.engine.input.hit_regions.game_to_camera_point", side_effect=lambda x, y: (x, y)), \
+            patch.object(ba, "_camera_to_game", side_effect=lambda x, y: (x, y)):
+        report = ba.save_geometry(frames, "geometry", grid, (0, 0), (250, 120))
+    assert report["summary"]["observed"] == 1
+    assert [r["observed_camera_xy"] for r in report["dots"]] == [None, None, [166, 76], None]
+
+
 def main():
-    tests = [test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts, test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole, test_dense_delivery_duplicates_and_blocking, test_hit_attribution_by_shot_id, test_exact_shape_excludes_aabb_corner]
+    tests = [
+        test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts,
+        test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole,
+        test_dense_delivery_duplicates_and_blocking, test_hit_attribution_by_shot_id,
+        test_exact_shape_excludes_aabb_corner,
+        test_geometry_patterns_keep_blanks_origin_and_accepted_request, test_geometry_report_rejects_reused_observation,
+    ]
     for t in tests:
         t()
         print("ok", t.__name__)
