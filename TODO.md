@@ -3,6 +3,27 @@
 Ideas and investigations that are not built yet.
 Status: **undersökt** = researched, nothing built; **idé** = only written down.
 
+## Prestanda i PANG, video och menyer (undersökt 2026-12-07)
+
+Instansens samlade fynd, teststatus och Git-committar finns i [överlämningen till Claude inför kl. 03](CLAUDE_HANDOFF_2026-12-07.md).
+
+Prioriterade uppgifter från lokala försök med SDL:s testdrivrutin och utan kamera.
+
+- [ ] **1. Korta PANG:s laddtid vid återbesök.** Sju spelstarter tog 3,74 s i median före introt, varav 3,53 s gick till rumsgrafik och kataloger. I ett separat försök sjönk tiden för att ladda rumsgrafiken från 3,68 till 1,96 s när den redan tolkade katalogen återanvändes. Alla 162 objektdefinitioner och bakgrundsbilden var identiska. Återanvänd katalogen så länge innehållspaketen är oförändrade. Verifiera omladdning efter en paketändring och mät första starten separat.
+- [ ] **2. Återanvänd senast skalade videobild.** Skala om när filmen ger en ny bild eller när visningsstorleken ändras. I försöket med en film på 30 bilder/s minskade antalet skalningar från 239 till 120 under 240 renderingsvarv. Genomsnittlig rittid gick från 2,22 till 1,23 ms under uppspelning och från 2,34 till 0,25 ms under paus. Bildföljden var pixelidentisk även vid zoom och panorering.
+- [ ] **3. Återanvänd menybilden mellan inmatningar.** För två stillastående menyval kostade full omritning 0,92 ms per bildruta i median. Att visa den färdigritade bilden kostade 0,07 ms. Kontrollera att ny markering, rullning och mappbyte uppdaterar bilden direkt.
+
+[Mätresultat](/data/skjutbana/evaluation_runs/ui_prestanda_20261207T074442_PPYJCg/summary.json) · [Detaljerad startprofil för PANG](/data/skjutbana/evaluation_runs/ui_prestanda_20261207T074442_PPYJCg/entry_profile.txt)
+
+### Uppföljning om första spelstarten och försenade videobilder
+
+- [ ] **Korta även första öppningen av PANG.** I 16 försök (fyra nya processer per variant) tog det i median 3,82 s att öppna spelet och rita introt efter att Python-modulerna och SDL hade laddats. Att lösa resurssökvägar direkt vid JSON-inläsningen gav 3,14 s. Att använda `copy.deepcopy` för spelens egna objektdefinitioner gav ensamt 3,61 s. Tillsammans gav ändringarna 2,91 s och sänkte processens högsta minnesanvändning fram till introt från 371 till 330 MiB. Hela katalogen, de 162 egna definitionerna och introbilden matchade i alla försök. Nästlade listor och uppslagstabeller var separata kopior. Operativsystemets filcache tömdes inte.
+- [ ] **Minska arbetet när videospelaren läser ikapp.** Behåll avkodningen och femrutorsgränsen. Om flera källbilder hinns med under en uppdatering räcker det att konvertera den sista till en Pygame-bild. I två medföljande filmer sjönk mediantiden för en sådan femrutorsuppdatering från 29,7 till 15,7–15,8 ms. En vanlig enrutorsuppdatering tog cirka 9,8 ms i båda varianterna. Bildinnehåll, uppspelningsposition och beteende vid paus och filmslut stämde överens i samtliga jämförelser.
+
+Vid uppspelning av båda hela filmerna med ordinarie videoscen, 60 Hz som mål och SDL:s testdrivrutin lästes flera källbilder i bara 1 av 2 254 uppdateringar. Det var två källbilder. Prioritera därför återanvändning av den skalade bilden för vanlig uppspelning. Mät hur ofta spelaren hamnar efter under verklig belastning innan arbetet med att läsa ikapp prioriteras.
+
+[Fördjupade mätresultat](/data/skjutbana/evaluation_runs/ui_fordjupning_20261207T075453_9vJSyz/summary.json) · [Två hela filmer i vanlig uppspelningstakt](/data/skjutbana/evaluation_runs/ui_fordjupning_20261207T075453_9vJSyz/paced_summary.json)
+
 ## Salvor: snabba skott och två skyttar (Jimmy 2026-12-04; offline klart, livekoppling kvar)
 
 Jimmy har CO2 AR15 och två CO2 Glock (dubbelskott, 3-5 snabba skott i följd) och två skyttar kan skjuta
@@ -28,6 +49,18 @@ registrera 3 skott:
       statiskt spel (Range eller Kompetensprov), på färskt papper: 5 enkelskott, 5 dubbelskott, 3 serier om 3-5,
       några tomt-magasin-klick och några avsiktliga bom. Tavelfoto före/efter (board audit). Efteråt jämför jag
       [BURST-SHADOW] och weak_core_screen mot tavelfotot (inga trösklar justeras på den datan).
+- [x] Återupptagen objektspelsmätning 2026-12-04: sparad D-körning gav 15/16 testprickar
+      men 16 falska på dubbelskott och 7 falska på ljudkontroller. Antalsveto ensamt behåller 7/16,
+      rörelseveto ensamt 6/16; båda tillsammans 0/16. Inga trösklar ändrade och ingen poängkoppling.
+      Objektutökningen testaktiveras separat med SKJUTBANA_BURST_OBJECT_SHADOW=1; generella
+      skuggans befintliga standard ändras inte. Se docs/BURST_OBJECT_TAKEOVER_2026-12-04.md.
+- [x] Ny liveverifiering med svart bakgrund 2026-12-04: nio spel, sex salvospel,
+      separat redo-kontrollerat PANG-pass och riktat Skyttegravspass. Se
+      docs/LIVE_GAMES_BURSTS_BLACK_2026-12-04.md. Prickar via kameran, inte pappershål;
+      reaktiva spel har kvar falska salvokandidater. Inga nya poängvägar aktiverade.
+- [ ] Objektspel: bevisad oförändrad bild genom hela salvfönstret innan något kan ge poäng.
+      Räkneveto är bara ett veto; gör inte rörliga kandidater till hål. Verifiera faktiskt skottavstånd
+      från tidsstämplar: synkrona testShot-anrop kan fördröja tredje skottet >1 s.
 - [ ] Livekoppling (design_r2.md + Codex-granskning): registret äger salvan (ägare/medlemmar, tidsstämpelregel),
       publicerar oordnade hål via physical.burst_result + game.on_burst_result; spelet deklarerar
       burst_shots och regler (Skyttegraven: >= 1 träff på fienden räcker). Av som standard; testShot-salvor live.
@@ -36,6 +69,13 @@ registrera 3 skott:
 
 ## CO2: ny facitsession för svag-kärna-skuggan (Codex 2026-12-04)
 
+- [x] Generell fysisk regression (vapentyp okänd): 80 exakt placerade facit från
+      arkiverad, uppdaterad gruppstegsbild. Kandidatreplay 0,09: 46/54 riktiga
+      objektträffar; 0,03: 48/54; 0 falska på 28 verifierade bomlägen. Tre äldre
+      luftgevärsrundor oförändrade 0,09→0,03 (24 rätt, 2 koordinatfel, 2 osäkra).
+      Alla skott är isolerade, så detta ger inget burstfacit. Endast offline;
+      ingen grind ändrad. Resultat under /data/skjutbana/evaluation_runs/
+      real_rounds_generic_livegate_20261204_codex_fast_v2/.
 - [ ] Ny CO2-session med eget facit (inte samma data som valde trösklarna): riktiga träffar, riktiga bom,
       tomt magasin (kontroller), svaga rivor, flera skott i samma hål / tätt. Spara arken (genomlysning + släpljus).
       Appen loggar redan `weak_core_screen` i [OBJECT-RESCUE-SHADOW] (s >= 19, ratio >= 1,3, kärna >= 0,03).
@@ -380,3 +420,71 @@ Byggpaket till Codex: `codex_voice_build.md` i Claudes scratchpad.
 - Dart: pubbakgrund.
 - Dart: spelläget "Följa John".
 - Dart: datorspelaren kan få en "smart" nivå som siktar optimalt för sin spridning (Tibshirani m.fl.) i stället för alltid på T20.
+
+## F9 och riktiga kulhål — verifierat 2026-12-04
+
+- [x] Flera F9 i samma appsession sparar separata bilder. Gårdagens PANG: sex rundfoton,
+      28 upptäckta kandidathål, 17 aktuella säkra skottetiketter; fem manuella bilder efter
+      automatiska rundbilder gav inga ytterligare nya hål. Ingen sessionsbegränsning.
+- [x] F9 under skyddad mätning väntar nu i stället för att tappas. Automatisk rundbild har
+      företräde. Live före/efter och 11/11 board-audit-selftests verifierade.
+- [ ] Granska de ännu omärkta kandidaterna; publicera en tydlig skillnad mellan fotade hål,
+      säkra skottetiketter och senaste nattliga modellunderlag. Inga påhittade etiketter.
+- [x] Reproducerbar spellayout med `SKJUTBANA_SEED`: burkar, ballonger, snögubbar,
+      darttavla och fysisk fångsttavla använder nu namngivna motorströmmar. Den äldre
+      ABBA-mätningen hade olika layouter; kör om med fast frö innan nya on/off-jämförelser.
+- [ ] Kontrollerad mörk testyta och kvalificerad historisk 3D-aim krävs för återstående
+      kontrast-/synkfrågor. Pilot/avbrutna fall får inte räknas som godkänd verifiering.
+
+Se docs/F9_REAL_HOLES_2026-12-04.md och docs/CAMERA_INVESTIGATIONS_2026-12-04.md.
+
+## Burstregel och CO2-evidens — Jimmy 2026-12-04
+
+- [ ] Koppla in spelets `burst_hit_policy` när gameplay får burstresultat:
+      `all_shots` för ballonger, PANG, Shoot Don't Shoot/gisslan och AK-provet;
+      `stop_after_target_hit` för Skyttegrav och framtida Wild Gunman. Skyttegrav
+      får fortsätta leta efter props på bommar om spelregeln kräver det. Alla råa
+      skott-ID:n/tider sparas oavsett policy. Skuggbursten är ännu inte kopplad till
+      spelutfall, så ROADMAP beskriver målregeln, inte en fungerande inställning än.
+- [x] Fasta weak_core-screen-resultat: 4→7 korrekta historiska CO2-enkelskott av 13,
+      0 nya förslag i 56 färska skuggutvärderingar av null-/reaktionskontroller (31/35
+      försök hade täckning). Historiska fall användes under tidigare utforskning.
+- [x] Kalibrerad live-projektorcontrast: 5 svaga singlar föreslogs där ordinarie väg
+      missade; samtliga fem mappades inom 0,91 spelpixlar från begärd punkt. Det är
+      projekterade provmärken, inte CO2-hål; ingen träffregel eller tröskel ändrades.
+- [x] Fryst burst-omspelning från råa kamerarutor: baslinjen reproducerades exakt i
+      6/6 grupper. Kandidaten (s>=19, kärna>=0,03, övriga grindar oförändrade) gav
+      9/9 svaga projicerade märken i tre positiva grupper och 0 hål i tre gamla-märkens
+      kontrollgrupper. Detta är inte fysisk CO2-validering och är inte inkopplat live.
+- [x] Kandidatpool-/polaritetsdiagnos på de två historiska CO2-sessionerna hittade
+      fler märkta positioner, men den breda mörk/ljus-kombinationen gav 13 kandidater
+      i tre projicerade gammelmärkes-kontroller. Förkastad; inget ändrat i livegrindar.
+      Källa: `co2_burst_join070_Aonly_20261204_v2/`.
+- [x] Datainventering: bara 22 kamera-XY-etiketter har uttrycklig CO2 AR15-tagg; 28
+      ytterligare board-capture-etiketter och 80 `real_rounds`-rader saknar vapentagg
+      och kan inte bli CO2-facit. Samtliga 80 har matchande rå kamerastream och kan
+      användas som vapengenerell fysisk regression. Oberoende fysisk CO2-holdout saknas.
+- [ ] Fysisk CO2-serie med nya hål, enkelskott, dubbelskott/salvor, tomma kontroller,
+      före/efter-foton och stabil bildgeometri. Håll diagnostisk återutvärdering,
+      livekedja och fysisk validering åtskilda. Ingen generell tröskelsänkning.
+
+Se docs/CO2_BURST_EVIDENCE_2026-12-04.md och rapporterna i
+`/data/skjutbana/evaluation_runs/co2_evidence_followup_20261204/`.
+
+## Projektor: burst frontier och shadowkostnad — 2026-12-04
+
+- [x] Fryst kandidat uppspelad från fyra spatiala kontrastpass. En fast position gav
+      43/43 projicerade märken vid kontrast >=0,20; över åtta positioner varierade
+      utfallet (A35 union 15/24, 25/48 på upprepning, 22/24 vid 0,30 och 23/24
+      vid 0,40). Noll förslag i 39 gamla-märken/ljudkontroller, noll felpositioner.
+      Första .40-körningen hade överlappande markeringar och är sparad men ogiltig;
+      den korrigerade körningen har tre punkter per salva. Baslinjen reproducerades
+      från kamerarutorna. Bara projektion, inte fysiska kulhål.
+- [x] Shadowkostnad mätt ABBA på/av/av/på i `range_target_game`: kamera 24,8–25,0 fps,
+      max gap 85,6–90,3 ms under tre projicerade skott, noll tappade inspelningsrutor.
+      Inga belägg för att skuggan orsakar hacken i denna korta mätning.
+- [ ] Separera uppstartskalibreringens 7,6–9,0 s `pre_step`-stopp från de efterföljande
+      1,9–2,2 s `HitScanner`-inläsningsstoppen; undersök kamerabacklogg efter uppstart.
+- [ ] Upprepa spatial kontrastpass och samla fysiska hål före eventuell ändring av grindar.
+
+Se docs/PROJECTOR_BURST_FRONTIER_2026-12-04.md.

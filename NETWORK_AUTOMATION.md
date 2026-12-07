@@ -329,9 +329,9 @@ Logiskt flöde:
 
 ## Hur ett nytt command ska läggas till
 
-Exempel framtida `mouseClick`:
+För en ny typ av inmatning gäller följande steg.
 
-1. Definiera extern syntax, t.ex. `send_command("mouseClick", [x, y, button])`.
+1. Definiera den externa syntaxen.
 2. Lägg command-dispatch i `App._handle_automation_event()`.
 3. Validera args i en separat handler.
 4. Utför Pygame-operationen i huvudtråden.
@@ -365,7 +365,9 @@ Tills detta är implementerat ska framtida AI **inte anta att all vanlig console
 - Inga event lagras/replayas.
 - Ingen backpressure/persistence för långsamma subscribers utöver OS/socket-buffert och intern queue.
 - Command protocol har ingen request-ID/correlation-ID ännu; varje `send_command()` använder egen anslutning så svaret är implicit kopplat till just det commandet.
-- Ingen generell mouse input ännu.
+- `send_command("mouseClick", {"x": 400, "y": 300})` köar ett vänsterklick
+  i spelfönstrets klientpixlar. Svaret bekräftar köningen. Spelets eget resultat
+  visar hur scenen behandlade klicket. Systempekaren flyttas inte.
 - Ingen generell console/log broadcast ännu.
 
 ## Avsedd framtida riktning

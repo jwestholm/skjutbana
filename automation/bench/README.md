@@ -35,6 +35,10 @@ from median 3.4 mm / max 12.2 mm (homography) to 1.4 mm / 4.4 mm (with lens mode
 
 The game window must not be running (one process owns the camera).
 
+In read-only mode, `calibration-check` exits successfully when the saved
+mapping passes the projected marker check. With `--save`, success means a
+fresh mapping was saved. Run the read-only check again to validate it.
+
 ## Record a session that can be replayed forever
 
 ```bash

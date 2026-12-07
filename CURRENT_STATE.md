@@ -1,3 +1,57 @@
+## Projektorbilder, färger, svep och PANG:s lägesbyte, 6–7 december 2026
+
+Tre serier använde projektorn på HDMI-0 och kameran på `/dev/video0`.
+Köket och vardagsrummet visades som fotografier. Fem pastellfärger, belysta
+former, ljuscirklar, ett lodrätt rastersvep och en växande ring renderades
+med spelets bild- och ljusfunktioner. Ljuset på formerna provades med två
+syntetiska silhuetter. PANG:s rumsläge provades separat i själva spelet.
+
+| Kameramätning | Kök, kväll | Vardagsrum, kväll | Kök, morgon |
+|---|---:|---:|---:|
+| Rätt bildvariant i slumpad ordning | 18/18 | 18/18 | 18/18 |
+| Lodräta svep med rätt tidsordning | 2/2 | 2/2 | 2/2 |
+| Ringsvep med rätt tidsordning | 2/2 | 2/2 | 2/2 |
+| Stillakontroller under gränsen | 2/2 | 2/2 | 2/2 |
+| Distinkta kamerabilder inklusive referenser | 429 | 435 | 426 |
+
+Planen sparades före bildvisningen. Varje statisk observation var medianen av
+fem nya kamerabilder efter minst 450 ms. Avläsningen jämförde färgvärden i
+48 × 36 bildpunkter med nio separata referensbilder. För svepen kontrollerades
+när ljusstyrkan ändrades i tre förvalda zoner. Ett aktivt svep måste synas i
+alla tre zoner i rätt ordningsföljd. En stillakontroll måste ligga under tre
+intensitetssteg i samtliga zoner. Offlineomräkning gav identiska rapporter.
+Även med föregående kvälls frysta köksreferenser klassades morgonens 18
+visningar rätt. Dessa försök mäter presentation och optisk geometri.
+Det saknas oberoende fysiskt facit för CO₂-träffar och burst i dessa serier.
+
+Kalibreringskontrollen såg 24 markörer vid alla fyra mätningar. Maxfelet på
+kvällen var 4,99 kamerapixlar före spelets ordinarie omkalibrering och 1,44
+efteråt. På morgonen var motsvarande värden 16,88 och 1,21. Gränsen var
+3 kamerapixlar. `automation.bench calibration-check` returnerar nu felkod
+när den sparade mappningen underkänns i läsläge. Operatören bekräftade den
+7 december att trycket på projektorns strömknapp flyttar projektorn lite vid
+av- och påslag. Programmet kalibrerar vid varje vanlig start med projektorn
+ansluten. Vid spelstart skiljer sig beteendet åt. Oändlig skyttegrav begär
+en ny gemensam kalibrering före 3D-start. Dart har som standard en lokal
+prickkontroll vid matchstart. I PANG-körningen följdes programkalibreringen
+av en ljusreferens när rummet startade.
+Startkalibreringen sparade föregående inställningar
+i `/data/skjutbana/backups/settings.backup_20261207T072230_85057_auto.json`.
+
+PANG gav väntat utfall i 6/6 förplanerade fall med simulerade musklick,
+inklusive två tysta kontroller. När snabb inmatning fortsatte under
+resultatanimationen räknades bara första klicket. I det separata provet av
+arbetsrummet (`study_home`) avvisade motorn ljusmasken som för stor. Tidigare
+stod spelet kvar i `settling` efter 55 s. Nu visades felmeddelandet på
+projektorn efter 1,81 s i omprovet. G återförde spelet till startmenyn och
+Enter startade en vanlig runda. Kamerabilden bekräftar meddelandet på duken.
+
+Råunderlag, facit, kamerabilder, omräkningar och loggar ligger i
+`/data/skjutbana/evaluation_runs/presentation_sequence_20261206T223129_kiFJ5Y`.
+Med spelet stängt kan bildserien upprepas med
+`python3 -m automation.projected_presentation_check NY_KATALOG --backdrop kitchen --seed 20261207`.
+Använd `--replay BEFINTLIG_KATALOG` för att räkna om en sparad serie.
+
 ## Projektor, kamera och syntetiska prickgrupper i PANG — 2026-12-06
 
 Spelet öppnade `/dev/video0` och tog emot bilder på 3840 × 2160. På X-display
@@ -58,6 +112,275 @@ bildtidsstämplar. Poängen kan räknas om från repots rot med
 `PYGAME_HIDE_SUPPORT_PROMPT=1 PYTHONPATH=. python3 "$run/display_trials.py" score "$run"`,
 där `run` är körkatalogen. Använd `"$run/repeat"`, `"$run/warm_check"` eller
 `"$run/warm_layout"` som sista argument för respektive serie.
+
+## Authored PANG room selftest and saved capture — 2026-12-04
+
+`python3 -m automation.light_room_selftest` passes 16 checks. The suite now
+opens the authored kitchen through the normal game entry, renders it into an
+offset viewport, and checks that a simulated input at a visible pane damages
+only that glass region. It also checks factory fallback when the shared pack
+is missing. The existing legacy room checks use temporary history and log files.
+
+The recorded CO₂ round is preserved under
+`/data/skjutbana/backups/co2_ar15_round_20261204T215700/`, with 750 indexed camera
+frames, 35,451 indexed audio blocks, the application log, three camera photos,
+two F9 audits and a SHA-256 manifest. The operator reported 11 projectiles in
+five groups. The runtime logged 28 acoustic events and zero awarded hits.
+Twenty events had too few qualifying reference frames, while the other eight
+had no accepted change or remained unresolved. The F9 baseline surfaced five
+unconfirmed marks. Their correspondence to the reported projectiles is unknown,
+so this round does not provide a measured detection rate.
+
+The room suite was rerun on 2026-12-06 against the current authored/shared room
+system: `python3 -m automation.light_room_selftest` passed 16/16. Burst shadow
+selftest passed 17/17. A new read-only BGR local-change probe measured 18/22
+labelled CO2 AR15 shot rows with >=3 local-darkening levels in at least one
+channel and 0/78 selected no-impact control points. This is same-session
+exploration, not detector recall or a false-positive rate; POST windows can
+include subsequent impacts and four CO2 rows remained below the signal level.
+The JSON replay was byte-identical on repetition and hashes the compressed
+camera files, frame indices, session metadata and labels. Probe selftest passed
+3/3. No detector or gameplay gate changed. See
+`docs/CO2_BURST_EVIDENCE_2026-12-04.md` and
+`automation/co2_channel_signal_probe.py`.
+
+The companion archive `co2_ar15_round_20261204T215700_capture_check/` under
+`/data/skjutbana/backups/` contains the preflight photograph and a three-column
+comparison of all five F9 candidates. Two locations show a new persistent dark
+mark. Two crops overlap the same diffuse change. The fifth mark was already
+visible before the series. All 63 frame references recorded by the burst
+analysis match archived camera timestamps within 1 ms. The operator log marks
+only the start of the session and sequence, so the five groups have no
+independent per-group labels in this recording.
+
+## Game audit and CO2 follow-up — 2026-12-04
+
+No detector scoring/defaults changed. A half-size, lower-gain stamp profile was
+added to the projector test tool. Live-path-equivalent replay found 10/15 proxy
+marks and 8/12 measured AR15 projected marks within 6 camera px, with several
+unmatched/missing outputs; neither run used real paper impacts. Paired H11
+synthetic runs were directionally worse on measured AR15 stamps (7/18 -> 4/18)
+and air-rifle stamps (6/18 -> 1/18), with limited sample sizes; H11 remains
+unpromoted. Existing real AR15 burst replay reproduced 4 correct plus 1
+ambiguous extra candidate. Weak-core remains diagnostic-only pending independent
+physical validation.
+
+Game review fixed clipped menu descriptions by reducing preview size and wired
+`SKJUTBANA_SEED` into can, balloon, snowmen, dart and capture-target random
+streams. PANG’s stale selftest expectations were updated to reflect authored
+room bounds/prop counts and UNKNOWN retry semantics; gameplay code was unchanged
+there. The menu, PANG, snowmen, dart, trench hit, RNG and optical-profile checks
+passed. Kompetensprov physical (16), object-readiness (43) and legacy light-room
+(14) selftests also pass. The light-room suite now selects its intended legacy art
+adapter and stubs the live scan-ready gate; current shared room behavior remains
+covered by PANG tests. Details and preserved evaluation paths: see
+docs/GAME_REVIEW_AND_CO2_FOLLOWUP_2026-12-04.md. No commit was made.
+
+## CO2 burst threshold / window probe — 2026-12-04
+
+Read-only exact-frame replay of two operator/photo-labelled 18 Nov AR15 sessions
+tested core floor .03 alone, signal floor 19 alone, and their combination. With
+the default 1.0s join window, the first recording evaluated five groups covering
+7 of 15 labelled positions: all variants matched 4/7, with one candidate 19px
+from a label already noted as possibly the same physical hole and three misses.
+The second recording contributed one clean empty-mag control but no labelled
+impacts inside an evaluated multi-member group.
+
+Added a default-off `BurstShadow(allow_a_only_close=True)` experiment and replayed
+with JOIN_S=.70 and opt-in A35-only close. It evaluated windows covering 10 of
+15 labelled positions. Baseline matched 4/10; lowering only `min_core` to .03
+matched 5/10, and the combined lower-core/higher-signal setting also matched
+5/10. Raising only `min_s` to 19 stayed at 4/10. Each setting had one ambiguous
+extra candidate and the lower-core variants missed five positions. The extra
+match is a candidate with `core=.097` in three-peak group 16–18, just below the
+production `.09` floor. The separate
+recording again had a clean empty-mag control but no labelled impacts inside a
+multi-member group. This is a small exploratory gain, not enough to promote the
+threshold or grouping change: labels are operator/photo-derived, and the extra
+candidate remains unresolved. Weak/overlapping dark cores and bright-only changes
+need separate evidence work. No live detection or scoring defaults changed.
+Selftest: burst shadow 17 passed. See docs/CO2_BURST_EVIDENCE_2026-12-04.md and
+raw report/hash inputs under `/data/skjutbana/evaluation_runs/co2_burst_probe_20261204_v2/`
+and `co2_burst_join070_Aonly_20261204_v2/`.
+
+## CO2 burst candidate pool / pair support diagnostic — 2026-12-04
+
+Read-only exact-frame diagnostic found two further recoverable weak marks in the
+12/13 group: one dense candidate at rank 120 (`s=10.649`, core `.0493`) with 8/9
+PRE/POST pairs passing at core `.03`, and one at rank 1 (`s=14.761`, core
+`.0384`) with only 5/9 pairs passing. The 14/15 group’s nearest candidate was
+rank 367 with weak score `8.668`, core `.0169`, bipolar `4.285`.
+
+An offline 2×2×2×2 ablation followed by a pair-support sweep matched 7/10 labeled
+positions at `top_n=128`, `min_s=10`, `min_core=.03`, and 5/9 pair support;
+baseline matched 4/10. Both retained one ambiguous extra, and three misses
+remain. No candidate appeared in the three evaluated groups without XY labels.
+PRE/POST image crops were reviewed and saved with the reports. This is
+operator/photo-labelled exploratory evidence, not independent/held-out truth;
+no production threshold or score behavior changed. See the candidate pool and
+pair sweep JSON, scripts, hashes, and contact sheets in
+`/data/skjutbana/evaluation_runs/co2_burst_join070_Aonly_20261204_v2/`.
+
+A polarity-swapped probe found one bright-change candidate in group 14/15, 4.1
+camera px from an operator/photo label. Unioning it with dark candidates yielded
+8/10 matched positions, 1 ambiguous extra, and 2 misses, with no proposals in
+three no-coordinate groups. The crop shows only a weak positive change. This
+reuses the same small labelled data and loose gates, so it remains an offline
+candidate direction; no production code/gates changed. See
+`bright_polarity_probe.json`, `fused_dark_bright_candidate_union.json`, and
+`bright_group14_15_review.png` in that evaluation directory.
+
+Negative-control regression rejected that loose union: exact replay on three
+weak projected triples yielded 9/9 matched marks plus 11 extra candidates; the
+three old-mark-only control groups produced 13 proposals. The frozen weak-core
+challenger remained 9/9 with zero control proposals. Thus the apparent 8/10
+historical CO2 match cannot be promoted. `projected_weak_burst_fused_regression.json`
+records the result; no gameplay or production gates changed.
+
+Source-data inventory confirms only 22 camera-XY labels carry explicit CO2 AR15
+weapon tags, split across the two 18 Nov operator/photo-labelled sessions. There
+are 28 additional board-capture labels with unknown weapon, plus 80 `real_rounds`
+truth rows without weapon metadata. Each of the 11 truth directories has a matching
+`source_sessions/<session>` directory with `camera.bin` and `camera_index.jsonl`, so
+the rows are replayable as generic physical regression data. They cannot be attributed
+to CO2 or air rifle without weapon metadata. The inventory and source hashes are in
+`source_data_inventory.json` under the same evaluation directory. An independent
+physical CO2 holdout is absent from the current library.
+
+## Projected burst frontier and matched shadow cost — 2026-12-04
+
+Projector/camera lab used generated marks only. The frozen burst candidate recovered
+43/43 marks at contrast >=0.20 at one fixed location, but spatial coverage varied:
+A35 exact union was 15/24 at 0.20, 25/48 on a randomized repeat, 22/24 at
+0.30, and 23/24 at 0.40 across eight positions; zero off-target candidates
+appeared in 39 valid audio-only/old-mark controls. An initial 0.40 pass had
+overlapping marks and is retained but excluded.
+These are projected graphics, not physical bullet holes. Exact frame replay kept
+baseline parity. Four calibrated ABBA `range_target_game` runs (shadow on/off/off/on)
+stayed at 24.8–25.0 camera fps and 85.6–90.3 ms max camera gap during triple shots;
+no dropped source frames. Startup `pre_step` pauses (7.6–9.0 s) and subsequent
+1.9–2.2 s `HitScanner` frame-ingest stalls occurred in both modes, so this pass
+found no evidence that the burst shadow caused them. The ingest/backlog explanation
+is plausible, not proven. Burst remains shadow-only; no gates/scoring changed. See
+docs/PROJECTOR_BURST_FRONTIER_2026-12-04.md and raw runs under
+`/data/skjutbana/evaluation_runs/projector_burst_frontier_20261204/`, including the
+corrected .40 acquisition at `spatial_x04_v2/`.
+
+## F9 real-hole capture verified and protected-window retry — 2026-12-04
+
+Yesterday's PANG session has six round-end photos with28 audit candidate holes,
+17 current exact shot labels, plus five distinct manual F9 photos with0 additional
+holes because each followed an automatic photo. No once-per-session overwrite.
+Latest completed model report still reflects113 labelled real hits (76 exact,
+37 object-only); current round labels include four later recovered assignments.
+A separate read-only inventory/merge preserves the13-row older cache baseline.
+
+Found a real timing issue: F9 during an unresolved query/white audit was refused
+without retry. Keyboard F9 now queues one coalesced manual request, preserves an
+existing automatic audit, subscribes to shot records while waiting, and expires
+explicitly after30s. Direct boardAudit API retains busy/refusal behavior. Live
+before/after checks verify automatic delayed capture and separate saved images;
+11/11 board-audit selftests passed. No detector thresholds/XY/scoring changed.
+See docs/F9_REAL_HOLES_2026-12-04.md. All projected test audits are isolated from
+real training data. Close/stepping burst live investigation is complete; see
+docs/CAMERA_INVESTIGATIONS_2026-12-04.md. Separated near/rising groups5/5 in both
+static games, touching groups2 candidate locations for5 shots (one connected
+rendered mark), no fabricated multiplicity. Reactive candidates remain unsafe
+for awards. ABBA comparison has an unseeded-layout limitation; dark-field and
+historical-frame sync coverage remain incomplete. 78 focused unittest checks,
+11 board-audit checks and source-recording selftests passed. Test apps stopped.
+
+## Weak CO2 single and burst evidence — 2026-12-04
+
+Kept the frozen weak-core screen diagnostic-only. It proposed five extra weak
+projected single marks in a calibrated live contrast pass; live camera-to-game
+mapping put each within 0.91 px of its requested point. This is not physical CO2
+validation. On three groups of three weak projected marks, the frozen burst
+candidate (`min_s=19`, `min_core=.03`, other gates unchanged) recovered 9/9
+rendered marks; it proposed none on three two-peak old-mark controls. Exact raw
+frame replay reproduced the logged burst baseline in all six groups. Historical
+CO2 singles remain exploratory at 7/13 versus baseline 4/13; fresh null/reaction
+controls had 0 proposals in 56 evaluations with 31/35 window coverage. No live
+acceptance gate or game scoring changed. See
+docs/CO2_BURST_EVIDENCE_2026-12-04.md and the frozen report/replay under
+`/data/skjutbana/evaluation_runs/co2_evidence_followup_20261204/`.
+
+## Generic physical exact-XY replay and core-floor probe — 2026-12-04
+
+Targeted offline replay of 12 `real_rounds` recordings used an archived 3 Dec
+group-step truth snapshot (84 rows, 80 exact XY positions). Of the exact
+positions, 54 map to a game object, 28 are verified off-object misses, and two
+overlap/are ambiguous. At the current 0.09 core floor: 46/54 correct, 8 labelled
+hits uncertain, and 0 false awards on the 28 miss controls. Frozen candidate
+replay at 0.03 found 48/54 with the same 0 false / 0 wrong-object result; 0.15
+found 43/54. The two additional hits (canvas and mirror) also pass the existing
+weak-core screen's score/ratio and exact PRE/POST support checks.
+
+This is weapon-unknown physical data and an offline tile/candidate replay, not a
+CO2 result, live-path-equivalent validation, or holdout; no gate changed. Three
+cached, physically annotated air-rifle rounds were also checked: 0.09 and 0.03
+both score 24 correct, 2 known coordinate errors and 2 uncertain, with no false
+award. The generic marks are isolated (minimum same-session gap 11.012 s), so
+they provide no burst validation. Full provenance, including raw camera hashes,
+is under `/data/skjutbana/evaluation_runs/real_rounds_generic_livegate_20261204_codex_fast_v2/`.
+The older 13-row merged truth was restored; the 17-row updated 3 Dec truth is
+archived separately and was the version used in this replay.
+
+Room-test coverage was also rechecked: `light_room_selftest` exercises the
+legacy `LightRoomArt` fallback and passes 14/14; `pang_gamefeel_selftest`
+exercises the ready-marker-selected shared `HomeRoomArt` system and passes
+35/35. Together they cover the fallback contracts and current production room
+path.
+
+Added optional per-test-shot darkening to `test_shots.py` solely for controlled
+projected contrast experiments; the default rendering and external 3D solid-hole
+path remain pixel-identical. Five focused rendering selftests pass. The per-game
+burst setting is in ROADMAP but not yet wired: Skyttegrav may stop target search
+after a verified hit; Balloon, PANG, hostage Shoot Don't Shoot and AK must resolve
+all shots. Preserve raw audio shot IDs and times under either policy.
+
+## Live games + bursts, black background — 2026-12-04
+
+With projector/camera and allow_black_background=true retained: single projected
+shots range6/6, ShootDontShoot5/6, balloons2/6, Kompetensprov6/6, cans6/6, snowmen6/6,
+Dart5/6. PANG re-tested only in phase=live with ten-shot round:6/6, controls0/2;
+first generic PANG pass had invalid early/after-round attempts. Raw OBJECT log
+IDs confirm correct cans/snowmen entities; old harness obj_WRONG was missing-ID
+bookkeeping. appStatus now exposes read-only game_phase for test readiness.
+Trench aimed pass: camera3/3 dots(0.3–0.8px), controls2/2 NO_HOLE; game1 HIT,
+other2 rejected by frozen-sphere/occlusion checks, not certified game errors.
+
+Burst SHADOW A35 correct out of17 projected dots: range17(+0 false), AK14(+0),
+ShootDontShoot15(+0), balloons16(+1), cans15(+4), snowmen17(+14 +4 control false).
+All42 planned target bursts produced results; one actual peak gap0.9905s means
+not all were0.30s triples. No awards or thresholds changed. Existing motion/count
+vetoes remain insufficient generally. OBJECT burst extension remains opt-in.
+Camera samples exposed load dips(PANG12.8fps), burst main-loop stalls46>150ms;
+no matched on/off causal measurement. All test apps stopped,78 selftests passed.
+See docs/LIVE_GAMES_BURSTS_BLACK_2026-12-04.md for exact tables and local run paths.
+These are projected-dot live-path tests, NOT physical paper-hole accuracy.
+
+## Burst OBJECT shadow takeover — 2026-12-04 (Codex)
+
+Reviewed d97a102a and the three unfinished burst OBJECT changes, preserving local
+AI settings. The earlier truth rerun is complete; no new truth assignments or
+CO2 detector thresholds were changed. Added read-only candidate scoring with
+input hashes, one-to-one matching, coverage accounting and existing count/motion
+veto ablations. The historical D projected-dot doubles: raw 15/16 correct +16
+false; count only 7/16 +0 false; stationary only 6/16 +0 false; both 0/16.
+
+New live projector/camera E pass (burkspelet + snowmen, projected dots, not paper
+holes): doubles raw 16/16 +15 false, controls 11 false; both vetoes leave 0/16
+and 0 control false. Planned triples raw 11/18 +7 false with 2/6 no result;
+two burk trials had actual peak gaps >1 s, so are not verified 0.3-s triples.
+OBJECT snapshots now retain scene identity so scene changes cannot join through
+missing mapping. OBJECT expansion is separately opt-in with
+SKJUTBANA_BURST_OBJECT_SHADOW=1; original dense shadow default-on is unchanged.
+Neither path awards points. Worker median700ms, 62 overall loop stalls >150ms;
+no matched OBJECT on/off cost certification was performed. Test app stopped.
+See docs/BURST_OBJECT_TAKEOVER_2026-12-04.md for exact tables and local run paths.
+65 focused selftests passed (7.350s); compile and whitespace checks passed.
+Next prerequisite is a proven unchanged-render contract, not relaxed gates.
 
 ## Where real-shot accuracy is lost; CO2 impact morphology — 2026-12-04 morning (Claude)
 

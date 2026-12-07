@@ -24,8 +24,17 @@ python main.py
 
 Kräver: Python 3.10+, pygame, opencv-python, numpy, ffmpeg i PATH.
 
-Vid vanlig start väljs den kalibrerade projektorskärmen om den finns i den
-anslutna skärmuppsättningen. Annars öppnas ett fönster på första skärmen för
+Slå på projektorn före programstart. Trycket på projektorns strömknapp kan
+flytta bilden lite. Vid varje vanlig programstart med projektorn ansluten
+visar programmet kalibreringsmarkörer och mäter projektionens aktuella läge.
+Spelen utgår från den gemensamma kalibreringen. Oändlig skyttegrav begär en
+ny kalibrering före 3D-start. Dart visar som standard ett eget prickrutnät vid
+matchstart och använder resultatet för en lokal korrigering på darttavlan.
+PANG använder den gemensamma kalibreringen och tar en ljusreferens för rummet.
+Om projektorn slås av och på medan programmet körs och HDMI-anslutningen ligger
+kvar, välj **Kamera → Kalibrera viewport via kamera** före nästa spel.
+
+Om projektorskärmen saknas öppnas ett fönster på första skärmen för
 tangentbord och mus, utan automatisk kamerakalibrering eller ljusreferenser.
 Projektorns sparade kalibrering ändras inte av skrivbordsläget.
 Om grafikkortet behåller en osynlig HDMI-skärm flyttas spelet också tillbaka

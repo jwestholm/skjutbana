@@ -71,6 +71,27 @@ TODO:
 - [ ] Kompetensprov: use the series measurement for final scoring once validated
       physically (today it is recorded alongside, scoring unchanged).
 
+## Per-game burst resolution — Jimmy 2026-12-04
+
+Each game declares `burst_hit_policy`, independent of measurement/flash
+`hit_aggregation`:
+
+- `all_shots`: inspect and resolve every shot in the burst. Use this for Pop the
+  Balloon, PANG, Shoot Don't Shoot / hostage, and Kompetensprov AK. Their score
+  and game rules depend on all shots.
+- `stop_after_target_hit`: once a verified hit on the relevant target is found,
+  finish that game's burst decision immediately; do not search later shots just
+  to find another target hit. Use this for Skyttegrav. A future Wild Gunman game
+  can use the same policy for fastest-hit rounds.
+
+All policies retain every audio shot ID/time in the physical shot history. A
+stop-after-hit result does not imply guessed attribution of an unordered hole to
+a particular shot or shooter. Skyttegrav can still inspect misses for breakable
+props if its game rules request that. Apply the decision once per burst identity;
+do not let later worker generations award it again. This policy is a game rule,
+not a detector confidence/z-order rule. The current burst pipeline remains
+shadow-only; wire the per-game setting when gameplay burst results are connected.
+
 ## Real-hole library (where real holes live and how they are kept) — 2026-11-18
 
 Real bullet holes are measured data, never generated: keep and grow them.
