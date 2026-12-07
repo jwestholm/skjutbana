@@ -9,6 +9,7 @@ Nothing happens unless the automation API asks for it:
     send_command('testShot', {"mode": "region"})          # inside a random enabled hit region (exact shape)
     send_command('testShot', {"mode": "random"})          # anywhere inside the game viewport
     send_command('testShot', {"mode": "xy", "x": gx, "y": gy})   # game-local point
+    send_command('testShot', {"mode": "xy", "x": gx, "y": gy, "darken": 0.25})  # contrast probe, not real truth
     send_command('testShot', {"mode": "region", "echo_s": 0.25})  # + a second audio peak 0.25 s later (echo)
     send_command('testShot', {"mode": "peak_only"})       # audio peak WITHOUT a hole (clap/rattle control):
                                                           # any engine award is a false award
@@ -37,6 +38,8 @@ RESULT_WINDOW_S = 4.0
 class TestShots:
     def __init__(self) -> None:
         self.holes: list[tuple[float, float]] = []      # screen xy, persistent like paper holes
+        self.hole_darken: dict[int, float] = {}        # optional test-only opacity; default marks unchanged
+        self._mark_masks = {}
         self.pending: dict | None = None                # requested, not yet drawn
         self.open: list[dict] = []                      # drawn, waiting for engine output
         self.done: list[dict] = []
@@ -49,6 +52,14 @@ class TestShots:
         vp = _viewport(scene)
         if vp is None:
             raise ValueError("no game viewport in the current scene")
+        darken = spec.get("darken")
+        if darken is not None:
+            darken = float(darken)
+            if not math.isfinite(darken) or not 0.0 <= darken <= 1.0:
+                raise ValueError("darken must be finite and between 0 and 1")
+            game = getattr(_inner(scene), "game", None)
+            if getattr(game, "shot_input_mode", None) == "SHOT_ONLY":
+                raise ValueError("contrast probes are not supported by the external 3D renderer")
         mode = str(spec.get("mode", "region"))
         truth, gx, gy = None, None, None
         if mode == "xy":
@@ -67,6 +78,8 @@ class TestShots:
                             screen_xy=[vp[0] + gx, vp[1] + gy], scene=type(_inner(scene)).__name__,
                             game=type(getattr(_inner(scene), "game", None)).__name__, requested=time.time(),
                             echo_s=float(spec["echo_s"]) if spec.get("echo_s") else None)
+        if darken is not None:
+            self.pending["darken"] = darken
         return dict(self.pending)
 
     def results(self, clear: bool = True) -> list[dict]:
@@ -82,6 +95,7 @@ class TestShots:
 
     def clear_holes(self) -> None:
         self.holes.clear()
+        self.hole_darken.clear()
 
     # ------------------------------------------------------------------ render (last step before flip)
     def render(self, screen) -> None:
@@ -101,6 +115,8 @@ class TestShots:
             p["drawn"] = now                                     # dot appears with this flip
             if p.get("mode") != "peak_only":                     # control: peak without any hole
                 self.holes.append(tuple(p["screen_xy"]))
+                if "darken" in p:
+                    self.hole_darken[len(self.holes) - 1] = p["darken"]
         if p is not None and now - p["drawn"] >= ALIGN_S:
             from src.engine.audio.audio_peak_detector import audio_peak_detector
             if audio_peak_detector.inject_synthetic_event(now) is not None:   # cooldown -> retry next frame
@@ -109,10 +125,24 @@ class TestShots:
                 self.open.append(p)
                 if p.get("echo_s"):
                     self._echo_at = now + float(p["echo_s"])
-                print("[TEST-SHOT] " + json.dumps({k: p[k] for k in ("n", "mode", "game", "truth_region", "game_xy")}),
+                keys = ("n", "mode", "game", "truth_region", "game_xy") + (("darken",) if "darken" in p else ())
+                print("[TEST-SHOT] " + json.dumps({k: p[k] for k in keys}),
                       flush=True)
-        for x, y in self.holes:
-            pygame.draw.circle(screen, (8, 8, 8), (int(round(x)), int(round(y))), int(round(RADIUS)))
+        for index, (x, y) in enumerate(self.holes):
+            if index not in self.hole_darken:
+                pygame.draw.circle(screen, (8, 8, 8), (int(round(x)), int(round(y))), int(round(RADIUS)))
+            else:
+                # Alpha darkens the current pixels, preserving texture. Zero is
+                # a true no-change control; default solid dots keep their old path.
+                radius = int(round(RADIUS))
+                alpha = int(round(self.hole_darken[index] * 255))
+                key = (radius, alpha)
+                mask = self._mark_masks.get(key)
+                if mask is None:
+                    mask = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+                    pygame.draw.circle(mask, (0, 0, 0, alpha), (radius, radius), radius)
+                    self._mark_masks[key] = mask
+                screen.blit(mask, (int(round(x)) - radius, int(round(y)) - radius))
 
     # ------------------------------------------------------------------ engine output
     def _subscribe(self) -> None:

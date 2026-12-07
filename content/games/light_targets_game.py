@@ -287,6 +287,10 @@ class LightTargetsGame:
 
     def on_precision_glow_state(self,state):
         self._glow_ready=bool(state.get('ready'));self._glow_state=str(state.get('state','unknown'))
+        if self.phase == 'settling' and self._glow_state.startswith('invalid_glow_context:'):
+            self.phase = 'unsupported'
+            self.feedback = 'Objektbelysningen kan inte visas i rummet.'
+            self._render_key = None
         if self.phase in ('settling','live','waiting'):self._render_key=None
 
     def _load_room_history(self):
@@ -855,10 +859,14 @@ class LightTargetsGame:
         # to cancel the glow context and silently start a non-glow room, so
         # shots then arrived with no object regions.  Keep the active round's
         # hit policy and target layout frozen once play has begun.
-        if event.key==pygame.K_g and self.phase in ('intro','finished'):
+        if event.key==pygame.K_g and self.phase in ('intro','finished','unsupported'):
             self.object_highlight = not self.object_highlight
             if hasattr(self.art,'close'):self.art.close()
             self.art=room_art(self.viewport.size,natural=self._uses_glow())
+            if self.phase == 'unsupported':
+                self.phase = 'intro'
+                self.feedback = ''
+                self._intro_preview = None
             self._last_frame=None;self._render_key=None
             return None
         if event.key==pygame.K_k:
@@ -1013,6 +1021,9 @@ class LightTargetsGame:
             lines=[('PANG!' if self.phase=='intro' else title,self.big,(245,245,245)),
                    (f'{self.shots_per_player} skott – gör så dyr skada som möjligt',self.font,(245,245,245)),
                    (f'{self.players} spelare · ENTER eller klick för att starta',self.font,(80,205,225))]
+            if self.phase == 'unsupported' and self._glow_state.startswith('invalid_glow_context:'):
+                lines = [(title, self.font, (245, 245, 245)),
+                         ('G för vanligt läge · pilarna byter rum', self.font, (80, 205, 225))]
             if self._forced_room is not None:
                 lines.append((f'Rum: {self.ROOM_SV.get(self._forced_room.get("template"),"?")}   (pilarna byter)',self.font,(245,225,120)))
             cy=self.viewport.h//2-65

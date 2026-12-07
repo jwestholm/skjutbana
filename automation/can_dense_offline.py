@@ -53,7 +53,8 @@ def load_shots(log_path):
 
 
 def mapper(settings="content/settings.json"):
-    s = json.load(open(settings))
+    with open(settings, encoding="utf-8") as handle:
+        s = json.load(handle)
     cal = s["camera_calibration"]
     vx, vy = s["viewport"][:2]
     lens = lens_model.parse(cal)

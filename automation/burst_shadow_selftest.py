@@ -2,6 +2,7 @@
 pending audio, single shots, cap, PRE kept across ring eviction, and the two holes of a real double found."""
 import os
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -51,8 +52,9 @@ def snap(sid, peak, scene=SCENE, to_game=None):
               viewport_xywh=(20.0, 10.0, 280.0, 200.0), dense_shot_scene=scene)
 
 
-def shadow(watermark=lambda: 1e12, pending=lambda: False):
-    s = bs.BurstShadow(watermark=watermark, audio_pending=pending, motion=lambda *a: False)
+def shadow(watermark=lambda: 1e12, pending=lambda: False, allow_a_only_close=False):
+    s = bs.BurstShadow(watermark=watermark, audio_pending=pending, motion=lambda *a: False,
+                       allow_a_only_close=allow_a_only_close)
     s.threaded = False
     return s
 
@@ -78,6 +80,56 @@ class Tests(unittest.TestCase):
         self.assertEqual(got, [(120, 120), (260, 180)])
         self.assertTrue(r['count_consistent'])
         self.assertEqual(r['A35']['holes'][0]['motion'], False)
+
+    def test_experimental_a_only_close_catches_burst_before_next_shot(self):
+        # A later shot can arrive after the burst join horizon but before B35 is
+        # available. In shadow replay, close the prior burst with complete A35
+        # evidence, then let the next shot establish its own PRE.
+        frames=ring([(T0+.11,120,120),(T0+.41,260,180)])
+        s=shadow(allow_a_only_close=True)
+        with patch.object(bs,'JOIN_S',.7):
+            s.on_dense_snapshot(snap(1,T0),frames)
+            s.on_dense_snapshot(snap(2,T0+.3),frames)
+            run(s,frames,T0+1.1)
+        self.assertEqual(len(s.results),1)
+        self.assertEqual([m[0] for m in s.results[0]['members']],[1,2])
+        self.assertEqual(len(s.results[0]['A35']['holes']),2)
+        self.assertNotIn('A35B',s.results[0])
+        self.assertTrue(s.results[0]['count_consistent'])
+
+    def test_object_game_uses_viewport_camera_box(self):
+        frames = ring([(T0 + 0.11, 120, 120), (T0 + 0.41, 260, 180)])
+        s = shadow()
+        vp = NS(x=60.0, y=50.0, width=280.0, height=200.0)
+        for sid, t in ((1, T0), (2, T0 + 0.3)):
+            sn = snap(sid, t); sn.camera_regions = [NS(object_id='can', x=100.0, y=100.0, width=40.0, height=40.0)]
+            s.on_dense_snapshot(sn, frames, viewport_camera=vp)
+        run(s, frames, T0 + 2.0)
+        got = sorted((round(h['camera_xy'][0]), round(h['camera_xy'][1])) for h in s.results[0]['A35']['holes'])
+        self.assertEqual(got, [(120, 120), (260, 180)])
+
+    def test_member_without_mapping_keeps_burst(self):
+        frames = ring([(T0 + 0.11, 120, 120), (T0 + 0.41, 260, 180)])
+        s = shadow()
+        s.on_dense_snapshot(snap(1, T0), frames)
+        sn = snap(2, T0 + 0.3); sn.object_camera_to_game = None   # OBJECT game: no target region at that instant
+        s.on_dense_snapshot(sn, frames)
+        self.assertEqual(len(s.open.members), 2)
+
+    def test_object_expansion_is_opt_in_and_respects_global_shadow_disable(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ,{},clear=True),patch.object(bs,'enabled',return_value=True):
+            self.assertFalse(bs.object_enabled())
+            with patch.dict(os.environ,{'SKJUTBANA_BURST_OBJECT_SHADOW':'1'}):self.assertTrue(bs.object_enabled())
+        with patch.dict(os.environ,{'SKJUTBANA_BURST_OBJECT_SHADOW':'1'}),patch.object(bs,'enabled',return_value=False):
+            self.assertFalse(bs.object_enabled())
+
+    def test_object_scene_change_cancels_even_without_mapping(self):
+        frames=ring([]);s=shadow();s.on_dense_snapshot(snap(1,T0),frames)
+        first=s.open;sn=snap(2,T0+.3,scene=object());sn.object_camera_to_game=None
+        s.on_dense_snapshot(sn,frames)
+        self.assertTrue(first.published)
+        self.assertNotIn((2,T0+.3),first.members)
 
     def test_join_rule_by_timestamps(self):
         frames = ring([])

@@ -33,11 +33,12 @@ Rules implemented:
 
 from dataclasses import dataclass
 import math
-import random
 import time
 from typing import Optional
 
 import pygame
+
+from src.engine.seeds import seeded_rng
 
 from src.engine.input.hit_input import HitEvent, hit_input
 
@@ -165,7 +166,7 @@ class PopTheBalloonGame:
         self.font_medium: pygame.font.Font | None = None
         self.font_small: pygame.font.Font | None = None
 
-        self.rng = random.Random()
+        self.rng = seeded_rng("pop_the_balloon")
 
         self.balloons: list[Balloon] = []
         self.mods = {1: PlayerMods(), 2: PlayerMods()}

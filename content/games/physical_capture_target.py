@@ -21,13 +21,13 @@ Ground truth (exact hole XY) is labelled afterwards from the recorded camera fra
 from __future__ import annotations
 
 import json
-import random
 import time
 from pathlib import Path
 
 import pygame
 
 from src.engine.input.hit_input import HitEvent, hit_input
+from src.engine.seeds import seeded_rng
 
 BOARD = (232, 232, 232)
 INK = (40, 40, 40)
@@ -46,6 +46,7 @@ class PhysicalCaptureTarget:
         self.viewport = viewport.copy()
         self.weapon = "unlabelled"
         self.sequence = 0
+        self.rng = seeded_rng("physical_capture_target")
         self.hits: list[tuple[float, float]] = []
         self.show_hits = False
         self.font = None
@@ -115,7 +116,7 @@ class PhysicalCaptureTarget:
         # Move the whole cross grid between sequences so the same paper spots are not
         # shot out (ROADMAP "spread the aim points"). Never moves during a sequence.
         self.sequence += 1
-        self.offset = (random.uniform(-0.35, 0.35), random.uniform(-0.35, 0.35))
+        self.offset = (self.rng.uniform(-0.35, 0.35), self.rng.uniform(-0.35, 0.35))
         self._mark("sequence_start", aims_game_xy=self.aim_points())
         print(f"[TARGET] serie {self.sequence}: {self.weapon}")
 

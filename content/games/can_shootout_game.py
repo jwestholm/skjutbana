@@ -22,7 +22,6 @@ import math
 import os
 import json
 import numpy as np
-import random
 import time
 from types import SimpleNamespace
 
@@ -56,6 +55,7 @@ from src.engine.range_projection import (
     projected_target_height_px,
 )
 from src.engine.settings import load_range_projection_settings
+from src.engine.seeds import seeded_rng
 
 
 # ---------------------------------------------------------------------------
@@ -296,7 +296,7 @@ class ShootStuffGame:
         self.viewport = viewport.copy()
         self.local_viewport = pygame.Rect(0, 0, self.viewport.w, self.viewport.h)
         self.manager = ObjectManager()
-        self.rng = random.Random()
+        self.rng = seeded_rng("can_shootout")
 
         self.distance_m = DEFAULT_DISTANCE_M
 
@@ -466,7 +466,8 @@ class ShootStuffGame:
 
     def _load_table_history(self) -> None:
         try:
-            data = json.load(open(TABLE_HISTORY_PATH))
+            with open(TABLE_HISTORY_PATH, encoding="utf-8") as handle:
+                data = json.load(handle)
             if data.get("viewport") == [self.viewport.w, self.viewport.h]:
                 self._recent_shelf_ys = [float(y) for y in data.get("shelf_ys", [])][-6:]
                 self._recent_shift_xs = [float(x) for x in data.get("shift_xs", [])][-6:]

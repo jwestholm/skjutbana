@@ -16,7 +16,6 @@ import importlib.util
 import json
 import math
 import os
-import random
 import sys
 import threading
 import time
@@ -26,6 +25,7 @@ import pygame
 
 from src.engine.input.hit_input import hit_input
 from src.engine import virtual_shooter as VS
+from src.engine.seeds import seeded_rng
 
 _HERE = Path(__file__).resolve().parent
 
@@ -330,7 +330,7 @@ class DartGame:
         x_lo = (CABINET_W if self.cab_side == "left" else 0) + rx + 4
         x_hi = (vw - CABINET_W if self.cab_side == "right" else vw) - rx - 4
         y_lo, y_hi = ry + 4, vh - ry - 4
-        rng = random.Random()
+        rng = seeded_rng("dart_board_placement")
         best, best_cost = None, 1e9
         for _ in range(200):
             c = (rng.uniform(x_lo, max(x_lo, x_hi)), rng.uniform(y_lo, max(y_lo, y_hi)))
@@ -365,7 +365,7 @@ class DartGame:
         y_lo, y_hi = ry + 4, vh - ry - 4
         bx, by = self.base_c
         best, best_d = None, -1.0
-        rng = random.Random()
+        rng = seeded_rng("dart_board_nudge")
         # Jimmy 2026-11-27: the board may use the whole height (holes piled up around the middle); sideways it
         # stays within MOVE_MAX_MM of the start (the chalkboard is beside it).
         for dx in range(-int(MOVE_MAX_MM * self.ppm[0]), int(MOVE_MAX_MM * self.ppm[0]) + 1):

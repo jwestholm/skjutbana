@@ -29,6 +29,13 @@ def _window_position() -> tuple[int, int]:
     return (int(pos[0]), int(pos[1])) if pos else (0, 0)
 
 
+def exit_status(report, *, save_requested):
+    if save_requested:
+        return 0 if report.get("saved") is True else 1
+    status = report.get("saved_calibration_validation", {}).get("status")
+    return 0 if status == "PASS" else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python3 -m automation.bench calibration-check")
     parser.add_argument("--save", action="store_true", help="write the fresh calibration (with backup)")
@@ -131,7 +138,7 @@ def main(argv=None) -> int:
             report["saved"] = True
             report["backup"] = str(backup)
     print(json.dumps(report, indent=2, default=str))
-    return 0 if good else 1
+    return exit_status(report, save_requested=args.save)
 
 
 if __name__ == "__main__":

@@ -130,6 +130,45 @@ def test_exact_shape_excludes_aabb_corner():
     assert holes[0]["verdict"] == "possible_missed_hit" and holes[0]["inside_targets"][0]["exact_shape"] is True
 
 
+def test_manual_waits_without_replacing_automatic_audit():
+    from unittest.mock import Mock
+    import time
+    audit=ba.BoardAudit();audit._subscribe=Mock();audit.pending=('round_end',(760,580),time.time())
+    audit.request=Mock(return_value={'started':True})
+    result=audit.request_manual(viewport=(760,580))
+    assert result['queued'] and not result['started']
+    audit._subscribe.assert_called_once()
+    audit.request.assert_not_called()
+    audit._try_pending()
+    audit.request.assert_called_once_with('round_end',viewport=(760,580))
+    assert audit.pending is None and audit.manual_pending is not None
+    audit.request.reset_mock();audit._try_pending()
+    audit.request.assert_called_once_with('manual',viewport=(760,580))
+    assert audit.manual_pending is None
+
+
+def test_manual_busy_press_retries_and_coalesces():
+    from unittest.mock import Mock
+    audit=ba.BoardAudit();audit._subscribe=Mock();audit.request=Mock(return_value={'started':False,'reason':'unresolved_object_query'})
+    assert audit.request_manual((760,580))['queued']
+    original=audit.manual_pending
+    assert audit.request_manual((760,580))['reason']=='manual_already_pending'
+    assert audit.manual_pending==original and audit.request.call_count==1
+    audit.request.return_value={'started':True};audit._try_pending()
+    assert audit.manual_pending is None and audit.request.call_count==2
+
+
+def test_manual_expiry_is_bounded_and_direct_busy_contract_is_unchanged():
+    from unittest.mock import Mock
+    import time
+    audit=ba.BoardAudit();audit.manual_pending=((760,580),time.time()-31)
+    audit.request=Mock();audit._try_pending()
+    assert audit.manual_pending is None; audit.request.assert_not_called()
+    direct=ba.BoardAudit();direct.state='processing';direct._subscribe=lambda:None
+    assert direct.request('manual')=={'started':False,'reason':'busy:processing'}
+    assert direct.manual_pending is None
+
+
 def test_geometry_patterns_keep_blanks_origin_and_accepted_request():
     from unittest.mock import patch
     import pygame
@@ -192,7 +231,8 @@ def main():
         test_new_holes_only, test_no_false_holes_on_noise, test_match_verdicts,
         test_legacy_hits_are_diagnostic_in_object_games, test_awarded_shot_cannot_explain_a_second_hole,
         test_dense_delivery_duplicates_and_blocking, test_hit_attribution_by_shot_id,
-        test_exact_shape_excludes_aabb_corner,
+        test_exact_shape_excludes_aabb_corner, test_manual_waits_without_replacing_automatic_audit,
+        test_manual_busy_press_retries_and_coalesces, test_manual_expiry_is_bounded_and_direct_busy_contract_is_unchanged,
         test_geometry_patterns_keep_blanks_origin_and_accepted_request, test_geometry_report_rejects_reused_observation,
     ]
     for t in tests:

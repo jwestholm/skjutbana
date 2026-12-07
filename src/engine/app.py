@@ -289,6 +289,20 @@ class App:
             self._handle_key_press(command)
             return
 
+        if command.command == "mouseClick":
+            args = command.args
+            if not isinstance(args, dict) or any(type(args.get(k)) is not int for k in ("x", "y")):
+                command.reply_error("mouseClick requires integer window coordinates x and y")
+                return
+            pos = (args["x"], args["y"])
+            if not self.screen.get_rect().collidepoint(pos):
+                command.reply_error("mouseClick outside the game window")
+                return
+            for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                pygame.event.post(pygame.event.Event(kind, button=1, pos=pos, automation=True))
+            command.reply_success({"queued": True, "pos": list(pos)})
+            return
+
         if command.command == "latencyCheck":
             # A dark bar sweeping over white (no flashing) -> render-to-camera latency per camera frame.
             from src.engine.board_audit import board_audit

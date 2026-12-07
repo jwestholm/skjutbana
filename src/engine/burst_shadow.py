@@ -27,7 +27,8 @@ DEFAULT ON since 2026-12-04 (Codex r3 condition met live, evaluation_runs/burst_
 sequence with the shadow on vs off gave identical gameplay results, 0 vs 1 main-loop stalls > 150 ms during shooting,
 RSS max 7958 vs 8034 MB, and in four animated/reacting games 0 stalls within 1 s after any shadow evaluation (worker
 160-330 ms, niced). SKJUTBANA_BURST_SHADOW=0 disables it; off where a game declares detectors={"shadows": False}.
-Covers whole-viewport dense shots only (not OBJECT-region games such as cans, snowmen, PANG). The same code can be
+Covers whole-viewport dense shots and (since 2026-12-04) OBJECT-region games through the viewport's camera AABB
+(cans, snowmen; opt-in SKJUTBANA_BURST_OBJECT_SHADOW=1; PANG declares shadows off). The same code can be
 replayed on any recording (evaluation_runs/burst_mode_20261204/shadow_replay.py).
 """
 from __future__ import annotations
@@ -64,8 +65,16 @@ def enabled() -> bool:
         return True
 
 
+def object_enabled() -> bool:
+    """OBJECT expansion is explicit opt-in until its separate cost/identity checks pass."""
+    return enabled() and os.environ.get("SKJUTBANA_BURST_OBJECT_SHADOW", "0") == "1"
+
+
 def _log(rec: dict) -> None:
-    print("[BURST-SHADOW] " + json.dumps(rec, separators=(",", ":"), default=str), flush=True)
+    # one write per line: the worker thread and the main thread both log (interleaved prints broke a line live)
+    import sys
+    sys.stdout.write("[BURST-SHADOW] " + json.dumps(rec, separators=(",", ":"), default=str) + "\n")
+    sys.stdout.flush()
 
 
 class _Burst:
@@ -95,7 +104,8 @@ class _Burst:
 
 
 class BurstShadow:
-    def __init__(self, *, crop=None, evaluate=None, watermark=None, audio_pending=None, motion=None) -> None:
+    def __init__(self, *, crop=None, evaluate=None, watermark=None, audio_pending=None, motion=None,
+                 allow_a_only_close=False) -> None:
         self.lock = threading.Lock()
         self.open: _Burst | None = None
         self.n = 0
@@ -106,22 +116,31 @@ class BurstShadow:
         self._watermark = watermark or _audio_watermark
         self._audio_pending = audio_pending or _audio_pending
         self._motion = motion or _motion_near
+        # Experimental acquisition option used only for offline/shadow replay:
+        # a quiet, closed burst may be checked at A35 before the slower B frame set.
+        self.allow_a_only_close = bool(allow_a_only_close)
         self.threaded = True
         self._jobs: queue.Queue = queue.Queue(maxsize=1)
         self._worker = None
 
     # ------------------------------------------------------------------ hooks
-    def on_dense_snapshot(self, snap, ring) -> None:
-        """begin_object_query for a whole-viewport dense snapshot (main thread)."""
+    def on_dense_snapshot(self, snap, ring, viewport_camera=None) -> None:
+        """begin_object_query for a whole-viewport dense snapshot, or (viewport_camera given: the viewport's camera
+        AABB) for an OBJECT-region game's snapshot (main thread)."""
         peak = float(snap.peak_ts)
         b = self.open
         # Same scene object and the same camera->game mapping BY VALUE (the registry builds a new mapping closure for
         # every snapshot, so identity would cancel every burst - found live 2026-12-04).
-        same_epoch = b is not None and getattr(snap, "dense_shot_scene", None) is b.scene \
-            and _mapping_signature(snap, b.bounds) == b.mapping
-        if b is not None and not b.published and not same_epoch:
-            self.cancel("scene_or_mapping_changed")
-            b = self.open
+        if b is not None and not b.published:
+            sig = _mapping_signature(snap, b.bounds)
+            scene_changed = getattr(snap, "dense_shot_scene", None) is not b.scene
+            # A snapshot WITHOUT a mapping (OBJECT game with no target region at that instant, e.g. every can down)
+            # says nothing about the calibration; only two different mappings mean a changed calibration.
+            mapping_changed = sig is not None and b.mapping is not None and sig != b.mapping
+            if scene_changed or mapping_changed:
+                self.cancel("scene_changed" if scene_changed else "mapping_changed",
+                            detail=None if not mapping_changed else dict(old=b.mapping, new=sig))
+                b = self.open
         if b is not None and not b.published and peak < b.last + JOIN_S and peak - b.first <= MAX_SPAN_S \
                 and len(b.members) < MAX_MEMBERS and peak >= b.first:
             b.members.append((int(snap.shot_id), peak))
@@ -133,7 +152,7 @@ class BurstShadow:
             b.release()
             if len(b.members) > 1:
                 _log(dict(burst=b.bid, status="unresolved", reason="superseded_or_capped", members=b.members))
-        bounds = _viewport_bounds(snap)
+        bounds = _viewport_bounds(snap, viewport_camera)
         if bounds is None:
             self.open = None
             return
@@ -169,14 +188,18 @@ class BurstShadow:
                 b.a.append(f.frame_bgr); b.a_ts.append(t)
             if len(b.b) < N_FRAMES and t >= b.last + B_AGE_S and t not in b.b_ts:
                 b.b.append(f.frame_bgr); b.b_ts.append(t)
-        if now < b.last + JOIN_S or len(b.a) < N_FRAMES or len(b.b) < N_FRAMES:
+        if now < b.last + JOIN_S or len(b.a) < N_FRAMES:
             return
-        if self._watermark() < max(b.last + JOIN_S, max(b.b_ts)) or self._audio_pending():
+        has_b = len(b.b) >= N_FRAMES
+        if not has_b and not self.allow_a_only_close:
+            return
+        watermark_needed=max(b.last + JOIN_S, max(b.a_ts), max(b.b_ts) if has_b else -math.inf)
+        if self._watermark() < watermark_needed or self._audio_pending():
             return
         if len(b.members) < 2:
             b.release()
             return
-        job = (b.bid, gen, list(b.members), b.bounds, list(b.pre), list(b.pre_ts), list(b.a), list(b.a_ts), list(b.b),
+        job = (b.bid, gen, list(b.members), b.bounds, list(b.pre), list(b.pre_ts), list(b.a), list(b.a_ts), list(b.b) if has_b else [],
                list(b.b_ts), b.camera_to_game, b.viewport, _motion_snapshot(), now)
         b.release()
         if not self.threaded:
@@ -190,11 +213,12 @@ class BurstShadow:
         except queue.Full:
             _log(dict(burst=job[0], status="skipped", reason="worker_busy", members=job[2]))
 
-    def cancel(self, reason: str) -> None:
+    def cancel(self, reason: str, detail=None) -> None:
         b = self.open
         if b is not None and not b.published:
             if len(b.members) > 1:
-                _log(dict(burst=b.bid, status="unresolved", reason=reason, members=b.members))
+                _log(dict(burst=b.bid, status="unresolved", reason=reason, members=b.members,
+                          **({"detail": detail} if detail else {})))
             b.release()
 
     def cancel_if_stale(self, scene, active: bool) -> None:
@@ -227,7 +251,8 @@ class BurstShadow:
                    rules=dict(join_s=JOIN_S, a_age_s=A_AGE_S, b_age_s=B_AGE_S, max_span_s=MAX_SPAN_S, pair_s=PAIR_S))
         try:
             pre, a, b = ([self._crop(f, bounds) for f in fs] for fs in (pre, a, b))
-            for name, posts_b in (("A35", None), ("A35B", b)):
+            variants = [("A35", None)] + ([ ("A35B", b) ] if b else [])
+            for name, posts_b in variants:
                 r = self._evaluate(pre, a, posts_b, bounds)
                 holes = []
                 for h in r.get("holes", []):
@@ -268,8 +293,11 @@ def _mapping_signature(snap, bounds):
     return tuple(out)
 
 
-def _viewport_bounds(snap):
+def _viewport_bounds(snap, viewport_camera=None):
     from src.engine.camera.dense_peak_model import tile_bounds
+    if viewport_camera is not None:
+        r = viewport_camera
+        return tile_bounds([r.x, r.y, r.width, r.height])
     for r in getattr(snap, "camera_regions", ()) or ():
         if getattr(r, "object_id", None) == VIEWPORT_ID:
             return tile_bounds([r.x, r.y, r.width, r.height])

@@ -101,9 +101,20 @@ def test_a_few_misread_dots_are_dropped_many_still_fail():
     assert not bad["ok"], bad["report"]
 
 
+def test_calibration_check_exit_status():
+    from automation.bench.calibration_check import exit_status
+    for status in ("FAIL", "UNAVAILABLE", "PASS"):
+        report = {"fresh_fit_successes": 8, "saved_calibration_validation": {"status": status}}
+        assert exit_status(report, save_requested=False) == int(status != "PASS")
+        assert exit_status(report, save_requested=True) == 1
+        assert exit_status(dict(report, saved=True), save_requested=True) == 0
+    assert exit_status({}, save_requested=False) == 1
+
+
 def main():
     tests = [test_poly_roundtrip_and_absent_poly_unchanged, test_poly_beats_lens_only_on_projector_warp,
-             test_identify_unique_and_refine_end_to_end, test_a_few_misread_dots_are_dropped_many_still_fail]
+             test_identify_unique_and_refine_end_to_end, test_a_few_misread_dots_are_dropped_many_still_fail,
+             test_calibration_check_exit_status]
     for t in tests:
         t()
         print("ok", t.__name__)

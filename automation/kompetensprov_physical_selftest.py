@@ -75,12 +75,18 @@ class GameContractTests(unittest.TestCase):
   scene=GameScene('', '');scene.game=self.g;registry=ObjectHitRegistryV2223()
   with patch.object(registry,'_load_viewport_xywh',return_value=tuple(self.g.viewport)),patch.object(registry,'_camera_transformers',return_value=('fixture',lambda x,y:(2*x+100,3*y+200),None)):
    snap=registry.snapshot(19,123.,scene)
-  self.assertEqual(len(snap.game_regions),1);self.assertEqual(len(snap.camera_regions),1)
-  region=snap.game_regions[0];self.assertEqual(region.metadata['zone_mask_sha256'],self.g.zone_mask_sha256)
+  # The dense-shot adapter adds a whole-viewport search region alongside the
+  # game's frozen target mask; keep them distinct for search and zone scoring.
+  target_regions=[r for r in snap.game_regions if r.object_id==game_module.TARGET_OBJECT_ID]
+  dense_regions=[r for r in snap.game_regions if r.metadata.get('dense_shot')]
+  self.assertEqual(len(target_regions),1);self.assertEqual(len(dense_regions),1)
+  self.assertEqual(len(snap.camera_regions),2)
+  region=target_regions[0];self.assertEqual(region.metadata['zone_mask_sha256'],self.g.zone_mask_sha256)
   self.assertEqual(region.rect,tuple(self.g._target_local_rect));self.assertEqual(region.owner,'kompetensprov_ak')
   # Transform must add viewport offset once, through existing engine API.
-  self.assertEqual(snap.camera_regions[0].x,2*(region.x+self.g.viewport.x)+100)
-  self.assertEqual(snap.camera_regions[0].y,3*(region.y+self.g.viewport.y)+200)
+  camera=next(r for r in snap.camera_regions if r.object_id==game_module.TARGET_OBJECT_ID)
+  self.assertEqual(camera.x,2*(region.x+self.g.viewport.x)+100)
+  self.assertEqual(camera.y,3*(region.y+self.g.viewport.y)+200)
  def test_delayed_hit_uses_frozen_shape_not_current_render_rect(self):
   region=self.g.get_hit_regions()[0];h=self.hit(self.point(2));snapshot=SimpleNamespace(game_regions=(region,))
   self.g._update_target_rect=lambda:None;self.g._target_local_rect.move_ip(500,0)

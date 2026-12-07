@@ -760,8 +760,8 @@ class ObjectHitRegistryV2223:
             for old in sorted(self._snapshots)[:-32]:
                 self._snapshots.pop(old, None)
 
-        if dense_region is not None:
-            snap.dense_shot_scene = scene
+        # Scene identity is required by both dense and OBJECT burst diagnostics.
+        snap.dense_shot_scene = scene
 
         if dense_region is None and any(r.metadata.get('physical_query', {}).get('mode') == 'OBJECT' for r in game_regions):
             frozen_callback = getattr(scene, 'on_object_shot_frozen', None)
@@ -816,13 +816,18 @@ class ObjectHitRegistryV2223:
                 except Exception as exc:snap.object_query.finish(reason='object_glow_prepare_error:'+type(exc).__name__)
             return
         ring=camera.get_ring_snapshot()
-        if dense_shot:
-            try:   # SHADOW only: burst evidence for quick shot strings (src/engine/burst_shadow.py); never decides
-                from src.engine import burst_shadow as _bs
-                if _bs.enabled():
+        try:   # SHADOW only: burst evidence for quick shot strings (src/engine/burst_shadow.py); never decides
+            from src.engine import burst_shadow as _bs
+            if _bs.enabled():
+                if dense_shot:
                     _bs.burst_shadow.on_dense_snapshot(snap, ring)
-            except Exception as exc:
-                print(f'[BURST-SHADOW] hook error {type(exc).__name__}: {exc}', flush=True)
+                elif _bs.object_enabled() and snap.viewport_xywh is not None:   # OBJECT-region game: the whole viewport in camera space
+                    vp_cam = self.game_rect_to_camera_aabb(GameHitRegionV240(
+                        '__burst_viewport__', 0, 0, float(snap.viewport_xywh[2]), float(snap.viewport_xywh[3])))
+                    if vp_cam is not None:
+                        _bs.burst_shadow.on_dense_snapshot(snap, ring, viewport_camera=vp_cam)
+        except Exception as exc:
+            print(f'[BURST-SHADOW] hook error {type(exc).__name__}: {exc}', flush=True)
         # Prefer the latest safe surface, not the historical default 350 ms old
         # image. Never borrow a surface preceding another recorded shot.
         previous_peak=max((s.peak_ts for s in self._snapshots.values() if s.peak_ts<snap.peak_ts),default=-math.inf)

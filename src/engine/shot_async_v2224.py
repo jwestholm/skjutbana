@@ -1157,7 +1157,7 @@ def install_v2224_runtime(AppClass: Any) -> None:
                         # Board audit (measurement only): white board photo -> new holes vs engine decisions.
                         from src.engine.board_audit import board_audit
                         _vp = getattr(self.scene, "viewport", None) or getattr(getattr(self.scene, "inner", None), "viewport", None)
-                        print("[BOARD-AUDIT] F9 " + str(board_audit.request("manual", viewport=(float(_vp.w), float(_vp.h))
+                        print("[BOARD-AUDIT] F9 " + str(board_audit.request_manual(viewport=(float(_vp.w), float(_vp.h))
                               if _vp is not None and hasattr(_vp, "w") else None)), flush=True)
                         continue
                     switch = self.scene.handle_event(event)

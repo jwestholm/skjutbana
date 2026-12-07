@@ -27,6 +27,8 @@ import numpy as np
 import pygame
 import pygame.gfxdraw
 
+from src.engine.seeds import seeded_rng
+
 from src.engine.audio.audio_peak_detector import audio_peak_detector
 from src.engine.events import event_bus
 from src.engine.game_objects import HitShapeSpec, ObjectGeometry, ObjectManager, ProjectileProfile, make_static_object
@@ -179,7 +181,7 @@ class SnowmenCharterGame:
         del game_root
         self.viewport = viewport.copy()
         self.W, self.H = self.viewport.w, self.viewport.h
-        self.rng = random.Random()
+        self.rng = seeded_rng("snowmen_charter")
         self.manager = ObjectManager()
         self.owner = f"snowmen:{id(self)}"
         self.round_token = 0

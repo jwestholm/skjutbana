@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch,Mock
 import numpy as np
 import pygame
-from content.games.light_targets_game import LightTargetsGame,BACKGROUND,PALETTE,OBJECTS_PER_ROOM
+from content.games.light_targets_game import LightTargetsGame,BACKGROUND,PALETTE
 from src.engine.input.hit_regions import object_hit_regions
 from src.engine.input.object_hit_v2223 import object_hit_registry_v2223,CameraHitRegionV240
 from src.engine.game_objects import ObjectGeometry,make_breakable_object
@@ -42,11 +42,17 @@ class GameTests(unittest.TestCase):
     def test_spread_brightness_regions_and_edge(self):
         anchors=set()
         for _ in range(4):
-            self.g._next_target();self.assertEqual(len(self.g.items),OBJECTS_PER_ROOM)
+            self.g._next_target()
+            # Authored rooms may intentionally provide more than the procedural
+            # target count; validate placements and usable coverage instead.
+            self.assertGreaterEqual(len(self.g.items),8)
             for item in self.g.items:
                 g=item['geometry'];anchors.add(item['anchor']['id'])
-                self.assertGreaterEqual(g.x,760*.075);self.assertGreaterEqual(g.y,104)
-                self.assertLessEqual(g.right,760*.93);self.assertLessEqual(g.bottom,580*.94)
+                authored=bool(getattr(self.g.art,'room_spec',{}).get('camera'))
+                min_x,min_y=(0,0) if authored else (760*.075,104)
+                max_x,max_y=(760,580) if authored else (760*.93,580*.94)
+                self.assertGreaterEqual(g.x,min_x);self.assertGreaterEqual(g.y,min_y)
+                self.assertLessEqual(g.right,max_x);self.assertLessEqual(g.bottom,max_y)
         self.assertGreaterEqual(len(anchors),8)
         self.assertGreaterEqual(BACKGROUND[1],190)
         self.assertTrue(all(c[1]>=190 for c in PALETTE))
@@ -63,8 +69,10 @@ class GameTests(unittest.TestCase):
             self.assertEqual(self.g.used[0],0)
             self.g._on_object_event(dict(event='physical.object_result',data=result))
             self.g._on_object_event(dict(event='physical.object_result',data=result))
-        self.assertEqual(self.g.used[0],1);self.assertEqual(self.g.scores[0],0)
-        self.assertIn('OSÄKERT',self.g.feedback)
+        # UNKNOWN is retried because the detector did not establish hit or miss.
+        self.assertEqual(self.g.used[0],0);self.assertEqual(self.g.scores[0],0)
+        self.assertIsNotNone(self.g._scan_wait)  # physical UNKNOWN waits for scan evidence before re-arming
+        self.assertEqual(self.g.active_shot,42)
     def test_hit_scores_once_physical_xy_never_scores(self):
         self.live();self.g._on_hit(NS(is_simulated=False,game_x=10,game_y=10));self.assertEqual(self.g.used[0],0)
         regions=self.g.get_hit_regions();self.g.on_object_shot_frozen(NS(shot_id=1,peak_ts=1))
@@ -79,7 +87,7 @@ class GameTests(unittest.TestCase):
             self.g._on_object_event(dict(event='physical.object_result',data=dict(final=True,shot_id=10)))
         self.assertEqual(self.g.used[0],0)
         self.g.players=2;self.g.shots_per_player=5
-        for _ in range(5):self.g._finish('UNKNOWN',None,None,None,simulated=True);self.g.render(self.screen);self.g._reaction_start_mono-=2;self.g.update(0)
+        for _ in range(5):self.g._finish('MISS',None,None,None,simulated=True);self.g.render(self.screen);self.g._reaction_start_mono-=2;self.g.update(0)
         self.assertEqual(self.g.player,1)
         for _ in range(5):self.g._finish('MISS',None,None,None,simulated=True);self.g.render(self.screen);self.g._reaction_start_mono-=2;self.g.update(0)
         self.assertEqual(self.g.phase,'finished')

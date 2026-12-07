@@ -92,6 +92,11 @@ class MenuScrollTests(unittest.TestCase):
                 labels = [call.args[0] for call in font.render.call_args_list]
                 self.assertEqual(labels.count('fler'), expected)
 
+    def test_preview_stays_small_enough_for_description(self):
+        preview = self.scene._load_preview("")
+        self.assertLessEqual(preview.get_height(), int(SCREEN_HEIGHT * 0.27))
+        self.assertLessEqual(preview.get_width(), int(SCREEN_WIDTH * 0.38))
+
     def test_api_keypress_events(self):
         from src.engine.app import App
         app = App.__new__(App)  # No application initialization or hardware owners.

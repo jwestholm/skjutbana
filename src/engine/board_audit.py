@@ -67,6 +67,7 @@ class BoardAudit:
         self.t_end = 0.0
         self.viewport = None
         self.on_done = None
+        self.manual_pending = None
 
     # ------------------------------------------------------------------ API
     def request(self, label: str = "audit", viewport=None, on_done=None, pattern: str = "white",
@@ -93,15 +94,44 @@ class BoardAudit:
         """Queue an audit; retried every frame until the engine has no open shot (e.g. ESC right after a shot)."""
         self.pending = (label, viewport, time.time())
 
+    def request_manual(self, viewport=None) -> dict:
+        """F9 waits for protected evidence, without replacing an automatic round audit.
+
+        Repeated presses while waiting coalesce into one pending photograph.
+        The direct request API keeps its existing busy/refusal contract.
+        """
+        self._subscribe()  # retain shot records even while an automatic audit has priority
+        if self.manual_pending is not None:
+            return {"started": False, "queued": True, "reason": "manual_already_pending"}
+        if getattr(self, "pending", None) is not None:
+            result = {"started": False, "reason": "automatic_audit_pending"}
+        else:
+            result = self.request("manual", viewport=viewport)
+        if not result.get("started"):
+            self.manual_pending = (viewport, time.time())
+            return dict(result, queued=True)
+        return result
+
     def _try_pending(self) -> None:
         p = getattr(self, "pending", None)
+        manual = p is None and self.manual_pending is not None
+        if manual:
+            viewport, requested = self.manual_pending
+            p = ("manual", viewport, requested)
         if p is None or self.state != "idle":
             return
-        if time.time() - p[2] > 30.0:          # give up quietly after 30 s
-            self.pending = None
+        if time.time() - p[2] > 30.0:          # bound waiting without interrupting protected evidence
+            if manual:
+                self.manual_pending = None
+                print("[BOARD-AUDIT] pending F9 expired after 30 s", flush=True)
+            else:
+                self.pending = None
             return
         if self.request(p[0], viewport=p[1]).get("started"):
-            self.pending = None
+            if manual:
+                self.manual_pending = None
+            else:
+                self.pending = None
 
     @property
     def active(self) -> bool:

@@ -203,8 +203,10 @@ class MenuScene(Scene):
         return None
 
     def _load_preview(self, path: str) -> pygame.Surface:
+        max_w = int(SCREEN_WIDTH * 0.38)
+        max_h = int(SCREEN_HEIGHT * 0.27)
         if not path:
-            surf = pygame.Surface((640, 360))
+            surf = pygame.Surface((max_w, max_h))
             surf.fill((30, 30, 30))
             return surf
 
@@ -214,13 +216,14 @@ class MenuScene(Scene):
         try:
             img = pygame.image.load(path).convert()
         except Exception:
-            surf = pygame.Surface((640, 360))
+            surf = pygame.Surface((max_w, max_h))
             surf.fill((30, 30, 30))
             self._preview_cache[path] = surf
             return surf
 
-        max_w = int(SCREEN_WIDTH * 0.42)
-        max_h = int(SCREEN_HEIGHT * 0.42)
+        # Keep enough room under the preview for a useful title and description.
+        # The old 42% height made game descriptions disappear below the footer on
+        # common 800x600 desktop/projector previews.
         w, h = img.get_size()
         scale = min(max_w / w, max_h / h)
         new_size = (max(1, int(w * scale)), max(1, int(h * scale)))

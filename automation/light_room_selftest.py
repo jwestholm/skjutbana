@@ -56,6 +56,38 @@ class RoomTestCase(unittest.TestCase):
 
 
 class RoomTests(RoomTestCase):
+    def test_unavailable_glow_offers_a_return_to_the_intro(self):
+        game = self.create_game(pygame.Rect(0, 0, 760, 580))
+        game.object_highlight = True
+        game.phase = 'settling'
+        game.on_precision_glow_state({'state': 'surface_changed', 'ready': False})
+        self.assertEqual(game.phase, 'settling')
+        game.on_precision_glow_state({'state': 'invalid_glow_context:ValueError', 'ready': False})
+        self.assertEqual(game.phase, 'unsupported')
+        self.assertFalse(game.wants_mouse_simulated_hits)
+        game.render(pygame.Surface((760, 580)))
+        game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_g))
+        self.assertEqual(game.phase, 'intro')
+        self.assertFalse(game.object_highlight)
+
+    def test_mouse_command_queues_window_events_only_for_valid_positions(self):
+        from src.engine.app import App
+        app = NS(screen=pygame.Surface((800, 600)))
+        cmd = Mock(command="mouseClick", args={"x": 799, "y": 599})
+        with patch.object(pygame.event, 'post') as post:
+            App._handle_automation_event(app, NS(automation_command=cmd))
+            events = [call.args[0] for call in post.call_args_list]
+            self.assertEqual([e.type for e in events], [pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP])
+            self.assertTrue(all(e.pos == (799, 599) and e.button == 1 for e in events))
+            cmd.reply_success.assert_called_once_with({"queued": True, "pos": [799, 599]})
+            for args in ({"x": -1, "y": 0}, {"x": 800, "y": 1}, {"x": True, "y": 1}, {}):
+                cmd.reset_mock()
+                cmd.args = args
+                post.reset_mock()
+                App._handle_automation_event(app, NS(automation_command=cmd))
+                cmd.reply_error.assert_called_once()
+                post.assert_not_called()
+
     def test_authored_window_round_uses_the_rendered_part(self):
         viewport = pygame.Rect(20, 10, 760, 580)
         game = self.create_game(viewport)

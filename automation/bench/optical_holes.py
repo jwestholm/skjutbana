@@ -57,6 +57,21 @@ class _Background:
 _STAMP_SPRITES: dict = {}
 
 
+def _projected_stamp_profile(hole_style: str) -> dict:
+    """Resolve a projected measured-stamp profile without changing detector settings."""
+    from src.engine.scenes.ai_training_content import PROJECTED_PROFILE
+
+    profiles = {
+        "stamps_ar15": "co2",
+        "stamps_airgun": "airgun",
+        "stamps_airgun_co2proxy": "co2_shrunk",
+    }
+    try:
+        return PROJECTED_PROFILE[profiles[hole_style]]
+    except KeyError as exc:
+        raise ValueError(f"unsupported projected stamp style: {hole_style}") from exc
+
+
 def _stamp_sprite(hole):
     """Black sprite with alpha = real-stamp D * optical gain (multiplicative darkening, like
     the AI test's real_stamp kinds; same sprite code as SyntheticHoleOverlay)."""
@@ -112,11 +127,13 @@ def main(argv=None) -> int:
                              "(Skyttegrav pauses via begin_demo_shot); 0 = never freeze")
     parser.add_argument("--freeze-delay-ms", type=float, default=40.0,
                         help="delay from shot to the game actually freezing (dispatch + IPC + frame)")
-    parser.add_argument("--hole-style", choices=("dot", "varied", "stamps_ar15", "stamps_airgun"), default="dot",
+    parser.add_argument("--hole-style", choices=("dot", "varied", "stamps_ar15", "stamps_airgun",
+                                                   "stamps_airgun_co2proxy"), default="dot",
                         help="dot = black disc (2026-11-17 sessions); varied = size/elongation/orientation vary and "
                              "the hole only darkens what is projected there (factor 0.55-0.85, like real holes on "
-                             "a lit board). A projector cannot darken ambient light, so on black backgrounds the "
-                             "varied hole is still weaker than a real one.")
+                             "a lit board); stamps_airgun_co2proxy = measured airgun stamp scaled to 0.55-0.65 "
+                             "with lower opacity, approximating the old CO2 profile. A projector cannot darken "
+                             "ambient light, so on black backgrounds the varied hole is still weaker than a real one.")
     parser.add_argument("--hole-factor-range", default="0.55,0.85",
                         help="varied holes: projected light kept in the hole (1 - darkening), uniform in lo,hi")
     parser.add_argument("--flash", action="store_true",
@@ -208,11 +225,10 @@ def main(argv=None) -> int:
             gy = vp.y + rng.uniform(0.10, 0.90) * vp.h
             new_hole = (gx, gy)
             if args.hole_style.startswith("stamps_"):
-                # Real hole stamps exactly as the AI test projects them (profile co2 / airgun).
-                from src.engine.scenes.ai_training_content import PROJECTED_PROFILE
+                # Measured hole stamps exactly as the AI test projects them (AR15, airgun, or shrunk proxy).
                 from src.engine.synthetic.synthetic_hole_overlay import STAMP_NOMINAL_RADIUS_CAM_PX
                 from src.engine.scenes.ai_training_content import AITrainingContent
-                prof = PROJECTED_PROFILE["co2" if args.hole_style == "stamps_ar15" else "airgun"]
+                prof = _projected_stamp_profile(args.hole_style)
                 k = AITrainingContent.camera_px_per_screen_px(type("C", (), {"_cam_per_screen": None})())
                 r = STAMP_NOMINAL_RADIUS_CAM_PX * rng.uniform(*prof["scale"]) / k
                 seed = rng.randrange(2 ** 31)
